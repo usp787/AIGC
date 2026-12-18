@@ -15,6 +15,8 @@ namespace AIGC
         [SerializeField, Min(0)] private float jumpSpeed = 12.2f;
         [SerializeField, Min(0)] private float coyoteSeconds = 0.10f;
         [SerializeField, Min(0.02f)] private float bufferSeconds = 0.12f;
+        [Tooltip("Horizontal deceleration while input is locked, e.g. during hit stun or defeat.")]
+        [SerializeField, Min(0)] private float lockedDeceleration = 12f;
 
         private Rigidbody2D body;
         private CapsuleCollider2D capsule;
@@ -23,13 +25,28 @@ namespace AIGC
         private InputAction jump;
         private JumpWindow window;
         private float horizontal;
+        private float gravityScale;
+        private float dashVelocity;
+        private float dashRemaining;
+        private bool dashing;
 
         public bool Grounded { get; private set; }
+        /// <summary>Horizontal move input sampled this frame, from -1 to 1.</summary>
+        public float MoveInput => horizontal;
+        /// <summary>+1 when facing right, -1 when facing left.</summary>
+        public int Facing { get; private set; } = 1;
+        /// <summary>Ignores run and jump input. Horizontal speed eases to zero, so knockback slides briefly.</summary>
+        public bool InputLocked { get; set; }
+        /// <summary>Keeps the current facing, e.g. while a strike is committed.</summary>
+        public bool FacingLocked { get; set; }
+        public bool Dashing => dashing;
+        public float RunSpeed => speed;
 
         private void Awake()
         {
             body = GetComponent<Rigidbody2D>();
             capsule = GetComponent<CapsuleCollider2D>();
+            gravityScale = body.gravityScale;
             groundFilter.SetNormalAngle(45f, 135f);
             groundFilter.useTriggers = false;
             move = InputSystem.actions.FindAction("Player/Move", true);
@@ -48,6 +65,30 @@ namespace AIGC
             var velocity = body.linearVelocity;
             // Ignore the previous contact on the first frame of ascent.
             Grounded = velocity.y <= 0.01f && capsule.IsTouching(groundFilter);
+            if (dashing && dashRemaining > 0.0001f)
+            {
+                // A dash suspends gravity, running and jumping. Jump presses stay in the normal buffer.
+                window.Age(Grounded, coyoteSeconds, Time.fixedDeltaTime);
+                dashRemaining -= Time.fixedDeltaTime;
+                body.linearVelocity = new Vector2(dashVelocity, 0f);
+                return;
+            }
+
+            if (dashing)
+            {
+                StopDash();
+                // Leave the dash at no more than run speed, then accelerate normally.
+                velocity.x = Mathf.Clamp(velocity.x, -speed, speed);
+            }
+
+            if (InputLocked)
+            {
+                window.Age(Grounded, coyoteSeconds, Time.fixedDeltaTime);
+                velocity.x = Mathf.MoveTowards(velocity.x, 0f, lockedDeceleration * Time.fixedDeltaTime);
+                body.linearVelocity = velocity;
+                return;
+            }
+
             if (window.Tick(Grounded, coyoteSeconds, Time.fixedDeltaTime))
             {
                 velocity.y = jumpSpeed;
@@ -56,8 +97,52 @@ namespace AIGC
 
             velocity.x = Mathf.MoveTowards(velocity.x, horizontal * speed, acceleration * Time.fixedDeltaTime);
             body.linearVelocity = velocity;
-            if (horizontal != 0f)
-                Visual.localRotation = Quaternion.Euler(0f, horizontal < 0f ? 180f : 0f, 0f);
+            if (horizontal != 0f && !FacingLocked)
+                Face(horizontal < 0f ? -1 : 1);
+        }
+
+        public void Face(int direction)
+        {
+            Facing = direction < 0 ? -1 : 1;
+            Visual.localRotation = Quaternion.Euler(0f, Facing < 0 ? 180f : 0f, 0f);
+        }
+
+        /// <summary>Moves horizontally at a fixed speed for the given time with gravity suspended.</summary>
+        public void Dash(float velocityX, float seconds)
+        {
+            dashing = true;
+            dashVelocity = velocityX;
+            dashRemaining = seconds;
+            body.gravityScale = 0f;
+            body.linearVelocity = new Vector2(velocityX, 0f);
+        }
+
+        /// <summary>Replaces the current velocity and ends any dash.</summary>
+        public void Knock(Vector2 velocity)
+        {
+            StopDash();
+            body.linearVelocity = velocity;
+        }
+
+        /// <summary>Moves the body to a point without a camera sweep and clears its velocity.</summary>
+        public void Warp(Vector2 position)
+        {
+            var target = new Vector3(position.x, position.y, 0f);
+            Vector3 delta = target - transform.position;
+            body.linearVelocity = Vector2.zero;
+            body.position = position;
+            // Cinemachine reads the render transform before the next physics step.
+            transform.position = target;
+            CinemachineCore.OnTargetObjectWarped(transform, delta);
+        }
+
+        private void StopDash()
+        {
+            if (!dashing)
+                return;
+            dashing = false;
+            dashRemaining = 0f;
+            body.gravityScale = gravityScale;
         }
 
         private void OnTriggerEnter2D(Collider2D other)
@@ -65,15 +150,11 @@ namespace AIGC
             if (other != FallZone)
                 return;
 
-            Vector3 delta = Spawn.position - transform.position;
-            body.linearVelocity = Vector2.zero;
-            body.position = Spawn.position;
-            // Cinemachine reads the render transform before the next physics step.
-            transform.position = Spawn.position;
+            StopDash();
             window = default;
+            Warp(Spawn.position);
             Grounded = false;
-            Visual.localRotation = Quaternion.identity;
-            CinemachineCore.OnTargetObjectWarped(transform, delta);
+            Face(1);
         }
     }
 }

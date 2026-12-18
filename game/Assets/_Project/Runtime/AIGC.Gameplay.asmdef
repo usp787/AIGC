@@ -1,4 +1,4 @@
 {
     "name": "AIGC.Gameplay",
-    "references": ["Unity.InputSystem", "Unity.Cinemachine"]
+    "references": ["Unity.InputSystem", "Unity.Cinemachine", "UnityEngine.UI"]
 }

@@ -26,5 +26,15 @@ namespace AIGC
             bufferRemaining -= deltaTime;
             return false;
         }
+
+        /// <summary>Advances both timers without jumping, e.g. while a dash or hit stun suspends control.</summary>
+        public void Age(bool grounded, float graceSeconds, float deltaTime)
+        {
+            if (grounded)
+                graceRemaining = graceSeconds;
+            else
+                graceRemaining -= deltaTime;
+            bufferRemaining -= deltaTime;
+        }
     }
 }

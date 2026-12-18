@@ -1,11 +1,32 @@
 # Development handoff
 
-**Phase 1 accepted** — The player tested FirstRoom with a physical keyboard and Xbox controller. Movement felt good on both and no errors were observed during play. Open `game/` with Unity 6000.7.0f1, then [FirstRoom](../game/Assets/_Project/Scenes/FirstRoom.unity). The local Windows build is `game/Builds/FirstRoom/FirstRoom.exe`. Builds and test logs are ignored.
+**Phase 2 combat implemented, physical playtest pending.** The Windows build `game/Builds/Phase2/AIGC.exe` starts in [CombatRoom](../game/Assets/_Project/Scenes/CombatRoom.unity). The route runs from a training dummy to a pursuer, then a sentry, then both together. Tab or View switches to FirstRoom. Phase 1 movement values are unchanged. Open `game/` with Unity 6000.7.0f1. Controls, route and tunable rules are in the [game README](../game/README.md#play-combatroom). Builds and logs are ignored by Git.
 
-**Changes** — [Runtime](../game/Assets/_Project/Runtime) contains the XY motor, timing rules, visual stride and gate signal. The Unity scene owns the five platforms, 2D collision, spawn, visual meshes and bounded Cinemachine follow. The project-wide Input System actions now include D-pad movement. See the [controls](../game/README.md#play-firstroom) and [asset record](asset-manifest.md).
+**Changes**
 
-**Evidence** — ProjectChecks passed with PC_RPAsset. All four Edit Mode tests and four Play Mode tests passed. The route uses simulated keyboard input outbound at a 30 Hz frame step and gamepad input returning at 120 Hz. Other tests cover late and buffered jumps, turning after respawn and camera recovery from a distant fall. Results are in `game/Logs/EditMode.xml` and `game/Logs/Warp.xml`. The non-development Windows x64 build launched and displayed the room.
+- The [combat runtime](../game/Assets/_Project/Runtime/Combat) holds elapsed-time rules for the chain (`ComboChain`) and dodge (`DodgeRules`). It also has `Health`, `Hurtbox` and `HitQuery` with per-strike deduplication, `PlayerCombat`, the pursuer, sentry, projectile and dummy, encounters, barriers, room state and the HUD.
+- [PlayerMotor](../game/Assets/_Project/Runtime/PlayerMotor.cs) has new hooks for facing, a gravity-free dash, input lock, knockback and warp. Run, jump, coyote time, the jump buffer and respawn behave as before when no hook is used. `JumpWindow.Age` keeps the buffer running during a dash or stun.
+- [GameStartup](../game/Assets/_Project/Runtime/GameStartup.cs) sets `vSyncCount = 0` and `targetFrameRate = 60`. It also creates the persistent retry and room-switch controls and the [frame probe](../game/Assets/_Project/Runtime/FramePacingProbe.cs), which provides the F3 overlay and the `-benchmark` mode.
+- Input: Attack gains J. New actions are Dodge (K, B), Retry (R, Start) and SwitchRoom (Tab, View). B moved off the unused Crouch action.
+- Layers 6–8 are Player, Enemy and Hurtbox. Hurtbox collides with nothing. Player and Enemy bodies pass through each other.
+- [CombatRoomBuilder](../game/Assets/_Project/Editor/CombatRoomBuilder.cs) generates the scene from a copy of FirstRoom, plus four [prefabs](../game/Assets/_Project/Prefabs) and five materials. [WindowsBuild](../game/Assets/_Project/Editor/WindowsBuild.cs) builds the player. The build order is CombatRoom, then FirstRoom.
 
-**Windows tests** — All four route tests also passed in a separate standalone test player (`game/Logs/WindowsRoute.xml`). The editor logged JobTempAlloc warnings on shutdown after that run. The release build log did not show them. The pinned editor may reserialize URP and multiplayer defaults during builds. Inspect them separately.
+**Evidence** (simulated input only)
 
-**Next milestone** — [Phase 2 combat and a 60 FPS cap](phase-2-start.md). Preserve the accepted movement feel. First verify that a single melee swing damages a target only once even when it overlaps for several physics steps.
+- Edit Mode tests: 25 of 25 passed (`game/Logs/CombatEditMode.xml`). Play Mode tests: 25 of 25 passed, including the four FirstRoom route tests (`game/Logs/CombatPlayMode.xml`). ProjectChecks passed.
+- Combat tests drive keyboard and gamepad devices at simulated 30, 60 and 144 FPS frame steps. They cover:
+  - one hit from two hurtboxes overlapping for five physics steps;
+  - one queued follow-up per window, no repeat while attack is held, and resets on timeout, dodge and hit;
+  - the dodge's invulnerability boundary, distance, wall stop, cooldown and air limit;
+  - the pursuer's windup before its swing, and the sentry's telegraph, hit and dodge-through;
+  - room completion, and room resets after automatic and manual retry.
+- Frame pacing used the release build, fullscreen window at 1920×1080 on a 165 Hz display, with an RTX 4060 Laptop GPU and D3D12. The window kept focus. After a 5 s warm-up, it recorded 20 s of bot-driven combat in the last arena (52 strikes, 9 dodges, 7 shots): average 59.9 FPS, p95 16.77 ms, p99 16.91 ms, max 18.25 ms, no frames over 20 ms. The cap is configured at 60 FPS, and this run held it. See `game/Logs/FramePacing.txt`.
+
+**Open issues**
+
+- Physical keyboard and Xbox controller play is untested. Timings and difficulty are first-pass defaults. There is no audio or hit-stop yet.
+- Rebuilding CombatRoom overwrites manual edits to it and to the combat prefabs. Tune movement in FirstRoom, then rebuild.
+- Unity builds reserialize the URP, graphics and multiplayer settings and add `ProjectSettings/Packages/com.unity.dedicated-server/`. Those changes are format-only and were restored to keep this diff focused. Physics2DSettings and TagManager are in the newer format because they had to change.
+- The unused template actions Previous and Next still share D-pad left and right with Move.
+
+**Next check** — Play the [combat route](../game/README.md#play-combatroom) with a keyboard and an Xbox controller. Confirm each swing hits once, that the dodge passes through the pursuer's swing and the shots, and that movement still feels like Phase 1. Then tune `PlayerCombat` on the courier and the enemy prefabs.

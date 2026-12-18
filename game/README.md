@@ -6,8 +6,8 @@ Open this directory in Unity Hub. The project uses **Unity 6.7 LTS (6000.7.0f1)*
 
 1. Sign in to Unity Hub, activate an eligible license and install the editor revision in [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt).
 2. Add the existing `game/` folder from disk. Allow the first package restore and asset import to finish. Review any prompts and check the Console for compiler errors.
-3. Open [FirstRoom](Assets/_Project/Scenes/FirstRoom.unity), the first scene in the shared build list. Press Play and focus the Game view.
-4. Select **Tools > AIGC > Check Project**. The [editor check](Assets/_Project/Editor/ProjectChecks.cs) verifies the selected URP asset, renderer and enabled build scene references. On Windows the desktop quality preset should select `PC_RPAsset`.
+3. Open [CombatRoom](Assets/_Project/Scenes/CombatRoom.unity), the first scene in the shared build list, or [FirstRoom](Assets/_Project/Scenes/FirstRoom.unity). Press Play and focus the Game view.
+4. Select **Tools > AIGC > Check Project**. The [editor check](Assets/_Project/Editor/ProjectChecks.cs) verifies the selected URP asset, renderer, enabled build scene references and combat physics layers. On Windows the desktop quality preset should select `PC_RPAsset`.
 5. Use Visible Meta Files and Force Text. Keep new gameplay assets under `Assets/_Project/`. Leave generated caches and builds out of Git.
 
 For a batch check, close this project in the editor and run the following PowerShell commands from the repository root. Adjust the executable path for your installation.
@@ -19,9 +19,50 @@ $project = (Resolve-Path -LiteralPath 'game').Path
 if ($LASTEXITCODE -ne 0) { throw "Unity exited with code $LASTEXITCODE" }
 ```
 
+## Play CombatRoom
+
+The Windows build `Builds/Phase2/AIGC.exe` starts in [CombatRoom](Assets/_Project/Scenes/CombatRoom.unity). In the editor, open the scene and press Play. Rebuild the player with **Tools > AIGC > Build Windows Player**. Alt+F4 exits.
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Run or turn | A / D or left / right arrows | Left stick or D-pad |
+| Jump | Space | South (A / Cross) |
+| Attack | J, Enter or left click | West (X / Square) |
+| Dodge | K | East (B / Circle) |
+| Retry the room | R | Start (Menu) |
+| Switch room | Tab | Select (View) |
+| Frame-time overlay | F3 | |
+
+1. **Training** — Strike the dummy. One press makes one strike. Press again during a swing to queue the next hit, up to a three-hit chain. The amber finisher deals double damage and knocks harder. The dummy refills after 1.5 s without hits.
+2. **Arena 1** — A pursuer walks in, stops and raises an orange, flashing blade for 0.5 s, then swings. Dodge through it or step back, then punish the 0.6 s recovery. The finisher staggers it.
+3. **Arena 2** — A sentry's lens grows and flashes for 0.75 s before each slow shot at chest height. Jump over it, dodge through it or strike it.
+4. **Arena 3** — Both enemies together. Clearing it lights the exit and shows ROOM CLEAR.
+
+Each barrier opens once its arena is clear. Defeat retries after 1.6 s. A retry reloads the room, which resets health, enemies, projectiles and pending input.
+
+### Combat rules
+
+Tune these in the inspector. Hit detection uses Physics2D box queries in `FixedUpdate` against trigger colliders on the `Hurtbox` layer, which collides with nothing. Animation never moves a hitbox.
+
+- **Strikes** ([PlayerCombat](Assets/_Project/Runtime/Combat/PlayerCombat.cs) on `CombatRoom/Courier`) — Startup, active and recovery are 60, 100 and 180 ms for hits one and two, and 100, 120 and 300 ms for the finisher. Damage is 1, 1 and 2. From the active period until recovery ends, one more press queues the next hit. It starts 200 ms after the current one. Other presses in that window, during startup and during the finisher are ignored. After an unqueued hit, the chain continues for 250 ms. Timeout, a dodge, a hit taken or defeat resets it. Running and jumping continue. Facing locks until the active period ends.
+- **Once per strike** — Each strike damages a target once, however many of its hurtboxes or physics steps overlap. An invulnerable target is not recorded, so a later step of the same strike can still hit it.
+- **Dodge** — 14 units/s for 200 ms toward the held direction or facing. Invulnerable for the first 160 ms. Recovery lasts 120 ms, during which the courier can run and jump but not attack or dodge. A dodge has a 450 ms cooldown and one use per airborne period. Gravity, running and jumping pause during the motion. A jump press stays in the normal 120 ms buffer. Walls stop the dodge, and it exits at no more than run speed.
+- **Taking hits** — The courier has 5 health. A hit causes 0.22 s of stun with knockback, then 0.6 s of blinking invulnerability.
+- **Enemies** — The [prefabs](Assets/_Project/Prefabs) hold the values. Pursuer: 6 health, 0.5 s windup, 1 damage, 0.6 s recovery. Sentry: 4 health, 0.75 s aim, 1.25 s cooldown, 7 units/s shots. Player and enemy bodies pass through each other. Damage comes only from swings and shots.
+
+**Tools > AIGC > Rebuild Combat Room** regenerates the scene, prefabs, materials and physics layers with [CombatRoomBuilder](Assets/_Project/Editor/CombatRoomBuilder.cs). It starts from a copy of FirstRoom, so it overwrites manual edits to CombatRoom and the combat prefabs.
+
+### Frame rate
+
+[GameStartup](Assets/_Project/Runtime/GameStartup.cs) is the single startup configuration. In every scene it sets `vSyncCount = 0` and `targetFrameRate = 60`, so the cap holds on high-refresh displays. Physics keeps its 0.02 s step with interpolated bodies. F3 shows recent frame times. To measure combat frame pacing, run the benchmark from the repository root. It runs 5 s of warm-up and 20 s of combat in the last arena with a virtual gamepad, writes the report and quits.
+
+```powershell
+& 'game\Builds\Phase2\AIGC.exe' -screen-fullscreen 1 -screen-width 1920 -screen-height 1080 -benchmark -benchmark-out "$PWD\game\Logs\FramePacing.txt"
+```
+
 ## Play FirstRoom
 
-In the editor, press Play. For a standalone copy, use **File > Build Profiles** to build Windows x64 into `Builds/FirstRoom/`. Launch `FirstRoom.exe` next to its data folder. Use Alt+F4 to exit.
+In the editor, open the scene and press Play. In the Windows build, press Tab or View to switch from CombatRoom. FirstRoom has no combat.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -34,6 +75,6 @@ Follow the chevrons to the right. Jump near the sign, then around the middle of 
 - Step just off a ledge and jump within 100 ms. Press jump up to 120 ms before landing to jump again on contact. Holding jump must not repeat it.
 - Fall into a gap at either end. Expect one return to the left spawn with no camera sweep. Jump immediately after landing.
 
-Tune speed, acceleration and jump timing on `FirstRoom/Courier` in [PlayerMotor](Assets/_Project/Runtime/PlayerMotor.cs). Physics uses a 2D capsule and frictionless contact material. The visual child handles facing and stride. The side camera uses Cinemachine Follow and Confiner 2D with a trigger volume separate from the fall zone.
+Tune speed, acceleration and jump timing on `FirstRoom/Courier` in [PlayerMotor](Assets/_Project/Runtime/PlayerMotor.cs). Physics uses a 2D capsule and frictionless contact material. The visual child handles facing and stride. The side camera uses Cinemachine Follow and Confiner 2D with a trigger volume separate from the fall zone. CombatRoom copies the courier, camera and lighting from FirstRoom when it is rebuilt. Tune movement in FirstRoom, then rebuild CombatRoom to keep both rooms in step.
 
-Run **Window > General > Test Runner** for [Edit Mode timing tests](Assets/_Project/Tests/EditMode) and [Play Mode route tests](Assets/_Project/Tests/PlayMode). The latter use simulated input devices and controlled time steps. Repeat the route with physical devices to judge responsiveness.
+Run **Window > General > Test Runner** for [Edit Mode rules tests](Assets/_Project/Tests/EditMode) and [Play Mode route and combat tests](Assets/_Project/Tests/PlayMode). Edit Mode covers jump timing, the chain, dodge windows and input bindings. Play Mode uses simulated keyboards and gamepads with controlled time steps from 30 to 144 FPS. It covers the FirstRoom route, single damage per strike, chain timing, dodge boundaries, enemies, defeat, retry and room completion. Repeat the route with physical devices to judge responsiveness.
