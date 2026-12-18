@@ -11,6 +11,19 @@ Codex, Claude Code and Google Antigravity (AGY) have the same role. Any one can 
 3. Pick one testable change. Identify the files and acceptance check before editing. If collaborators are active, agree on ownership of shared scenes, prefabs, package settings and binary files first.
 4. Keep the repository usable from any of the three tools. Store durable instructions here. Keep credentials, personal preferences and private conversation history outside tracked files.
 
+## Parallel work and scene ownership
+
+- Split work by deliverable and file path. Agree on an owner for each shared file and one Unity integrator per checkout. Record active assignments, affected paths and the next integration check in the handoff when work overlaps. Release ownership at handoff. Roles can change between tasks.
+- Only the integrator opens Unity or runs Unity batch jobs in that checkout. Coordinate edits to scenes, prefabs, materials, input actions, build settings, packages and their metadata. Review a generator's entire write set before running it. Use separate checkouts for simultaneous Unity work.
+- Art contributors can work in separate folders under `art/` while gameplay work proceeds. Agree on scale, pivot, facing, gameplay camera framing and collision boundaries before integration. Hand off selected sources, exports and provenance to the integrator, who imports them into Unity and checks them in the target room.
+
+### Rooms and reusable assets
+
+- Keep each playable area's layout, entrances, spawn points, camera bounds and encounter placement editable in its own scene. Share behavior through scripts, prefabs and configuration. Keep replaceable visuals under child objects or separate art prefabs so art changes preserve gameplay geometry.
+- Link exits to an explicit destination and entry point. Keep state that must survive a transition outside the unloaded scene. Verify travel in both directions, correct spawn and camera placement, no immediate bounce back, and the intended state after retry.
+- Treat checked-in scenes and prefabs as editable sources by default. One-time scaffolding may seed a new scene. Keep repeatable generators confined to explicitly designated outputs. Preserve authored content, asset GUIDs, unrelated build entries and project settings. Check the diff after generation and verify a second run leaves unrelated assets untouched.
+- **Phase 2 exception** — Keep `FirstRoom` and `CombatRoom` as traversal and combat test rooms. Use their saved scenes for play, tests and player builds. Reserve [Rebuild Combat Room](game/README.md#combat-room-regeneration) for an explicit graybox reset. Before reusing the generator for new areas, isolate its outputs and preserve the build list.
+
 ## Implementation
 
 - Use English for new development documentation, source identifiers and comments. Preserve existing experiment notes and player-facing localization.

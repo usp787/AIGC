@@ -1,6 +1,6 @@
 # Development handoff
 
-**Phase 2 combat implemented, physical playtest pending.** The Windows build `game/Builds/Phase2/AIGC.exe` starts in [CombatRoom](../game/Assets/_Project/Scenes/CombatRoom.unity). The route runs from a training dummy to a pursuer, then a sentry, then both together. Tab or R3 switches to FirstRoom. Esc or Menu quits. Phase 1 movement values are unchanged. Open `game/` with Unity 6000.7.0f1. Controls, route and tunable rules are in the [game README](../game/README.md#play-combatroom). Builds and logs are ignored by Git.
+**Phase 2 combat playtested.** The player found the combat prototype satisfactory. The Windows build `game/Builds/Phase2/AIGC.exe` starts in [CombatRoom](../game/Assets/_Project/Scenes/CombatRoom.unity). The route runs from a training dummy to a pursuer, then a sentry, then both together. Tab or R3 switches to FirstRoom. Esc or Menu quits. Phase 1 movement values are unchanged. Open `game/` with Unity 6000.7.0f1. Controls, route and tunable rules are in the [game README](../game/README.md#play-combatroom). Builds and logs are ignored by Git.
 
 **Changes**
 
@@ -24,9 +24,9 @@
 
 **Open issues**
 
-- Physical keyboard and Xbox controller play is untested. Timings and difficulty are first-pass defaults. There is no audio or hit-stop yet.
-- Rebuilding CombatRoom overwrites manual edits to it and to the combat prefabs. Tune movement in FirstRoom, then rebuild.
+- Device coverage for the combat playtest was not recorded. Timings and difficulty are first-pass defaults. There is no audio or hit-stop yet.
+- Use the saved rooms for regression checks. [Combat room regeneration](../game/README.md#combat-room-regeneration) overwrites scene and prefab edits and resets the build list. Normal player builds do not invoke it.
 - Unity builds reserialize the URP, graphics and multiplayer settings and add `ProjectSettings/Packages/com.unity.dedicated-server/`. Those changes are format-only and were restored to keep this diff focused. Physics2DSettings and TagManager are in the newer format because they had to change.
 - The unused template actions Previous and Next still share D-pad left and right with Move.
 
-**Next check** — Play the [combat route](../game/README.md#play-combatroom) with a keyboard and an Xbox controller. Confirm each swing hits once, that the dodge passes through the pursuer's swing and the shots, and that movement still feels like Phase 1. Then tune `PlayerCombat` on the courier and the enemy prefabs.
+**Next milestone under discussion** — Review the world outline before choosing the setting or producing art. The proposed slice connects an NPC hub and a combat area at their horizontal edges. Follow the [collaboration rules](../AGENTS.md#parallel-work-and-scene-ownership). The first integration check is a round trip with correct entry points, camera bounds and retained state. Preserve the two test rooms and check the benchmark entry point before changing the startup scene. [FramePacingProbe](../game/Assets/_Project/Runtime/FramePacingProbe.cs) currently expects CombatRoom at startup.

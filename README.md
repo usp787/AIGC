@@ -7,7 +7,7 @@ An original side-scrolling action game for Windows. The player explores connecte
 ## Start here
 
 1. Install Git and Git LFS. From the repository root, run the checks below. On a clone, run `git lfs pull` before opening assets.
-2. Read [AGENTS.md](AGENTS.md) and the [latest handoff](docs/handoff.md). Codex, Claude Code and Google Antigravity (AGY) can each own a task through implementation, testing and handoff. Pick whichever is available.
+2. Read [AGENTS.md](AGENTS.md) and the [latest handoff](docs/handoff.md). Codex, Claude Code and Google Antigravity (AGY) can each own a task through implementation, testing and handoff. For parallel tasks, agree on [file and scene ownership](AGENTS.md#parallel-work-and-scene-ownership) first.
 3. Open `game/` in Unity Hub with the editor recorded in [ProjectVersion.txt](game/ProjectSettings/ProjectVersion.txt). Follow [the editor checks](game/README.md) before changing the scene.
 4. Use Blender for source models. The initial workstation uses Blender 5.3.1. Google Flow with Veo is optional for cinematics. The game should build and run offline without an AI account or API key.
 

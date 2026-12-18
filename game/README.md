@@ -51,7 +51,13 @@ Tune these in the inspector. Hit detection uses Physics2D box queries in `FixedU
 - **Taking hits** — The courier has 5 health. A hit causes 0.22 s of stun with knockback, then 0.6 s of blinking invulnerability.
 - **Enemies** — The [prefabs](Assets/_Project/Prefabs) hold the values. Pursuer: 6 health, 0.5 s windup, 1 damage, 0.6 s recovery. Sentry: 4 health, 0.75 s aim, 1.25 s cooldown, 7 units/s shots. Player and enemy bodies pass through each other. Damage comes only from swings and shots.
 
-**Tools > AIGC > Rebuild Combat Room** regenerates the scene, prefabs, materials and physics layers with [CombatRoomBuilder](Assets/_Project/Editor/CombatRoomBuilder.cs). It starts from a copy of FirstRoom, so it overwrites manual edits to CombatRoom and the combat prefabs.
+### Combat room regeneration
+
+For normal work, open the saved scenes, run Test Runner or use **Tools > AIGC > Build Windows Player**. [WindowsBuild](Assets/_Project/Editor/WindowsBuild.cs) reads the enabled scenes without regenerating them.
+
+**Tools > AIGC > Rebuild Combat Room** is a destructive Phase 2 reset. [CombatRoomBuilder](Assets/_Project/Editor/CombatRoomBuilder.cs) copies FirstRoom over CombatRoom, rewrites the Projectile, TargetDummy, Pursuer and Sentry prefabs, sets five material colors, configures physics layers and replaces the entire build list with CombatRoom and FirstRoom. The batch entry point `BuildAndCheck` runs the same reset.
+
+Only run a deliberate reset after preserving affected work and coordinating with the owners of shared assets. Inspect the resulting diff and build list, then run ProjectChecks and both rooms' tests. Follow the [scene ownership rules](../AGENTS.md#rooms-and-reusable-assets) for new areas.
 
 ### Frame rate
 
@@ -76,6 +82,6 @@ Follow the chevrons to the right. Jump near the sign, then around the middle of 
 - Step just off a ledge and jump within 100 ms. Press jump up to 120 ms before landing to jump again on contact. Holding jump must not repeat it.
 - Fall into a gap at either end. Expect one return to the left spawn with no camera sweep. Jump immediately after landing.
 
-Tune speed, acceleration and jump timing on `FirstRoom/Courier` in [PlayerMotor](Assets/_Project/Runtime/PlayerMotor.cs). Physics uses a 2D capsule and frictionless contact material. The visual child handles facing and stride. The side camera uses Cinemachine Follow and Confiner 2D with a trigger volume separate from the fall zone. CombatRoom copies the courier, camera and lighting from FirstRoom when it is rebuilt. Tune movement in FirstRoom, then rebuild CombatRoom to keep both rooms in step.
+Tune speed, acceleration and jump timing on `FirstRoom/Courier` in [PlayerMotor](Assets/_Project/Runtime/PlayerMotor.cs). Physics uses a 2D capsule and frictionless contact material. The visual child handles facing and stride. The side camera uses Cinemachine Follow and Confiner 2D with a trigger volume separate from the fall zone. Each room currently stores its own courier settings. For a shared tuning change, update both instances and run both routes.
 
 Run **Window > General > Test Runner** for [Edit Mode rules tests](Assets/_Project/Tests/EditMode) and [Play Mode route and combat tests](Assets/_Project/Tests/PlayMode). Edit Mode covers jump timing, the chain, dodge windows and input bindings. Play Mode uses simulated keyboards and gamepads with controlled time steps from 30 to 144 FPS. It covers the FirstRoom route, single damage per strike, chain timing, dodge boundaries, enemies, defeat, retry and room completion. Repeat the route with physical devices to judge responsiveness.
