@@ -2,14 +2,14 @@
 
 An original side-scrolling action game for Windows. The player explores connected rooms, defeats a boss, earns a movement ability and returns to reach a place they saw earlier. Characters and environments are 3D. Movement and combat stay on a 2D plane.
 
-**Current state** — Repository setup. The Unity project has yet to be created. Start with the [first playable room](game/README.md). The [flight experiment](experiments/flight/flight.html) is a separate browser prototype.
+**Current state** — Unity 6.7 LTS with the Universal Render Pipeline. [FirstRoom](game/Assets/_Project/Scenes/FirstRoom.unity) contains the template camera, light and global volume. The playable graybox is the next milestone. The [flight experiment](experiments/flight/flight.html) is a separate browser prototype.
 
 ## Start here
 
 1. Install Git and Git LFS. From the repository root, run the checks below. On a clone, run `git lfs pull` before opening assets.
 2. Read [AGENTS.md](AGENTS.md) and the [latest handoff](docs/handoff.md). Codex, Claude Code and Google Antigravity (AGY) can each own a task through implementation, testing and handoff. Pick whichever is available.
-3. For the first setup, follow [game/README.md](game/README.md). Once the project exists, open `game/` in Unity Hub with the editor version recorded in `game/ProjectSettings/ProjectVersion.txt`.
-4. Install Blender when editing source models. Google Flow with Veo is optional for cinematics. The game should build and run offline without an AI account or API key.
+3. Open `game/` in Unity Hub with the editor recorded in [ProjectVersion.txt](game/ProjectSettings/ProjectVersion.txt). Follow [the editor checks](game/README.md) before changing the scene.
+4. Use Blender for source models. The initial workstation uses Blender 5.3.1. Google Flow with Veo is optional for cinematics. The game should build and run offline without an AI account or API key.
 
 ```sh
 git lfs version
