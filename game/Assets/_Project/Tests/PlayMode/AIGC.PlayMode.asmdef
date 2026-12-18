@@ -1,0 +1,5 @@
+{
+    "name": "AIGC.PlayMode",
+    "references": ["AIGC.Gameplay", "Unity.InputSystem"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

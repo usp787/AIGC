@@ -1,11 +1,11 @@
 # Development handoff
 
-**Current milestone** — Unity project initialization is complete. The next milestone is a playable graybox room.
+**Phase 1** — The initialization commit is on GitHub. FirstRoom is playable in the local worktree. Open `game/` with Unity 6000.7.0f1, then [FirstRoom](../game/Assets/_Project/Scenes/FirstRoom.unity). The local Windows build is `game/Builds/FirstRoom/FirstRoom.exe`. Builds and test logs are ignored.
 
-**Available** — Open `game/` in Unity Hub with 6000.7.0f1. The 3D URP project includes Input System, Cinemachine, Timeline and Test Framework. The first enabled scene, `Assets/_Project/Scenes/FirstRoom.unity`, contains the template camera, light and volume. Blender 5.3.1 is installed on the initial workstation.
+**Changes** — [Runtime](../game/Assets/_Project/Runtime) contains the XY motor, timing rules, visual stride and gate signal. The Unity scene owns the five platforms, 2D collision, spawn, visual meshes and bounded Cinemachine follow. The project-wide Input System actions now include D-pad movement. See the [controls](../game/README.md#play-firstroom) and [asset record](asset-manifest.md).
 
-**Verified** — Unity CLI strict project verification passed. All 47 direct dependencies match the lock file. Two Windows batch-mode runs compiled and passed [ProjectChecks](../game/Assets/_Project/Editor/ProjectChecks.cs) with `PC_RPAsset` and FirstRoom. Reopening after removing the temporary template left the 54 files under Assets, Packages and ProjectSettings unchanged. Blender started in background mode and the FBX export operator was available.
+**Evidence** — ProjectChecks passed with PC_RPAsset. All four Edit Mode tests and four Play Mode tests passed. The route uses simulated keyboard input outbound at a 30 Hz frame step and gamepad input returning at 120 Hz. Other tests cover late and buffered jumps, turning after respawn and camera recovery from a distant fall. Results are in `game/Logs/EditMode.xml` and `game/Logs/Warp.xml`. The non-development Windows x64 build launched and displayed the room.
 
-**Local caveats** — Unity resolved the license entitlement after client validation and token refresh messages. The CLI reported pending editor terms. Review any prompts on first interactive launch. Package Manager logged missing fingerprints for built-in modules, disabling change detection for those modules. Dependency resolution and editor verification succeeded. Interactive Play Mode, Windows player builds and a Blender-to-Unity asset round trip are untested.
+**Windows tests** — All four route tests also passed in a separate standalone test player (`game/Logs/WindowsRoute.xml`). The editor logged JobTempAlloc warnings on shutdown after that run. The release build log did not show them. The pinned editor may reserialize URP and multiplayer defaults during builds. Inspect them separately.
 
-**Next action** — Follow the [first-room playtest](../game/README.md). Add placeholder geometry, a 2D player motor with a 3D visual child, bounded camera follow and respawn. Verify movement on keyboard and available controllers before adding combat.
+**Next check** — Play the full route on physical keyboard and gamepad. Desktop automation could not confirm a jump from a short synthetic keypress in the release build. Judge landing distance and camera damping before starting combat.

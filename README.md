@@ -2,7 +2,7 @@
 
 An original side-scrolling action game for Windows. The player explores connected rooms, defeats a boss, earns a movement ability and returns to reach a place they saw earlier. Characters and environments are 3D. Movement and combat stay on a 2D plane.
 
-**Current state** — Unity 6.7 LTS with the Universal Render Pipeline. [FirstRoom](game/Assets/_Project/Scenes/FirstRoom.unity) contains the template camera, light and global volume. The playable graybox is the next milestone. The [flight experiment](experiments/flight/flight.html) is a separate browser prototype.
+**Current state** — [FirstRoom](game/Assets/_Project/Scenes/FirstRoom.unity) is a playable Unity 6.7 LTS graybox. Run and jump across five platforms to light the far gate. Follow the [controls and playtest route](game/README.md#play-firstroom) to try the return trip. The [flight experiment](experiments/flight/flight.html) is a separate browser prototype.
 
 ## Start here
 
