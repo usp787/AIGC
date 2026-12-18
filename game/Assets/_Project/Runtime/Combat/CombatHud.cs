@@ -8,7 +8,7 @@ namespace AIGC
     public sealed class CombatHud : MonoBehaviour
     {
         public const string Controls =
-            "Move  A/D · stick     Jump  Space · A     Attack  J/Enter/Click · X     Dodge  K · B     Retry  R · Start     Room  Tab · View     Stats  F3";
+            "Move  A/D · stick     Jump  Space · A     Attack  J/Enter/Click · X     Dodge  K · B     Retry  R · View     Room  Tab · R3     Quit  Esc · Menu     Stats  F3";
 
         [SerializeField] private Color full = new(0.22f, 0.96f, 0.86f);
         [SerializeField] private Color empty = new(0.08f, 0.12f, 0.18f, 0.85f);

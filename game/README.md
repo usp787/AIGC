@@ -21,7 +21,7 @@ if ($LASTEXITCODE -ne 0) { throw "Unity exited with code $LASTEXITCODE" }
 
 ## Play CombatRoom
 
-The Windows build `Builds/Phase2/AIGC.exe` starts in [CombatRoom](Assets/_Project/Scenes/CombatRoom.unity). In the editor, open the scene and press Play. Rebuild the player with **Tools > AIGC > Build Windows Player**. Alt+F4 exits.
+The Windows build `Builds/Phase2/AIGC.exe` starts in [CombatRoom](Assets/_Project/Scenes/CombatRoom.unity). In the editor, open the scene and press Play. Rebuild the player with **Tools > AIGC > Build Windows Player**.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -29,8 +29,9 @@ The Windows build `Builds/Phase2/AIGC.exe` starts in [CombatRoom](Assets/_Projec
 | Jump | Space | South (A / Cross) |
 | Attack | J, Enter or left click | West (X / Square) |
 | Dodge | K | East (B / Circle) |
-| Retry the room | R | Start (Menu) |
-| Switch room | Tab | Select (View) |
+| Retry the room | R | Select (View) |
+| Switch room | Tab | Right stick press (R3) |
+| Quit (leave Play Mode in the editor) | Esc | Start (Menu) |
 | Frame-time overlay | F3 | |
 
 1. **Training** — Strike the dummy. One press makes one strike. Press again during a swing to queue the next hit, up to a three-hit chain. The amber finisher deals double damage and knocks harder. The dummy refills after 1.5 s without hits.
@@ -62,7 +63,7 @@ Tune these in the inspector. Hit detection uses Physics2D box queries in `FixedU
 
 ## Play FirstRoom
 
-In the editor, open the scene and press Play. In the Windows build, press Tab or View to switch from CombatRoom. FirstRoom has no combat.
+In the editor, open the scene and press Play. In the Windows build, press Tab or R3 to switch from CombatRoom. FirstRoom has no combat.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |

@@ -1,13 +1,13 @@
 # Development handoff
 
-**Phase 2 combat implemented, physical playtest pending.** The Windows build `game/Builds/Phase2/AIGC.exe` starts in [CombatRoom](../game/Assets/_Project/Scenes/CombatRoom.unity). The route runs from a training dummy to a pursuer, then a sentry, then both together. Tab or View switches to FirstRoom. Phase 1 movement values are unchanged. Open `game/` with Unity 6000.7.0f1. Controls, route and tunable rules are in the [game README](../game/README.md#play-combatroom). Builds and logs are ignored by Git.
+**Phase 2 combat implemented, physical playtest pending.** The Windows build `game/Builds/Phase2/AIGC.exe` starts in [CombatRoom](../game/Assets/_Project/Scenes/CombatRoom.unity). The route runs from a training dummy to a pursuer, then a sentry, then both together. Tab or R3 switches to FirstRoom. Esc or Menu quits. Phase 1 movement values are unchanged. Open `game/` with Unity 6000.7.0f1. Controls, route and tunable rules are in the [game README](../game/README.md#play-combatroom). Builds and logs are ignored by Git.
 
 **Changes**
 
 - The [combat runtime](../game/Assets/_Project/Runtime/Combat) holds elapsed-time rules for the chain (`ComboChain`) and dodge (`DodgeRules`). It also has `Health`, `Hurtbox` and `HitQuery` with per-strike deduplication, `PlayerCombat`, the pursuer, sentry, projectile and dummy, encounters, barriers, room state and the HUD.
 - [PlayerMotor](../game/Assets/_Project/Runtime/PlayerMotor.cs) has new hooks for facing, a gravity-free dash, input lock, knockback and warp. Run, jump, coyote time, the jump buffer and respawn behave as before when no hook is used. `JumpWindow.Age` keeps the buffer running during a dash or stun.
-- [GameStartup](../game/Assets/_Project/Runtime/GameStartup.cs) sets `vSyncCount = 0` and `targetFrameRate = 60`. It also creates the persistent retry and room-switch controls and the [frame probe](../game/Assets/_Project/Runtime/FramePacingProbe.cs), which provides the F3 overlay and the `-benchmark` mode.
-- Input: Attack gains J. New actions are Dodge (K, B), Retry (R, Start) and SwitchRoom (Tab, View). B moved off the unused Crouch action.
+- [GameStartup](../game/Assets/_Project/Runtime/GameStartup.cs) sets `vSyncCount = 0` and `targetFrameRate = 60`. It also creates the persistent retry, room-switch and quit controls and the [frame probe](../game/Assets/_Project/Runtime/FramePacingProbe.cs), which provides the F3 overlay and the `-benchmark` mode.
+- Input: Attack gains J. New actions are Dodge (K, B), Retry (R, View), SwitchRoom (Tab, R3) and Quit (Esc, Menu). B moved off the unused Crouch action.
 - Layers 6–8 are Player, Enemy and Hurtbox. Hurtbox collides with nothing. Player and Enemy bodies pass through each other.
 - [CombatRoomBuilder](../game/Assets/_Project/Editor/CombatRoomBuilder.cs) generates the scene from a copy of FirstRoom, plus four [prefabs](../game/Assets/_Project/Prefabs) and five materials. [WindowsBuild](../game/Assets/_Project/Editor/WindowsBuild.cs) builds the player. The build order is CombatRoom, then FirstRoom.
 

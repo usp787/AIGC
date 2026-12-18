@@ -240,8 +240,9 @@ namespace AIGC.Tests
             ["Jump"] = new[] { "<Keyboard>/space", "<Gamepad>/buttonSouth" },
             ["Attack"] = new[] { "<Keyboard>/j", "<Keyboard>/enter", "<Mouse>/leftButton", "<Gamepad>/buttonWest" },
             ["Dodge"] = new[] { "<Keyboard>/k", "<Gamepad>/buttonEast" },
-            ["Retry"] = new[] { "<Keyboard>/r", "<Gamepad>/start" },
-            ["SwitchRoom"] = new[] { "<Keyboard>/tab", "<Gamepad>/select" }
+            ["Retry"] = new[] { "<Keyboard>/r", "<Gamepad>/select" },
+            ["SwitchRoom"] = new[] { "<Keyboard>/tab", "<Gamepad>/rightStickPress" },
+            ["Quit"] = new[] { "<Keyboard>/escape", "<Gamepad>/start" }
         };
 
         [Test]
@@ -259,7 +260,7 @@ namespace AIGC.Tests
         public void GameplayBindingsAreNotShared()
         {
             var owners = new Dictionary<string, string>();
-            string[] gameplay = { "Move", "Jump", "Attack", "Dodge", "Retry", "SwitchRoom" };
+            string[] gameplay = { "Move", "Jump", "Attack", "Dodge", "Retry", "SwitchRoom", "Quit" };
             foreach (var action in Player.actions.OrderBy(action => System.Array.IndexOf(gameplay, action.name) < 0))
             {
                 foreach (var binding in action.bindings)
