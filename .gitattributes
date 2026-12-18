@@ -1,0 +1,61 @@
+# Normalize source and Unity text while leaving binary detection enabled for .asset.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.cs text eol=lf
+*.asmdef text eol=lf
+*.asmref text eol=lf
+*.meta text eol=lf
+*.unity text eol=lf
+*.prefab text eol=lf
+*.anim text eol=lf
+*.controller text eol=lf
+*.mat text eol=lf
+*.shader text eol=lf
+*.shadergraph text eol=lf
+*.hlsl text eol=lf
+
+# Store binary production files in LFS. Keep Unity metadata in normal Git.
+*.[bB][lL][eE][nN][dD] filter=lfs diff=lfs merge=lfs -text !eol
+*.[fF][bB][xX] filter=lfs diff=lfs merge=lfs -text !eol
+*.[gG][lL][bB] filter=lfs diff=lfs merge=lfs -text !eol
+*.[aA][bB][cC] filter=lfs diff=lfs merge=lfs -text !eol
+*.[uU][sS][dD] filter=lfs diff=lfs merge=lfs -text !eol
+*.[uU][sS][dD][cC] filter=lfs diff=lfs merge=lfs -text !eol
+*.[uU][sS][dD][zZ] filter=lfs diff=lfs merge=lfs -text !eol
+*.[oO][bB][jJ] filter=lfs diff=lfs merge=lfs -text !eol
+*.[sS][tT][lL] filter=lfs diff=lfs merge=lfs -text !eol
+*.[pP][sS][dD] filter=lfs diff=lfs merge=lfs -text !eol
+*.[pP][sS][bB] filter=lfs diff=lfs merge=lfs -text !eol
+*.[kK][rR][aA] filter=lfs diff=lfs merge=lfs -text !eol
+*.[xX][cC][fF] filter=lfs diff=lfs merge=lfs -text !eol
+*.[sS][pP][pP] filter=lfs diff=lfs merge=lfs -text !eol
+*.[sS][bB][sS][aA][rR] filter=lfs diff=lfs merge=lfs -text !eol
+*.[pP][nN][gG] filter=lfs diff=lfs merge=lfs -text !eol
+*.[jJ][pP][gG] filter=lfs diff=lfs merge=lfs -text !eol
+*.[jJ][pP][eE][gG] filter=lfs diff=lfs merge=lfs -text !eol
+*.[tT][gG][aA] filter=lfs diff=lfs merge=lfs -text !eol
+*.[tT][iI][fF] filter=lfs diff=lfs merge=lfs -text !eol
+*.[tT][iI][fF][fF] filter=lfs diff=lfs merge=lfs -text !eol
+*.[eE][xX][rR] filter=lfs diff=lfs merge=lfs -text !eol
+*.[hH][dD][rR] filter=lfs diff=lfs merge=lfs -text !eol
+*.[dD][dD][sS] filter=lfs diff=lfs merge=lfs -text !eol
+*.[bB][mM][pP] filter=lfs diff=lfs merge=lfs -text !eol
+*.[gG][iI][fF] filter=lfs diff=lfs merge=lfs -text !eol
+*.[wW][eE][bB][pP] filter=lfs diff=lfs merge=lfs -text !eol
+*.[aA][vV][iI][fF] filter=lfs diff=lfs merge=lfs -text !eol
+*.[wW][aA][vV] filter=lfs diff=lfs merge=lfs -text !eol
+*.[oO][gG][gG] filter=lfs diff=lfs merge=lfs -text !eol
+*.[fF][lL][aA][cC] filter=lfs diff=lfs merge=lfs -text !eol
+*.[mM][pP]3 filter=lfs diff=lfs merge=lfs -text !eol
+*.[aA][iI][fF] filter=lfs diff=lfs merge=lfs -text !eol
+*.[aA][iI][fF][fF] filter=lfs diff=lfs merge=lfs -text !eol
+*.[mM]4[aA] filter=lfs diff=lfs merge=lfs -text !eol
+*.[mM][pP]4 filter=lfs diff=lfs merge=lfs -text !eol
+*.[mM][oO][vV] filter=lfs diff=lfs merge=lfs -text !eol
+*.[wW][eE][bB][mM] filter=lfs diff=lfs merge=lfs -text !eol
+*.[mM][kK][vV] filter=lfs diff=lfs merge=lfs -text !eol
+*.[aA][vV][iI] filter=lfs diff=lfs merge=lfs -text !eol
+*.[mM]4[vV] filter=lfs diff=lfs merge=lfs -text !eol
+*.[zZ][iI][pP] filter=lfs diff=lfs merge=lfs -text !eol
+*.7[zZ] filter=lfs diff=lfs merge=lfs -text !eol

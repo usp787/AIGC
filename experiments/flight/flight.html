@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>追光航线 · Golden Hour</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101e2a;color:#fff2d3;font:16px system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(1080px,94vw,calc((100vh - 185px)*16/9));min-width:min(94vw,480px);margin:4vh auto}
+header,nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header{margin-bottom:16px}h1{font-size:25px;letter-spacing:.08em;margin:0}small{font:600 11px monospace;color:#ffb17c;letter-spacing:.2em}
+canvas{display:block;width:100%;border-radius:12px;touch-action:none;box-shadow:0 14px 42px #06142566}
+nav{margin:20px 0 12px}button{font:inherit;font-size:15px;font-weight:600;padding:10px 18px;color:inherit;background:#233948;border:0;border-radius:8px;cursor:pointer}
+button:first-child{background:#ffb376;color:#132332}button:hover{filter:brightness(1.14)}button:disabled{opacity:.5;cursor:wait}
+#status{margin-left:auto;font-size:14px}p{color:#acc1cd;font-size:14px;line-height:1.7;margin:0}
+</style>
+<main>
+<header><h1>追光航线</h1><small>GOLDEN HOUR &nbsp; / &nbsp; 01</small></header>
+<canvas width="1280" height="720" aria-label="海上飞行，控制红色飞机收集金星"></canvas>
+<nav><button id="play">开始游戏</button><button id="watch">看动画</button><button id="still">保存静帧</button><button id="film">导出 10 秒短片</button><span id="status" role="status">自动飞行中</span></nav>
+<p>用 ↑ ↓ 或 W S 调整高度，也可以在画面里移动鼠标或滑动手指。20 秒内收集 10 颗星就能过关。<br>静帧和短片会隐藏计分信息。短片按预设航线飞行，录制时请保持页面在前台。</p>
+</main>
+<script>
+'use strict';
+const canvas=document.querySelector('canvas'), c=canvas.getContext('2d');
+const $=id=>document.getElementById(id), buttons=[...document.querySelectorAll('button')];
+const {sin,cos,PI}=Math, W=1280,H=720,X=340, duration=20;
+const wrap=(x,w)=>((x%w)+w)%w, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const noise=i=>wrap(sin(i*324.51+21.9)*43213.45,1);
+function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+function oval(x,y,w,h,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,PI*2);c.fill()}
+function shape(color,...points){
+  c.beginPath();for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
+  c.closePath();c.fillStyle=color;c.fill();
+}
+function gradient(a,b,...colors){
+  const g=c.createLinearGradient(0,a,0,b);
+  colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));return g;
+}
+const sky=gradient(0,481,'#285c82','#779aa9','#ffab77','#ffdc8c');
+const sea=gradient(480,720,'#d8896d','#5a788a','#194565');
+// Fine paper texture, generated only once.
+const grain=document.createElement('canvas');grain.width=grain.height=180;
+const g=grain.getContext('2d'),pixels=g.createImageData(180,180);
+for(let i=0;i<pixels.data.length;i+=4){
+  pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=noise(i)>.5?255:0;pixels.data[i+3]=noise(i+1)*16;
+}
+g.putImageData(pixels,0,0);const paper=c.createPattern(grain,'repeat');
+function island(x,y,s,tower){
+  c.save();c.translate(x,y);c.scale(s,s);
+  shape('#233f56',-220,0,-141,-22,-107,-51,-55,-56,-15,-76,65,-65,120,-33,204,0);
+  shape('#36576a',-178,-11,-102,-51,-24,-61,-62,-21);
+  shape('#152f46',-100,0,13,-65,53,-32,79,-45,152,0);
+  shape('#d58362',32,-68,72,-62,162,-17,107,-31);
+  for(let i=0;i<12;i++){
+    const px=-106+i*6,py=-44-i*1.6;
+    shape('#203c51',px-7,py,px,py-11-noise(i)*31,px+6,py);
+  }
+  if(tower){
+    shape('#ffdc9d',-13,-72,-7,-161,9,-161,17,-68);
+    shape('#af6259',-13,-72,-7,-161,0,-161,-1,-70);
+    shape('#e04d3f',-11,-108,-9,-130,12,-130,14,-108);
+    rect(-14,-162,30,5,'#263949');rect(-8,-181,18,19,'#263949');
+    rect(-4,-178,11,13,'#fff6af');shape('#983d38',-14,-181,1,-193,16,-181);
+    rect(0,-200,2,10,'#27384d');rect(-46,-85,33,19,'#fff0b4');
+    shape('#b84639',-52,-85,-33,-100,-7,-85);
+  }
+  c.restore();
+}
+function coast(t){
+  rect(0,0,W,482,sky);
+  const sun=c.createRadialGradient(916,316,60,916,316,340);
+  sun.addColorStop(0,'#ffcb65a0');sun.addColorStop(1,'#ff9d5800');
+  rect(0,0,W,480,sun);oval(916,316,99,99,'#fff4bf');
+  for(let i=0;i<19;i++){
+    const x=wrap(noise(i)*1800-t*(9+noise(i)*17),1800)-260,y=55+noise(i+40)*310;
+    const s=0.35+noise(i+65)*1.3;
+    oval(x,y,s*97,3*s,'#ffe3b48c');oval(x-55*s,y+8*s,86*s,s*1.7,'#fff1c0a6');
+    if(i%3===0)shape('#ffdab081',x-120*s,y,x-30*s,y-7*s,x+2*s,y-21*s,x+58*s,y);
+  }
+  for(let j=0;j<2;j++){
+    const offset=t*(12+18*j);c.beginPath();c.moveTo(0,481);
+    for(let x=0;x<=W;x+=4){
+      const u=x+offset;
+      c.lineTo(x,432+j*32+sin(u/93+j)*26+sin(u/43)*13+cos(u/10)*3+noise(x+j)*2);
+    }
+    c.lineTo(W,481);c.fillStyle=j?'#745569':'#b46e6b';c.fill();
+  }
+  rect(0,480,W,240,sea);
+  for(let i=0;i<490;i++){
+    const d=noise(i)*236, glow=i<170;
+    const x=glow?916+(noise(i+10)-.5)*(170+d*1.7)+sin(i+t*2)*15:wrap(noise(i+20)*1430-t*(21+d*.45),1430)-90;
+    rect(x,480+d,4+noise(i+50)*(20+d*.2),1+d/130,glow?'#ffdf85aa':'#f9d49a48');
+  }
+  island(wrap(1350-t*76,1800)-260,520,.96,true);
+  island(wrap(420-t*125,2040)-280,594,1.3,false);
+  for(let i=0;i<4;i++){
+    const x=wrap(759+i*39-t*42,1460)-80,y=155+sin(i*2)*22+sin(t)*5,dy=sin(t*4+i)*6;
+    shape('#30465a',x-10,y+dy,x,y,x+10,y+dy,x,y+3);
+  }
+}
+function plane(y,pitch,t){
+  c.save();c.translate(X,y);c.rotate(pitch);
+  for(let i=0;i<2;i++)shape('#fff5cf91',-86,5+i*6,-320,12+i*9+sin(t*3)*7,-85,8+i*6);
+  shape('#ae3030',-44,0,-91,-48,-69,-48,24,-7);
+  shape('#c53328',-102,-4,-118,-49,-97,-49,-57,-5);
+  shape('#ffeeaf',-110,-25,-114,-36,-83,-36,-74,-25);
+  oval(15,-12,34,30,'#243b50');oval(15,-14,29,25,'#6ba4af');
+  shape('#ffedbb',6,-38,17,-39,32,-32,21,-31);
+  rect(10,-39,5,28,'#294158');
+  shape('#f44e30',-114,-11,30,-22,69,-18,83,0,67,19,30,26,-36,19,-112,0);
+  shape('#a8282a',-110,-1,33,11,78,4,67,19,30,26,-36,19);
+  shape('#ffb05f',-101,-10,34,-22,69,-18,29,-15);
+  shape('#ffefb6',-102,-5,74,-9,78,-2,-76,1);
+  oval(-41,2,10,10,'#fff1c5');oval(-41,2,6,6,'#264863');
+  shape('#86262c',-10,3,38,5,-58,59,-89,56);
+  shape('#ef4431',-10,3,38,5,-58,52,-89,56);
+  shape('#ffdfa1',-68,41,-55,33,-23,35,-39,43);
+  rect(63,-18,14,36,'#28374a');oval(78,0,12,14,'#ffb83b');
+  oval(91,0,5,55,'#fff6d372');oval(91,0,3,54*Math.abs(cos(38*t)),'#fff9d4be');
+  oval(92,0,7,6,'#263c4e');c.restore();
+}
+function star(x,y,r){
+  c.save();c.translate(x,y);c.shadowColor='#ffae13';c.shadowBlur=15;
+  oval(0,0,r,r,'#983b24');oval(0,0,r-3,r-3,'#ffb81e');
+  c.shadowBlur=0;shape('#fff9d7',0,-r*.87,r*.24,-r*.25,r*.8,0,r*.24,r*.25,0,r*.87,-r*.24,r*.25,-r*.8,0,-r*.24,-r*.25);c.restore();
+}
+let mode='auto',time=0,y=260,pitch=0,target=null,score=0,stars=[],recorder;
+const keys=new Set();
+function start(next){
+  mode=next;time=0;y=260;pitch=0;target=null;score=0;keys.clear();
+  stars=Array.from({length:16},(_,i)=>({at:1.8+i*1.16,y:270+155*sin(i*1.49),hit:false}));
+  $('play').textContent=next==='play'?'重新开始':'开始游戏';
+  $('status').textContent=next==='play'?'目标 10 颗星':next==='record'?'正在录制…':'自动飞行中';
+}
+function update(dt){
+  if(mode==='end')return;
+  time+=dt;
+  if(mode!=='play'){
+    y=260+84*sin(time*1.27)+30*sin(time*2.4);pitch=.205*cos(time*1.27)+.12*cos(time*2.4);return;
+  }
+  const dir=Number(keys.has('ArrowDown')||keys.has('KeyS'))-Number(keys.has('ArrowUp')||keys.has('KeyW'));
+  const dy=dir?dir*420*dt:target===null?0:clamp(target-y,-420*dt,420*dt);
+  y=clamp(y+dy,64,455);pitch+=(clamp(dy/Math.max(dt,.001)/1100,-.34,.34)-pitch)*(1-Math.exp(-12*dt));
+  for(const s of stars)if(!s.hit&&Math.hypot((s.at-time)*390,s.y-y)<62){score++;s.hit=true;s.collected=time}
+  if(time>=duration){
+    mode='end';$('status').textContent='本次收集 '+score+' / 16';$('play').textContent='再飞一次';
+  }
+}
+function label(str,x,y,size){
+  c.fillStyle='#fff2cd';c.font='bold '+size+'px system-ui, sans-serif';c.textAlign='center';c.fillText(str,x,y);
+}
+function draw(clean=false){
+  coast(time);
+  if(!clean&&mode==='play')for(const s of stars){
+    const x=X+(s.at-time)*390;
+    if(!s.hit&&x>-25&&x<W+25)star(x,s.y,22+2*sin(time*6));
+    if(s.hit&&time-s.collected<.35)label('+1',X+12,s.y-42-(time-s.collected)*140,28);
+  }
+  plane(y,pitch,time);
+  island(wrap(2120-time*310,2350)-425,753,2.05,false);
+  rect(0,0,W,H,paper);
+  if(!clean&&mode==='play'){
+    rect(30,26,228,54,'#132f49e6');star(60,53,17);label(score+' / 10',125,62,24);label(Math.ceil(duration-time)+'s',214,62,24);
+  }
+  if(!clean&&mode==='end'){
+    rect(0,0,W,H,'#10213699');label(score>=10?'顺利抵达！':'再试一次',640,348,62);label('收集了 '+score+' / 16 颗星',640,415,32);
+  }
+}
+function download(blob,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+$('play').onclick=()=>start('play');$('watch').onclick=()=>start('auto');
+$('still').onclick=()=>{draw(true);canvas.toBlob(b=>download(b,'flight.png'));draw()};
+window.onkeydown=e=>{
+  if(!['ArrowUp','ArrowDown','KeyW','KeyS'].includes(e.code)||mode!=='play')return;
+  e.preventDefault();keys.add(e.code);target=null;
+};
+window.onkeyup=e=>keys.delete(e.code);window.onblur=()=>keys.clear();
+canvas.onpointerdown=canvas.onpointermove=e=>{
+  if(mode==='play'){const b=canvas.getBoundingClientRect();target=(e.clientY-b.top)*H/b.height}
+};
+$('film').onclick=()=>{
+  let stream, chunks=[];
+  function finish(msg){
+    stream?.getTracks().forEach(track=>track.stop());buttons.forEach(b=>b.disabled=false);
+    start('auto');$('status').textContent=msg;
+  }
+  try{
+    stream=canvas.captureStream(30);
+    recorder=new MediaRecorder(stream,{mimeType:'video/webm',videoBitsPerSecond:5000000});
+    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    recorder.onstop=()=>{
+      if(chunks.length)download(new Blob(chunks,{type:'video/webm'}),'flight.webm');
+      finish(chunks.length?'短片已生成':'录制失败，请用 Chrome 或 Edge');
+    };
+    start('record');draw();buttons.forEach(b=>b.disabled=true);recorder.start();
+    setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},10000);
+  }catch{finish('录制不可用，请用 Chrome 或 Edge')}
+};
+let last=performance.now();
+function tick(now){
+  update(Math.min(.08,(now-last)/1000));last=now;draw();requestAnimationFrame(tick);
+}
+start('auto');draw();requestAnimationFrame(tick);
+</script>
+</html>
