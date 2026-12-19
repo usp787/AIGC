@@ -4,23 +4,22 @@ using UnityEngine.SceneManagement;
 
 namespace AIGC
 {
-    /// <summary>Persistent retry, room-switch and quit controls, available in every room.</summary>
+    /// <summary>
+    /// Persistent retry and room-switch controls, available in every room. Quitting goes through the
+    /// <see cref="PauseMenu"/>, which disables these actions while it is open.
+    /// </summary>
     public sealed class SessionControls : MonoBehaviour
     {
         private static int loadFrame = -1;
         private InputAction retry;
         private InputAction switchRoom;
-        private InputAction quit;
 
         private void Update()
         {
             // Look actions up lazily: project-wide actions may not exist yet when this object is created.
             retry ??= InputSystem.actions?.FindAction("Player/Retry");
             switchRoom ??= InputSystem.actions?.FindAction("Player/SwitchRoom");
-            quit ??= InputSystem.actions?.FindAction("Player/Quit");
-            if (quit != null && quit.WasPressedThisFrame())
-                Quit();
-            else if (retry != null && retry.WasPressedThisFrame())
+            if (retry != null && retry.WasPressedThisFrame())
                 Retry();
             else if (switchRoom != null && switchRoom.WasPressedThisFrame())
                 SwitchRoom();

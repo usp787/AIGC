@@ -2,7 +2,10 @@ using UnityEngine;
 
 namespace AIGC
 {
-    /// <summary>The single startup configuration for every scene, in the editor and in the player.</summary>
+    /// <summary>
+    /// The single startup configuration for every scene, in the editor and in the player: the frame cap, the startup
+    /// window mode and the persistent session object with the retry, room-switch, pause and benchmark controls.
+    /// </summary>
     public static class GameStartup
     {
         public const int TargetFrameRate = 60;
@@ -11,7 +14,8 @@ namespace AIGC
         private static void Configure()
         {
             ApplyFrameCap();
-            var session = new GameObject("Session", typeof(SessionControls), typeof(FramePacingProbe));
+            DisplayModes.ApplyStartupMode();
+            var session = new GameObject("Session", typeof(SessionControls), typeof(FramePacingProbe), typeof(PauseMenu));
             Object.DontDestroyOnLoad(session);
         }
 

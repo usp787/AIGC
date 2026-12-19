@@ -73,6 +73,23 @@ namespace AIGC.Tests
             Assert.AreEqual("Bow", archer["String.Upper"].parent.name);
         }
 
+        [TestCase("Arrow", "ArrowBody")]
+        [TestCase("GoblinArcher", "NockedArrow")]
+        public void ArrowsAreThickPaleBones(string model, string node)
+        {
+            // A thin wooden arrow was hard to see in the forest, especially in a window. The fired and the nocked
+            // arrow share one bone mesh: about 0.16 units tall at the knuckle and 0.78 long, in a near-white material.
+            var bone = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Forest/Materials/Bone.mat");
+            Assert.IsNotNull(bone, "Bone.mat is missing. Run Tools > AIGC > Forest > Refresh Model Materials.");
+            Assert.Greater(bone.GetColor("_BaseColor").grayscale, 0.8f);
+            Assert.IsTrue(Load(model).TryGetValue(node, out var arrow), $"{model} has no {node}");
+            var bounds = arrow.GetComponent<MeshFilter>().sharedMesh.bounds;
+            Assert.That(bounds.size.y, Is.InRange(0.14f, 0.2f), "Knuckle height");
+            Assert.That(bounds.size.x, Is.InRange(0.72f, 0.85f), "Length");
+            Assert.Greater(bounds.max.x, 0.7f, "The point leads along +X");
+            CollectionAssert.Contains(arrow.GetComponent<Renderer>().sharedMaterials, bone);
+        }
+
         [Test]
         public void ImportsUseForestMaterialsAndNoSceneObjects()
         {

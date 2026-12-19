@@ -51,7 +51,9 @@ namespace AIGC.Editor
 
         private static readonly Color FogColor = new(0.38f, 0.46f, 0.52f);
         private static readonly Dictionary<string, Material> Materials = new();
+        private static readonly string[] ModelNames = { "Hunter", "GoblinBlade", "GoblinArcher", "Arrow", "ForestProps" };
         private static Random rng;
+        private static bool keepExistingMaterials;
 
         [MenuItem("Tools/AIGC/Forest/Reseed Forest Encounter (overwrites)")]
         public static void ReseedFromMenu()
@@ -71,7 +73,7 @@ namespace AIGC.Editor
             rng = new Random(20261218);
             EnsureFolders();
             CreateMaterials();
-            foreach (var model in new[] { "Hunter", "GoblinBlade", "GoblinArcher", "Arrow", "ForestProps" })
+            foreach (var model in ModelNames)
                 Remap($"{ModelDir}/{model}.fbx");
 
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -84,6 +86,29 @@ namespace AIGC.Editor
             PlaceFirstInBuildList();
             Debug.Log($"[AIGC] Seeded {ScenePath}. Build scenes: " +
                       string.Join(", ", EditorBuildSettings.scenes.Select(s => System.IO.Path.GetFileNameWithoutExtension(s.path))));
+        }
+
+        /// <summary>
+        /// Non-destructive batch entry point for re-exported Blender models. Creates any Forest material that is still
+        /// missing and points every model's material slots at the project materials. Existing materials, prefabs, the
+        /// scene and the build list are left untouched.
+        /// </summary>
+        [MenuItem("Tools/AIGC/Forest/Refresh Model Materials")]
+        public static void RefreshModelMaterials()
+        {
+            keepExistingMaterials = true;
+            try
+            {
+                EnsureFolders();
+                CreateMaterials();
+                foreach (var model in ModelNames)
+                    Remap($"{ModelDir}/{model}.fbx");
+            }
+            finally
+            {
+                keepExistingMaterials = false;
+            }
+            Debug.Log("[AIGC] Forest model materials refreshed.");
         }
 
         /// <summary>Batch entry point: reseed, then run the project checks.</summary>
@@ -135,6 +160,8 @@ namespace AIGC.Editor
             Lit("Bow", 0.45f, 0.3f, 0.17f, 0.3f);
             Lit("String", 0.88f, 0.84f, 0.72f);
             Lit("Fletch", 0.78f, 0.18f, 0.13f);
+            // A slight glow keeps the bone arrow readable on its unlit side and against dark trunks.
+            Lit("Bone", 0.93f, 0.9f, 0.82f, 0.35f, 0f, new Color(0.2f, 0.19f, 0.16f));
             Lit("Bark", 0.27f, 0.19f, 0.14f, 0.1f);
             Lit("BarkDark", 0.1f, 0.08f, 0.07f, 0.1f);
             Lit("Needles", 0.12f, 0.21f, 0.17f, 0.1f);
@@ -166,23 +193,31 @@ namespace AIGC.Editor
                 AssetDatabase.SaveAssetIfDirty(material);
         }
 
-        private static Material LoadOrCreate(string name, Shader shader)
+        /// <summary>
+        /// Loads or creates a Forest material. Returns false for an existing material that must keep its settings,
+        /// which is the case during <see cref="RefreshModelMaterials"/>.
+        /// </summary>
+        private static bool LoadOrCreate(string name, Shader shader, out Material material)
         {
             string path = $"{MaterialDir}/{name}.mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
                 material = new Material(shader) { name = name };
                 AssetDatabase.CreateAsset(material, path);
+                return true;
             }
-            else if (material.shader != shader)
+            if (keepExistingMaterials)
+                return false;
+            if (material.shader != shader)
                 material.shader = shader;
-            return material;
+            return true;
         }
 
         private static Material LitMaterial(string name, Color color, float smooth, float metal, Color? emission)
         {
-            var material = LoadOrCreate(name, Shader.Find("Universal Render Pipeline/Lit"));
+            if (!LoadOrCreate(name, Shader.Find("Universal Render Pipeline/Lit"), out var material))
+                return material;
             material.SetColor("_BaseColor", color);
             material.SetFloat("_Smoothness", smooth);
             material.SetFloat("_Metallic", metal);
@@ -205,7 +240,8 @@ namespace AIGC.Editor
         /// <summary>URP Particles/Unlit, which multiplies vertex colours. Used for mist, sky and trails. Ignores fog.</summary>
         private static Material UnlitMaterial(string name, Color color, bool transparent)
         {
-            var material = LoadOrCreate(name, Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+            if (!LoadOrCreate(name, Shader.Find("Universal Render Pipeline/Particles/Unlit"), out var material))
+                return material;
             material.SetColor("_BaseColor", color);
             material.SetFloat("_Cull", 0f);
             material.SetFloat("_Surface", transparent ? 1f : 0f);

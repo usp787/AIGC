@@ -17,12 +17,16 @@ ForestAssetTests checks the result.
 Run from the repository root:
     blender -b --factory-startup --python art/blender/phase3a_blockout.py
 Outputs: art/characters/*/..._blockout.blend, art/environments/forest/forest_props_blockout.blend and FBX files
-in game/Assets/_Project/Forest/Models/.
+in game/Assets/_Project/Forest/Models/. To rewrite only some of them, list the models after `--`:
+    blender -b --factory-startup --python art/blender/phase3a_blockout.py -- --only Arrow,GoblinArcher
+Model names: Hunter, GoblinBlade, GoblinArcher, Arrow and ForestProps. A new material name also needs a Unity
+material: run Tools > AIGC > Forest > Refresh Model Materials afterwards.
 """
 
 import math
 import os
 import random
+import sys
 
 import bmesh
 import bpy
@@ -43,7 +47,7 @@ COLOURS = {
     "Fletch": (0.70, 0.16, 0.12), "Bark": (0.24, 0.17, 0.12), "BarkDark": (0.13, 0.10, 0.08),
     "Needles": (0.13, 0.21, 0.17), "Rock": (0.42, 0.43, 0.41), "Moss": (0.25, 0.33, 0.16),
     "Grass": (0.27, 0.36, 0.17), "Root": (0.26, 0.18, 0.12), "Ceramic": (0.78, 0.80, 0.80),
-    "Rope": (0.46, 0.38, 0.26), "LanternIron": (0.12, 0.11, 0.10),
+    "Rope": (0.46, 0.38, 0.26), "LanternIron": (0.12, 0.11, 0.10), "Bone": (0.90, 0.87, 0.78),
 }
 
 
@@ -571,15 +575,17 @@ def build_goblin_archer():
 
 
 def arrow_part(nock):
-    """Arrow along +X starting at the nock."""
+    """Bone arrow along +X starting at the nock: a knuckled joint end, a thick pale shaft, a dark binding and a
+    sharpened point. A thin wooden arrow vanished against the forest at gameplay scale, so this one is about
+    0.15 units tall at the knuckle and 0.06 along the shaft."""
     arrow = Part()
-    arrow.add(tube([(nock, 0.0, 0.0), (nock + 0.62, 0.0, 0.0)], 0.009, 6), "Bow")
-    head = [(nock + 0.62, -0.03), (nock + 0.72, 0.0), (nock + 0.62, 0.03), (nock + 0.64, 0.0)]
-    hv = [(x, y, z) for z in (0.004, -0.004) for x, y in head]
-    hf = [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]
-    arrow.add((hv, hf), "Iron", smooth=False)
-    for r in (0.0, 90.0):
-        arrow.add(box((0.13, 0.05, 0.004)), "Fletch", at=(nock + 0.08, 0.0, 0.0), r=rot(x=r), smooth=False)
+    # Two condyles side by side in the gameplay plane give the bone outline in side view.
+    for y in (0.034, -0.034):
+        arrow.add(ellipsoid((0.05, 0.046, 0.042), 12, 8), "Bone", at=(nock + 0.045, y, 0.0))
+    arrow.add(tube([(nock + 0.05, 0.0, 0.0), (nock + 0.2, 0.0, 0.0), (nock + 0.42, 0.0, 0.0), (nock + 0.56, 0.0, 0.0)],
+                   [0.04, 0.03, 0.03, 0.036], 10), "Bone")
+    arrow.add(tube([(nock + 0.53, 0.0, 0.0), (nock + 0.59, 0.0, 0.0)], 0.041, 10), "GoblinLeather")
+    arrow.add(lathe([(0.036, 0.0), (0.014, 0.14), (0.0, 0.2)], 10), "Bone", at=(nock + 0.58, 0.0, 0.0), r=rot(z=-90.0))
     return arrow
 
 
@@ -699,18 +705,34 @@ def build_forest_props():
     return roots
 
 
+def requested_models():
+    """Model names given after `-- --only` on the command line, or None to export every model."""
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--only" not in args or args.index("--only") + 1 >= len(args):
+        return None
+    return {name.strip() for name in args[args.index("--only") + 1].split(",") if name.strip()}
+
+
 def main():
-    hunter_blend = os.path.join(REPO, "art", "characters", "hunter", "hunter_blockout.blend")
-    build_hunter()
-    export([bpy.data.objects["Hunter"]], "Hunter.fbx", hunter_blend)
+    only = requested_models()
+
+    def wanted(model):
+        return only is None or model in only
 
     goblin_dir = os.path.join(REPO, "art", "characters", "goblins")
-    export([build_goblin_blade()], "GoblinBlade.fbx", os.path.join(goblin_dir, "goblin_blade_blockout.blend"))
-    export([build_goblin_archer()], "GoblinArcher.fbx", os.path.join(goblin_dir, "goblin_archer_blockout.blend"))
-    export([build_arrow()], "Arrow.fbx", os.path.join(goblin_dir, "arrow_blockout.blend"))
-
-    props = build_forest_props()
-    export(props, "ForestProps.fbx", os.path.join(REPO, "art", "environments", "forest", "forest_props_blockout.blend"))
+    if wanted("Hunter"):
+        hunter_blend = os.path.join(REPO, "art", "characters", "hunter", "hunter_blockout.blend")
+        build_hunter()
+        export([bpy.data.objects["Hunter"]], "Hunter.fbx", hunter_blend)
+    if wanted("GoblinBlade"):
+        export([build_goblin_blade()], "GoblinBlade.fbx", os.path.join(goblin_dir, "goblin_blade_blockout.blend"))
+    if wanted("GoblinArcher"):
+        export([build_goblin_archer()], "GoblinArcher.fbx", os.path.join(goblin_dir, "goblin_archer_blockout.blend"))
+    if wanted("Arrow"):
+        export([build_arrow()], "Arrow.fbx", os.path.join(goblin_dir, "arrow_blockout.blend"))
+    if wanted("ForestProps"):
+        props = build_forest_props()
+        export(props, "ForestProps.fbx", os.path.join(REPO, "art", "environments", "forest", "forest_props_blockout.blend"))
 
 
 main()

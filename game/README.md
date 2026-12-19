@@ -23,6 +23,8 @@ if ($LASTEXITCODE -ne 0) { throw "Unity exited with code $LASTEXITCODE" }
 
 The Phase 2 Windows build `Builds/Phase2/AIGC.exe` starts in [CombatRoom](Assets/_Project/Scenes/CombatRoom.unity). Later builds start in the forest. Press Tab or R3 once to reach CombatRoom. In the editor, open the scene and press Play. Rebuild the player with **Tools > AIGC > Build Windows Player**.
 
+**Window and pause** — The player starts in borderless fullscreen at the display's native resolution, even if it was last closed in a window. Screen arguments such as `-screen-fullscreen 0` still win. Esc or Start pauses and opens a menu. Choose Windowed, Fullscreen or Quit with the arrow keys or D-pad and Enter or A, or with the mouse. Esc, Start or B resumes. Windowed mode is the largest standard 16:9 window that fits the display. While the menu is open, time stops and gameplay keys do nothing. [PauseMenu](Assets/_Project/Runtime/PauseMenu.cs) and [DisplayModes](Assets/_Project/Runtime/DisplayModes.cs) implement this. In the editor, the window options only close the menu, and Quit leaves Play Mode.
+
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
 | Run or turn | A / D or left / right arrows | Left stick or D-pad |
@@ -31,7 +33,7 @@ The Phase 2 Windows build `Builds/Phase2/AIGC.exe` starts in [CombatRoom](Assets
 | Dodge | K | East (B / Circle) |
 | Retry the room | R | Select (View) |
 | Switch room | Tab | Right stick press (R3) |
-| Quit (leave Play Mode in the editor) | Esc | Start (Menu) |
+| Pause menu: Windowed, Fullscreen, Quit | Esc | Start (Menu) |
 | Frame-time overlay | F3 | |
 
 1. **Training** — Strike the dummy. One press makes one strike. Press again during a swing to queue the next hit, up to a three-hit chain. The amber finisher deals double damage and knocks harder. The dummy refills after 1.5 s without hits.
@@ -73,7 +75,7 @@ Only run a deliberate reset after preserving affected work and coordinating with
 
 1. **Run and turn** — Start at the left edge. A near trunk passes in front at the start. The mid pines and mist sit behind the road.
 2. **Melee goblin** — From x ≈ 10, the cleaver goblin closes in. It raises its cleaver straight up, which glows orange, for 0.5 s. Then it chops. Dodge through it with K or step back, and punish the recovery with the three-hit chain. The amber third strike lunges. It has 6 health.
-3. **Archer** — The archer stands on the ledge to the right. It draws the bow fully for 0.75 s, which also glows orange, and then shoots toward the hunter. Its aim is limited to 35°. Arrows fly at 4.5 units/s, 2.5 s apart; the Phase 2 sentry fires at 7 units/s, 1.25 s apart. Jump onto the ledge from the road around x ≈ 24, or dodge or jump over the arrows.
+3. **Archer** — The archer stands on the ledge to the right. It draws the bow fully for 0.75 s, which also glows orange, and then shoots toward the hunter. Its aim is limited to 35°. The arrows are thick, pale bones with a knuckled end, so they stay visible in a small window. They fly at 4.5 units/s, 2.5 s apart; the Phase 2 sentry fires at 7 units/s, 1.25 s apart. Jump onto the ledge from the road around x ≈ 24, or dodge or jump over the arrows.
    - **Health and knockback** — The archer has 4 health. Strikes one and two nudge it back. The amber finisher knocks it about 2.5 units along the ledge with a small hop. It also cancels a draw in progress, and the archer is staggered for 0.7 s before it draws again.
    - **Killing blow** — A full chain deals exactly 4 damage, so it ends with the finisher launching the archer as it falls. It cannot be knocked off the ledge.
 4. **Exit** — Defeating both goblins lights the lantern at the far right of the ledge. Press R or View to fight again.
@@ -82,6 +84,8 @@ Defeat retries automatically after 1.6 s. A retry reloads the scene, which reset
 
 - **What to judge** — the hunter's silhouette while running, turning and striking: brim, red scarf, brass pauldron, split coat and saber. Also check that both windups read without the HUD, and that the near trunk, mid trees and mist separate.
 - **Rig and art** — The hunter and goblins are articulated blockout models from [phase3a_blockout.py](../art/blender/phase3a_blockout.py). The [Presentation](Assets/_Project/Runtime/Presentation) scripts pose them from gameplay state, and gameplay never reads a pose. To replace a model, keep its pivot at the feet, +X facing, joint names and collider sizes. The [handoff](../docs/handoff.md#placeholder-requests) lists the open art requests.
+  - To regenerate only some models, close the editor and run Blender from the repository root: `blender -b --factory-startup --python art/blender/phase3a_blockout.py -- --only Arrow,GoblinArcher`.
+  - Then run **Tools > AIGC > Forest > Refresh Model Materials**. It creates a missing material for a new material name and remaps the model slots. It leaves existing materials, prefabs and the scene untouched.
 - **Review captures** — The explicit [ForestCaptureTests](Assets/_Project/Tests/PlayMode/ForestCaptureTests.cs) write gameplay-scale frames and contact sheets to `Recordings/Phase3A/`, which Git ignores. Run them by name after closing the editor, using `$editor` and `$project` from [Open and verify](#open-and-verify):
 
 ```powershell

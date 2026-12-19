@@ -1,14 +1,26 @@
 # Development handoff
 
-**Phase 3A forest encounter: first review done, fixes awaiting a second play.** [ForestEncounter](../game/Assets/_Project/Scenes/ForestEncounter.unity) is a separate, playable scene. It uses the Neon V1 hunter and forest from the local selection `scratch/art-demo/selection-01/`, which Git ignores. The scene reuses the Phase 2 motor, combat, dodge, retry and enemy behaviors. Everything is still blockout art. Steps to play are in the [game README](../game/README.md#play-forestencounter).
+**Phase 3A forest encounter: second review fixes are done and await a play.** [ForestEncounter](../game/Assets/_Project/Scenes/ForestEncounter.unity) is a separate, playable scene. It uses the Neon V1 hunter and forest from the local selection `scratch/art-demo/selection-01/`, which Git ignores. The scene reuses the Phase 2 motor, combat, dodge, retry and enemy behaviors. Everything is still blockout art. Steps to play are in the [game README](../game/README.md#play-forestencounter).
 
-**First review** — The user played `game/Builds/Phase3A/AIGC.exe`. The frame rate held a steady 60 FPS, the hunter reads clearly, and the finisher's knockback on the melee goblin felt good. The user asked for three changes. All three are done but uncommitted:
+**First review** — The user played `game/Builds/Phase3A/AIGC.exe`. The frame rate held a steady 60 FPS, the hunter reads clearly, and the finisher's knockback on the melee goblin felt good. The user asked for three changes. All three are done and committed:
 
 - **Archer knockback** — The finisher had no effect on the archer. Its 4 health also meant a full chain killed it on the finisher. Now the finisher knocks it back along the ledge with a hop, cancels a draw in progress and staggers it for 0.7 s. A killing finisher still launches it.
 - **Weaker arrows** — Arrows fly at 4.5 units/s instead of 7, and 2.5 s apart instead of 1.25.
 - **Forest at startup** — The player now starts in the forest instead of CombatRoom.
 
-Phase 3B has not started. It needs the user's go-ahead after they replay these fixes.
+**Second review** — The user replayed the build and accepted the knockback, arrow pace and the rest. Three problems remained. All three fixes are done but uncommitted:
+
+- **Fullscreen at launch** — The build opened in a window. Unity restored the windowed 1280×720 mode saved in the registry (`HKCU\Software\DefaultCompany\AIGC`) by an earlier windowed test launch, overriding the project's fullscreen default.
+  - [DisplayModes](../game/Assets/_Project/Runtime/DisplayModes.cs) now starts every launch in borderless fullscreen at native resolution. Screen arguments on the command line still win, and the benchmark keeps its explicit `-screen-*` flags.
+  - Windowed mode is the largest standard 16:9 window that fits.
+- **Pause menu** — Esc or Start opens a menu with Windowed, Fullscreen and Quit. It replaces the old instant quit. [PauseMenu](../game/Assets/_Project/Runtime/PauseMenu.cs) stops time and disables every other Player action while it is open. A confirming Enter or a cancelling B therefore never attacks or dodges.
+  - The input action `Player/Quit` is renamed `Player/Pause` and keeps its ID and bindings.
+  - The HUD now reads "Pause Esc · Menu".
+- **Bone arrows** — The thin wooden arrow was hard to see, especially in a window. The fired arrow and the nocked arrow are now one pale bone mesh with a knuckled end and a dark binding. It is about 0.16 units tall and 0.78 long, with a slightly emissive `Bone` material. The hitbox is unchanged.
+  - [phase3a_blockout.py](../art/blender/phase3a_blockout.py) gained `-- --only <models>` and rewrote only `Arrow.fbx` and `GoblinArcher.fbx` and their `.blend` sources.
+  - **Tools > AIGC > Forest > Refresh Model Materials** is a new non-destructive entry point in [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs). It created `Bone.mat` and added the two remaps, without touching other materials, prefabs or the scene.
+
+Phase 3B has not started. The user will bring art decisions later. Its image requests are drafted in [art/concepts/phase3b/requests.md](../art/concepts/phase3b/requests.md). The user relays them to an external image model. None have been sent or returned yet.
 
 **Ownership** — Claude Code was the single Unity integrator for this pass, and that role ends with this handoff. The forest paths below belong to Phase 3A. At the user's request, ForestEncounter is now the startup scene. FirstRoom, CombatRoom, their prefabs and materials are unchanged. The benchmark still measures CombatRoom.
 
@@ -39,14 +51,26 @@ Phase 3B has not started. It needs the user's go-ahead after they replay these f
 
 All checks ran in batch mode with simulated input in Unity 6000.7.0f1 (URP 17.7.0, Input System 6.7.0, Cinemachine 3).
 
-Figures are from the latest run, after the review fixes.
+Figures are from the latest run, after the second review fixes.
 
-- **Edit Mode** — 44 of 44 passed (`game/Logs/ForestEditMode.xml`). New coverage:
+- **Edit Mode** — 53 of 53 passed (`game/Logs/EditMode.xml`). Coverage:
   - the forest as the first build scene, with both test rooms still present;
   - model axes, facing, weapon direction and prop pivots after import;
   - forest materials only, with no imported cameras or lights;
+  - the fired and nocked arrows as one pale bone mesh of the expected size;
+  - the 16:9 windowed size for several displays, and command-line screen flags overriding fullscreen;
+  - Esc and Start bound to `Player/Pause`, with no binding shared between gameplay actions;
   - two-bone IK reach, and spring settling at several frame rates.
-- **Play Mode** — 38 passed, 0 failed, and 6 explicit capture tests skipped (`game/Logs/ForestPlayMode.xml`). Every Phase 2 test passed, including the FirstRoom route and CombatRoom combat. The forest tests cover:
+- **Play Mode** — 43 passed, 0 failed, and 6 explicit capture tests skipped (`game/Logs/PlayMode.xml`). Every Phase 2 test passed, including the FirstRoom route and CombatRoom combat.
+  - The new [PauseMenuTests](../game/Assets/_Project/Tests/PlayMode/PauseMenuTests.cs) cover the following:
+    - Esc stops time and disables gameplay actions;
+    - a held run and attack do nothing while paused;
+    - the menu starts on the current window mode, never on Quit;
+    - arrow keys move the highlight;
+    - Enter confirms and closes without an attack, although Enter is also an attack key;
+    - Start opens and B closes without a dodge, although B is also the dodge button;
+    - a fresh attack works after resuming.
+  - The forest tests cover the following:
   - grounded spawn on the XY plane, with Phase 2 framing;
   - a planted stance foot while running: per-frame drift up to 0.02 units, with a mean of no more than 0.006;
   - the ledge, reached with one jump;
@@ -60,16 +84,25 @@ Figures are from the latest run, after the review fixes.
   - defeat and retry resetting the spawn, camera and enemies;
   - the exit lantern lighting after the road is cleared;
   - no foreground object covering the feet line anywhere in the fighting span.
-- **Captures** — All six capture tests passed (`game/Logs/ForestCapture.xml`). They wrote frames and contact sheets at 1920×1080 and 60 FPS to `game/Recordings/Phase3A/`: overview, run, turn, jump, strikes, windup and hit, retry, dodge-through, archer draw, and `41_archer_knockback`.
+- **Captures** — All seven capture tests passed (`game/Logs/ForestCapture.xml` and `BoneCapture.xml`). They wrote frames and contact sheets at 1920×1080 and 60 FPS to `game/Recordings/Phase3A/`: overview, run, turn, jump, strikes, windup and hit, retry, dodge-through, archer draw and `41_archer_knockback`.
+  - The new `42_bone_arrow_flight` shows a bone in mid-flight over the road at 1080p. `43_bone_arrow_flight_720p` renders the same frame at 1280×720.
+  - In both, the bone reads as a white shape with a knuckle and a point against the mist. The old arrow shaft was about 2 px thick at 1080p.
 - **ProjectChecks** passed with the scenes ForestEncounter, CombatRoom and FirstRoom.
-- **Windows build** — The release build `game/Builds/Phase3A/AIGC.exe` was rebuilt with the fixes.
+- **Windows build** — The release build `game/Builds/Phase3A/AIGC.exe` was rebuilt with the second review fixes. A scripted smoke test sent real key presses on a 2560×1600 display at 150% scaling. The registry still held the windowed 1280×720 mode.
+  - The player launched without arguments. It logged the restored windowed mode and opened borderless fullscreen at 2560×1600.
+  - Esc, Up and Enter switched to a centred 1920×1080 window.
+  - Esc, Down and Enter returned to fullscreen.
+- **Earlier build checks**
   - In a windowed launch, it opened in the forest with the "Follow the forest road east." hint.
   - A short windowed benchmark (`-benchmark-warmup 1 -benchmark-seconds 3`) loaded CombatRoom by itself and wrote its report (`game/Logs/BenchmarkRedirect.txt`).
   - Both that run and the Phase 2 build show a stall of about 2.2 s just after a 1 s warm-up. The standard 5 s warm-up excludes it.
 - **User playtest** — The first build held a steady 60 FPS in the forest. Resolution, device and frame times were not recorded.
 - **Untested**
-  - nobody has played the review fixes;
-  - there is no gamepad record;
+  - nobody has played the second review fixes;
+  - there is no record of a physical gamepad;
+  - mouse clicks on the pause menu have not run in the player;
+  - more than one monitor and Alt+Enter have not been tried;
+  - frame pacing in native 2560×1600 fullscreen has not been measured. The earlier benchmark used 1920×1080;
   - forest frame pacing was not measured, since the benchmark measures CombatRoom only, and memory was not measured;
   - the full 25 s benchmark has not run on the new build;
   - there is no audio.
@@ -103,13 +136,15 @@ The 3C blacksmith portrait is not needed yet.
 
 ## Next decision
 
-The user replays the fixes and decides three things:
+The user plays `game/Builds/Phase3A/AIGC.exe` and checks three things:
 
-- whether the archer's knockback and the new arrow pace feel right;
-- whether the archer should have more health, so that the first chain staggers it instead of killing it;
-- whether the archer keeps aimed shots.
+- it opens fullscreen;
+- the Esc / Start menu switches modes and quits with the keyboard, mouse and gamepad;
+- the bone arrows are easy to follow in both modes.
 
-Still open from the first review: whether the cleaver and bow windups read without the HUD, and whether the near trunk, mid pines and mist separate. After that, choose the 3B refinements: hat versus closed helmet, goblin proportions and background values.
+If the bone is still too faint against the light mist, the next options are a larger bone, a dark outline or a short trail. If native fullscreen drops frames, cap the fullscreen render size at 1920×1080.
+
+The user will bring the 3B art decisions later: hat versus closed helmet, goblin proportions and background values.
 
 ## Phase 2 baseline
 

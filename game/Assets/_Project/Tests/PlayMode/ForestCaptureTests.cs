@@ -336,5 +336,48 @@ namespace AIGC.Tests
             }
             Save(sheet.Finish(), "41_archer_knockback");
         }
+
+        /// <summary>Renders the camera at another size, such as the 1280 × 720 window that made thin arrows vanish.</summary>
+        private Texture2D GrabAt(int width, int height)
+        {
+            var small = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            small.Create();
+            var camera = rig.Camera;
+            camera.targetTexture = small;
+            var request = new RenderPipeline.StandardRequest { destination = small };
+            if (RenderPipeline.SupportsRenderRequest(camera, request))
+                RenderPipeline.SubmitRenderRequest(camera, request);
+            else
+                camera.Render();
+            var previous = RenderTexture.active;
+            RenderTexture.active = small;
+            var texture = new Texture2D(width, height, TextureFormat.RGB24, false);
+            texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            texture.Apply();
+            RenderTexture.active = previous;
+            Attach();
+            Object.Destroy(small);
+            return texture;
+        }
+
+        [UnityTest]
+        public IEnumerator Capture7BoneArrowInFlight()
+        {
+            rig.DefeatBlade();
+            rig.Player.Health.Shield(30f);
+            var archer = rig.Archer;
+            yield return rig.StandAt(19f, 1, 0.05f);
+            Projectile shot = null;
+            archer.Fired += p => shot = p;
+            yield return ForestRig.Until(() => shot != null, 4f, "No shot");
+            // Halfway between the ledge and the hunter, over the road and the mid-distance mist.
+            float halfway = (shot.transform.position.x + rig.Body.position.x) * 0.5f;
+            yield return ForestRig.Until(() => shot == null || shot.transform.position.x <= halfway, 3f, "The shot never crossed the road");
+            Assert.IsNotNull(shot, "The shot vanished before mid-flight");
+            Save(Grab(), "42_bone_arrow_flight");
+            var windowed = GrabAt(1280, 720);
+            Save(windowed, "43_bone_arrow_flight_720p");
+            Object.Destroy(windowed);
+        }
     }
 }

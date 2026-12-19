@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Bone
+    second: {fileID: 2100000, guid: ce1a5c98c76ae3245b3fe94cfba5e928, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Bow
     second: {fileID: 2100000, guid: 9827bdff9c5093045b42fce0ea2a6faf, type: 2}
   - first:
@@ -14,6 +19,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Fletch
     second: {fileID: 2100000, guid: 084ff0438f9a39b428fe1768a5aae62b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: GoblinLeather
+    second: {fileID: 2100000, guid: a1abaa6d657120d48a56e0bc55edb1d9, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
