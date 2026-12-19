@@ -5,7 +5,8 @@ namespace AIGC
     /// <summary>
     /// Poses the goblin archer from its Sentry state. During the aim the bow rises along the aim direction and the
     /// string is drawn back to the cheek, reaching full draw before the shot. After the release the bow lowers and
-    /// the archer reaches to the quiver for the next arrow. Presentation only: the shot itself comes from Sentry.
+    /// the archer reaches to the quiver for the next arrow. A stagger rocks the body away from the hit and loses the
+    /// nocked arrow. Presentation only: the shot and the knockback come from Sentry.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class GoblinArcherPoser : BlockoutPoser
@@ -51,7 +52,7 @@ namespace AIGC
             float t = sentry.StateTime + SincePhysics;
             if (state != lastState)
             {
-                Retarget(state == Sentry.State.Cooldown ? 0.03f : 0.08f);
+                Retarget(state == Sentry.State.Cooldown ? 0.03f : state == Sentry.State.Stagger ? 0.04f : 0.08f);
                 lastState = state;
             }
 
@@ -84,11 +85,17 @@ namespace AIGC
                     target.ElbowR = Mathf.Lerp(target.ElbowR, 150f, reach);
                     arrow = t > 0.8f;
                     break;
+                case Sentry.State.Stagger:
+                    // Rocked back by the hit: the bow arm flies forward, the draw hand drops behind and a back foot
+                    // catches the weight. Recovers toward rest over the last third.
+                    target = Flinch(rest, 28f);
+                    target = BodyPose.Lerp(target, rest, RigMath.Ease((t / sentry.StaggerSeconds - 0.65f) / 0.35f));
+                    arrow = false;
+                    break;
                 case Sentry.State.Defeated:
-                    target = rest;
-                    target.Spine = -45f;
-                    target.Head = -25f;
-                    target.Hip = new Vector2(0.02f, -0.3f);
+                    // Falls back away from the killing blow.
+                    target = Flinch(rest, 48f);
+                    target.Hip = new Vector2(-0.12f, -0.32f);
                     arrow = false;
                     break;
                 default:
@@ -112,6 +119,21 @@ namespace AIGC
                 ShoulderR = 10f, ElbowR = 30f, ShoulderL = 15f, ElbowL = 20f,
                 FootR = new Vector2(-0.15f, ankleHeight), FootL = new Vector2(0.13f, ankleHeight)
             };
+        }
+
+        private BodyPose Flinch(in BodyPose rest, float lean)
+        {
+            var p = rest;
+            p.Spine = lean;
+            p.Head = lean * 0.6f;
+            p.Hip = new Vector2(-0.08f, -0.06f);
+            p.ShoulderL = 55f;
+            p.ElbowL = 25f;
+            p.ShoulderR = -35f;
+            p.ElbowR = 40f;
+            p.FootR = new Vector2(-0.3f, ankleHeight);
+            p.FootL = new Vector2(0.16f, ankleHeight);
+            return p;
         }
 
         private static BodyPose Aiming(in BodyPose rest, float aimAngle)

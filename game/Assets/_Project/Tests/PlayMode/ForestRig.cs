@@ -125,6 +125,25 @@ namespace AIGC.Tests
             yield return new WaitForSeconds(settle);
         }
 
+        /// <summary>Puts the hunter on the archer's ledge, which has its top at Y = 1.9, and waits for the landing.</summary>
+        public IEnumerator StandOnLedge(float x, int facing)
+        {
+            Motor.Warp(new Vector2(x, 1.9f + 0.82f));
+            Motor.Face(facing);
+            yield return Until(() => Motor.Grounded, 0.5f, "Not standing on the ledge");
+        }
+
+        /// <summary>Plays the three-strike chain: each press lands in the previous strike's recovery.</summary>
+        public IEnumerator Chain()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                yield return Tap(Press.Attack);
+                yield return Until(() => Player.Chain.Phase == StrikePhase.Active, 0.4f, $"Strike {i} not active");
+                yield return Until(() => Player.Chain.Phase != StrikePhase.Active, 0.4f, $"Strike {i} stuck");
+            }
+        }
+
         /// <summary>Removes the melee goblin, for checks that need a quiet road.</summary>
         public void DefeatBlade() => Blade.Health.TryDamage(new HitInfo(Blade.Health.Max, Vector2.zero));
 

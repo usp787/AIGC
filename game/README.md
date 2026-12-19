@@ -6,7 +6,7 @@ Open this directory in Unity Hub. The project uses **Unity 6.7 LTS (6000.7.0f1)*
 
 1. Sign in to Unity Hub, activate an eligible license and install the editor revision in [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt).
 2. Add the existing `game/` folder from disk. Allow the first package restore and asset import to finish. Review any prompts and check the Console for compiler errors.
-3. Open [CombatRoom](Assets/_Project/Scenes/CombatRoom.unity), the first scene in the shared build list, [FirstRoom](Assets/_Project/Scenes/FirstRoom.unity) or [ForestEncounter](Assets/_Project/Scenes/ForestEncounter.unity). Press Play and focus the Game view.
+3. Open [ForestEncounter](Assets/_Project/Scenes/ForestEncounter.unity), the first scene in the shared build list, [CombatRoom](Assets/_Project/Scenes/CombatRoom.unity) or [FirstRoom](Assets/_Project/Scenes/FirstRoom.unity). Press Play and focus the Game view.
 4. Select **Tools > AIGC > Check Project**. The [editor check](Assets/_Project/Editor/ProjectChecks.cs) verifies the selected URP asset, renderer, enabled build scene references and combat physics layers. On Windows the desktop quality preset should select `PC_RPAsset`.
 5. Use Visible Meta Files and Force Text. Keep new gameplay assets under `Assets/_Project/`. Leave generated caches and builds out of Git.
 
@@ -21,7 +21,7 @@ if ($LASTEXITCODE -ne 0) { throw "Unity exited with code $LASTEXITCODE" }
 
 ## Play CombatRoom
 
-The Windows build `Builds/Phase2/AIGC.exe` starts in [CombatRoom](Assets/_Project/Scenes/CombatRoom.unity). In the editor, open the scene and press Play. Rebuild the player with **Tools > AIGC > Build Windows Player**.
+The Phase 2 Windows build `Builds/Phase2/AIGC.exe` starts in [CombatRoom](Assets/_Project/Scenes/CombatRoom.unity). Later builds start in the forest. Press Tab or R3 once to reach CombatRoom. In the editor, open the scene and press Play. Rebuild the player with **Tools > AIGC > Build Windows Player**.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -55,13 +55,13 @@ Tune these in the inspector. Hit detection uses Physics2D box queries in `FixedU
 
 For normal work, open the saved scenes, run Test Runner or use **Tools > AIGC > Build Windows Player**. [WindowsBuild](Assets/_Project/Editor/WindowsBuild.cs) reads the enabled scenes without regenerating them.
 
-**Tools > AIGC > Rebuild Combat Room** is a destructive Phase 2 reset. [CombatRoomBuilder](Assets/_Project/Editor/CombatRoomBuilder.cs) copies FirstRoom over CombatRoom, rewrites the Projectile, TargetDummy, Pursuer and Sentry prefabs, sets five material colors, configures physics layers and replaces the entire build list with CombatRoom and FirstRoom. That drops ForestEncounter from the build list, so add it back afterwards. The batch entry point `BuildAndCheck` runs the same reset.
+**Tools > AIGC > Rebuild Combat Room** is a destructive Phase 2 reset. [CombatRoomBuilder](Assets/_Project/Editor/CombatRoomBuilder.cs) copies FirstRoom over CombatRoom, rewrites the Projectile, TargetDummy, Pursuer and Sentry prefabs, sets five material colors, configures physics layers and replaces the entire build list with CombatRoom and FirstRoom. That drops ForestEncounter from the build list and makes CombatRoom the startup scene again. Put the forest back first in the list afterwards. The batch entry point `BuildAndCheck` runs the same reset.
 
 Only run a deliberate reset after preserving affected work and coordinating with the owners of shared assets. Inspect the resulting diff and build list, then run ProjectChecks and both rooms' tests. Follow the [scene ownership rules](../AGENTS.md#rooms-and-reusable-assets) for new areas.
 
 ### Frame rate
 
-[GameStartup](Assets/_Project/Runtime/GameStartup.cs) is the single startup configuration. In every scene it sets `vSyncCount = 0` and `targetFrameRate = 60`, so the cap holds on high-refresh displays. Physics keeps its 0.02 s step with interpolated bodies. F3 shows recent frame times. To measure combat frame pacing, run the benchmark from the repository root. It runs 5 s of warm-up and 20 s of combat in the last arena with a virtual gamepad, writes the report and quits.
+[GameStartup](Assets/_Project/Runtime/GameStartup.cs) is the single startup configuration. In every scene it sets `vSyncCount = 0` and `targetFrameRate = 60`, so the cap holds on high-refresh displays. Physics keeps its 0.02 s step with interpolated bodies. F3 shows recent frame times. To measure combat frame pacing, run the benchmark from the repository root. It loads CombatRoom whatever the startup scene is. Then it runs 5 s of warm-up and 20 s of combat in the last arena with a virtual gamepad, writes the report and quits. Keep the 5 s warm-up. A shorter one can catch a stall of about 2 s just after startup. The Phase 2 build shows the same stall.
 
 ```powershell
 & 'game\Builds\Phase2\AIGC.exe' -screen-fullscreen 1 -screen-width 1920 -screen-height 1080 -benchmark -benchmark-out "$PWD\game\Logs\FramePacing.txt"
@@ -69,11 +69,13 @@ Only run a deliberate reset after preserving affected work and coordinating with
 
 ## Play ForestEncounter
 
-[ForestEncounter](Assets/_Project/Scenes/ForestEncounter.unity) is the Phase 3A blockout. A hunter fights two goblins on a misty forest road. It uses the CombatRoom controls, strikes, dodge, health and retry. Open the scene in the editor and press Play. In the Windows build `Builds/Phase3A/AIGC.exe`, press Tab twice: CombatRoom, then FirstRoom, then ForestEncounter.
+[ForestEncounter](Assets/_Project/Scenes/ForestEncounter.unity) is the Phase 3A blockout. A hunter fights two goblins on a misty forest road. It uses the CombatRoom controls, strikes, dodge, health and retry. It is the first scene in the build list, so the Windows build `Builds/Phase3A/AIGC.exe` starts here. Tab or R3 cycles to CombatRoom, then FirstRoom, then back to the forest. In the editor, open the scene and press Play.
 
 1. **Run and turn** — Start at the left edge. A near trunk passes in front at the start. The mid pines and mist sit behind the road.
 2. **Melee goblin** — From x ≈ 10, the cleaver goblin closes in. It raises its cleaver straight up, which glows orange, for 0.5 s. Then it chops. Dodge through it with K or step back, and punish the recovery with the three-hit chain. The amber third strike lunges. It has 6 health.
-3. **Archer** — The archer stands on the ledge to the right. It draws the bow fully for 0.75 s, which also glows orange, and then shoots toward the hunter. Its aim is limited to 35°. Jump onto the ledge from the road around x ≈ 24, or dodge or jump over the arrows. It has 4 health.
+3. **Archer** — The archer stands on the ledge to the right. It draws the bow fully for 0.75 s, which also glows orange, and then shoots toward the hunter. Its aim is limited to 35°. Arrows fly at 4.5 units/s, 2.5 s apart; the Phase 2 sentry fires at 7 units/s, 1.25 s apart. Jump onto the ledge from the road around x ≈ 24, or dodge or jump over the arrows.
+   - **Health and knockback** — The archer has 4 health. Strikes one and two nudge it back. The amber finisher knocks it about 2.5 units along the ledge with a small hop. It also cancels a draw in progress, and the archer is staggered for 0.7 s before it draws again.
+   - **Killing blow** — A full chain deals exactly 4 damage, so it ends with the finisher launching the archer as it falls. It cannot be knocked off the ledge.
 4. **Exit** — Defeating both goblins lights the lantern at the far right of the ledge. Press R or View to fight again.
 
 Defeat retries automatically after 1.6 s. A retry reloads the scene, which resets the hunter, camera, goblins and arrows.
@@ -86,11 +88,11 @@ Defeat retries automatically after 1.6 s. A retry reloads the scene, which reset
 & $editor -batchmode -projectPath $project -buildTarget Win64 -runTests -testPlatform PlayMode -testFilter AIGC.Tests.ForestCaptureTests -testResults "$project\Logs\ForestCapture.xml" -logFile "$project\Logs\ForestCapture.log"
 ```
 
-**Reseeding** — **Tools > AIGC > Forest > Reseed Forest Encounter (overwrites)** regenerates the scene, the forest prefabs and materials under `Assets/_Project/Forest/`, and the scene's build-list entry. Treat the saved scene as the source. Reseed only to discard edits deliberately. It asks for confirmation and leaves other scenes and settings untouched.
+**Reseeding** — **Tools > AIGC > Forest > Reseed Forest Encounter (overwrites)** regenerates the scene and the forest prefabs and materials under `Assets/_Project/Forest/`. It also moves the scene to the top of the build list. Treat the saved scene as the source. Reseed only to discard edits deliberately. It asks for confirmation and leaves other scenes and settings untouched.
 
 ## Play FirstRoom
 
-In the editor, open the scene and press Play. In the Windows build, press Tab or R3 to switch from CombatRoom. FirstRoom has no combat.
+In the editor, open the scene and press Play. In the Windows build, press Tab or R3 to switch from CombatRoom. From the forest, that is twice. FirstRoom has no combat.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |

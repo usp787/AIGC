@@ -12,13 +12,14 @@ namespace AIGC
 {
     /// <summary>
     /// Frame-time diagnostics. F3 toggles an overlay of recent frames. With -benchmark on the command line the
-    /// player runs the combat benchmark: it drives a virtual gamepad in the last arena, records unscaled frame
-    /// times after a warm-up, writes a report and quits. Optional: -benchmark-warmup, -benchmark-seconds and
-    /// -benchmark-out.
+    /// player runs the combat benchmark: it loads CombatRoom whatever the startup scene is, drives a virtual gamepad
+    /// in the last arena, records unscaled frame times after a warm-up, writes a report and quits. Optional:
+    /// -benchmark-warmup, -benchmark-seconds and -benchmark-out.
     /// </summary>
     public sealed class FramePacingProbe : MonoBehaviour
     {
         private const int OverlayFrames = 300;
+        public const string BenchmarkScene = "CombatRoom";
         private readonly float[] recent = new float[OverlayFrames];
         private readonly List<float> samples = new();
         private int recentCount;
@@ -62,11 +63,17 @@ namespace AIGC
 
         private void BeginBenchmark(Scene scene, LoadSceneMode mode)
         {
+            if (scene.name != BenchmarkScene && Application.CanStreamedLevelBeLoaded(BenchmarkScene))
+            {
+                // Another room starts the player. Switch to the benchmark arena and begin when it has loaded.
+                SceneManager.LoadScene(BenchmarkScene);
+                return;
+            }
             SceneManager.sceneLoaded -= BeginBenchmark;
-            room = FindAnyObjectByType<CombatRoom>();
+            room = scene.name == BenchmarkScene ? FindAnyObjectByType<CombatRoom>() : null;
             if (room == null)
             {
-                Debug.LogError("[AIGC] The benchmark needs CombatRoom as the first build scene.");
+                Debug.LogError($"[AIGC] The benchmark needs {BenchmarkScene} in the build list.");
                 Application.Quit(1);
                 return;
             }

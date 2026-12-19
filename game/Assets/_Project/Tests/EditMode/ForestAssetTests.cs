@@ -27,6 +27,15 @@ namespace AIGC.Tests
             return t.position;
         }
 
+        [Test]
+        public void PlayerStartsInTheForestAndKeepsBothTestRooms()
+        {
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => System.IO.Path.GetFileNameWithoutExtension(s.path)).ToList();
+            Assert.AreEqual("ForestEncounter", scenes.FirstOrDefault(), "Startup scene");
+            CollectionAssert.IsSubsetOf(new[] { "CombatRoom", "FirstRoom" }, scenes);
+            CollectionAssert.Contains(scenes, FramePacingProbe.BenchmarkScene, "The benchmark loads CombatRoom by name");
+        }
+
         [TestCase("Hunter", 1.7f, 1.95f)]
         [TestCase("GoblinBlade", 1.0f, 1.45f)]
         [TestCase("GoblinArcher", 1.1f, 1.5f)]

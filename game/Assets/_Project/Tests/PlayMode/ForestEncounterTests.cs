@@ -226,6 +226,82 @@ namespace AIGC.Tests
         }
 
         [UnityTest]
+        public IEnumerator ArrowsAreSlowerAndRarerThanThePhase2Sentry()
+        {
+            rig.DefeatBlade();
+            rig.Player.Health.Shield(30f);
+            var releases = new List<float>();
+            var shots = new List<Projectile>();
+            rig.Archer.Fired += shot =>
+            {
+                releases.Add(Time.fixedTime);
+                shots.Add(shot);
+            };
+            yield return rig.StandAt(23.5f, 1, 0.05f);
+            yield return ForestRig.Until(() => releases.Count == 2, 5f, "Fewer than two shots");
+            // The Phase 2 sentry fires at 7 units/s every 2 s.
+            Assert.AreEqual(4.5f, shots[0].Velocity.magnitude, 0.01f, "Arrow speed");
+            Assert.GreaterOrEqual(releases[1] - releases[0], 3.2f, "Draw 0.75 s plus 2.5 s between shots");
+        }
+
+        [UnityTest]
+        public IEnumerator FinisherKnocksTheArcherBackAndCancelsItsDraw()
+        {
+            rig.DefeatBlade();
+            rig.Player.Health.Shield(30f);
+            var archer = rig.Archer;
+            // The full chain deals 4, the archer's whole health. Keep it standing to see the stagger.
+            archer.Health.Immortal = true;
+            int shots = 0;
+            archer.Fired += _ => shots++;
+            yield return rig.StandOnLedge(archer.transform.position.x - 1f, 1);
+            // Start the chain as a fresh draw begins, so the finisher lands before the release.
+            yield return ForestRig.Until(() => archer.Current == Sentry.State.Cooldown, 1.5f, "No first shot");
+            yield return ForestRig.Until(() => archer.Current == Sentry.State.Aim, archer.CooldownSeconds + 0.5f, "No second draw");
+            int shotsBefore = shots;
+            float startX = archer.transform.position.x;
+            yield return rig.Chain();
+            yield return ForestRig.Until(() => archer.Current == Sentry.State.Stagger, 0.3f, "The finisher did not stagger the archer");
+            float lift = 0f, farthest = startX;
+            bool arrowHeld = false;
+            while (archer.Current == Sentry.State.Stagger)
+            {
+                lift = Mathf.Max(lift, archer.Lift);
+                farthest = Mathf.Max(farthest, archer.transform.position.x);
+                arrowHeld |= rig.ArcherPose.ArrowNocked;
+                yield return null;
+            }
+            Assert.AreEqual(shotsBefore, shots, "The draw in progress is cancelled and no shot fires during the stagger");
+            Assert.Greater(farthest - startX, 1.5f, "Knocked back along the ledge");
+            Assert.LessOrEqual(farthest, archer.Leash.y + 0.001f, "Stays on the ledge");
+            Assert.Greater(lift, 0.1f, "Knocked into a hop");
+            Assert.IsFalse(arrowHeld, "The nocked arrow is lost while staggered");
+            Assert.AreEqual(-1, archer.Facing, "Faces the hunter");
+            yield return ForestRig.Until(() => archer.Current == Sentry.State.Aim, 0.1f, "Draws again after the stagger");
+            Assert.AreEqual(1.9f, archer.transform.position.y, 0.01f, "Back on the ledge");
+        }
+
+        [UnityTest]
+        public IEnumerator LethalFinisherLaunchesTheArcher()
+        {
+            rig.DefeatBlade();
+            rig.Player.Health.Shield(30f);
+            var archer = rig.Archer;
+            yield return rig.StandOnLedge(archer.transform.position.x - 1f, 1);
+            float startX = archer.transform.position.x;
+            yield return rig.Chain();
+            yield return ForestRig.Until(() => archer.Current == Sentry.State.Defeated, 0.3f, "The chain did not defeat the archer");
+            float lift = 0f;
+            for (float t = 0f; t < 0.6f && archer.gameObject.activeSelf; t += Time.deltaTime)
+            {
+                lift = Mathf.Max(lift, archer.Lift);
+                yield return null;
+            }
+            Assert.Greater(archer.transform.position.x - startX, 1.5f, "The killing finisher still knocks it back");
+            Assert.Greater(lift, 0.1f);
+        }
+
+        [UnityTest]
         public IEnumerator DefeatAndRetryResetSpawnCameraAndEnemies()
         {
             Vector3 bladeStart = rig.Blade.transform.position, archerStart = rig.Archer.transform.position;

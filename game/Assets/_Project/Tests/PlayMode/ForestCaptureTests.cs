@@ -299,5 +299,42 @@ namespace AIGC.Tests
             }
             Save(sheet.Finish(), "40_archer_draw_release");
         }
+
+        [UnityTest]
+        public IEnumerator Capture6ArcherKnockback()
+        {
+            rig.DefeatBlade();
+            rig.Player.Health.Shield(30f);
+            var archer = rig.Archer;
+            archer.Health.Immortal = true;
+            yield return rig.StandOnLedge(archer.transform.position.x - 1f, 1);
+            yield return ForestRig.Until(() => archer.Current == Sentry.State.Cooldown, 1.5f, "No first shot");
+            yield return ForestRig.Until(() => archer.Current == Sentry.State.Aim, archer.CooldownSeconds + 0.5f, "No second draw");
+            var sheet = new Sheet(4, 3, 480, 400);
+            Vector2 Middle() => Screen((rig.Body.position + (Vector2)archer.transform.position) * 0.5f + Vector2.up * 0.5f);
+            // The chain from ForestRig.Chain, one frame at a time: press again as each strike's active window ends.
+            int presses = 0;
+            bool wasActive = false, held = false;
+            for (int i = 0; i < 84 && !sheet.Full; i++)
+            {
+                bool active = rig.Player.Chain.Phase == StrikePhase.Active;
+                if (!held && presses < 3 && (presses == 0 || (wasActive && !active)))
+                {
+                    rig.Send(Press.Attack);
+                    held = true;
+                    presses++;
+                }
+                else if (held)
+                {
+                    rig.Send(null);
+                    held = false;
+                }
+                wasActive = active;
+                if (i % 7 == 0)
+                    sheet.Add(Grab(), Middle());
+                yield return null;
+            }
+            Save(sheet.Finish(), "41_archer_knockback");
+        }
     }
 }

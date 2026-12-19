@@ -37,6 +37,11 @@ namespace AIGC.Editor
         public const float SpawnX = 3f;
         // Close enough to the lip that a shot clamped to the 35 degree aim limit clears it toward any road position.
         public const float ArcherX = 28.2f;
+        // A knocked archer stays on the ledge, clear of the lip and short of the exit lantern.
+        public static readonly Vector2 ArcherLeash = new(LedgeLeft + 0.5f, 37f);
+        // Slower and rarer arrows than the Phase 2 sentry's 7 units/s every 2 s.
+        public const float ArrowSpeed = 4.5f;
+        public const float ArcherCooldown = 2.5f;
         // Perspective camera that keeps the Phase 2 framing on the gameplay plane: 10.2 units tall at Z = 0, measured
         // where the view centre meets the plane.
         public const float CameraDistance = 20f;
@@ -76,7 +81,7 @@ namespace AIGC.Editor
             var archer = SavePrefab(BuildGoblinArcher(arrow), PrefabDir);
             var props = BuildProps();
             BuildScene(hunter, blade, archer, props);
-            AppendToBuildList();
+            PlaceFirstInBuildList();
             Debug.Log($"[AIGC] Seeded {ScenePath}. Build scenes: " +
                       string.Join(", ", EditorBuildSettings.scenes.Select(s => System.IO.Path.GetFileNameWithoutExtension(s.path))));
         }
@@ -361,6 +366,10 @@ namespace AIGC.Editor
         private static GameObject BuildGoblinArcher(GameObject arrow)
         {
             var root = Node("GoblinArcher", null, Vector3.zero, CombatRoomBuilder.EnemyLayer);
+            // Kinematic, so knockback moves it smoothly without gravity or collisions.
+            var body = root.AddComponent<Rigidbody2D>();
+            body.bodyType = RigidbodyType2D.Kinematic;
+            body.interpolation = RigidbodyInterpolation2D.Interpolate;
             var health = root.AddComponent<Health>();
             Set(health, ("max", 4), ("team", Team.Enemy));
             var visual = Node("Visual", root.transform, Vector3.zero).transform;
@@ -373,7 +382,8 @@ namespace AIGC.Editor
             sentry.Visual = visual;
             sentry.Muzzle = muzzle;
             sentry.ProjectilePrefab = arrow.GetComponent<Projectile>();
-            Set(sentry, ("aimAtTarget", true), ("maxAimAngle", 35f));
+            Set(sentry, ("aimAtTarget", true), ("maxAimAngle", 35f), ("projectileSpeed", ArrowSpeed), ("cooldown", ArcherCooldown),
+                ("knockable", true), ("leash", ArcherLeash));
             var feedback = root.AddComponent<CombatFeedback>();
             feedback.VisualRoot = visual;
             feedback.HealthBar = bar;
@@ -849,12 +859,14 @@ namespace AIGC.Editor
             go.transform.localScale = new Vector3(d.magnitude, 1f, 1f);
         }
 
-        private static void AppendToBuildList()
+        /// <summary>
+        /// Makes the forest the player's startup scene. Other entries keep their order, and the benchmark loads
+        /// CombatRoom by name.
+        /// </summary>
+        private static void PlaceFirstInBuildList()
         {
-            var scenes = EditorBuildSettings.scenes.ToList();
-            if (scenes.Any(s => s.path == ScenePath))
-                return;
-            scenes.Add(new EditorBuildSettingsScene(ScenePath, true));
+            var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
+            scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
         }
 

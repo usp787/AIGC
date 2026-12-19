@@ -1,21 +1,35 @@
 # Development handoff
 
-**Phase 3A forest encounter is awaiting visual review.** [ForestEncounter](../game/Assets/_Project/Scenes/ForestEncounter.unity) is a separate, playable scene. It uses the Neon V1 hunter and forest from the local selection `scratch/art-demo/selection-01/`, which Git ignores. The scene reuses the Phase 2 motor, combat, dodge, retry and enemy behaviors. Everything is still blockout art, and nothing is committed yet. Do not start Phase 3B until the user has judged the hunter silhouette, attack readability and depth separation. Steps to play are in the [game README](../game/README.md#play-forestencounter).
+**Phase 3A forest encounter: first review done, fixes awaiting a second play.** [ForestEncounter](../game/Assets/_Project/Scenes/ForestEncounter.unity) is a separate, playable scene. It uses the Neon V1 hunter and forest from the local selection `scratch/art-demo/selection-01/`, which Git ignores. The scene reuses the Phase 2 motor, combat, dodge, retry and enemy behaviors. Everything is still blockout art. Steps to play are in the [game README](../game/README.md#play-forestencounter).
 
-**Ownership** — Claude Code was the single Unity integrator for this pass, and that role ends with this handoff. The forest paths below belong to Phase 3A. FirstRoom, CombatRoom, their prefabs and materials, the startup scene and the benchmark entry point are unchanged.
+**First review** — The user played `game/Builds/Phase3A/AIGC.exe`. The frame rate held a steady 60 FPS, the hunter reads clearly, and the finisher's knockback on the melee goblin felt good. The user asked for three changes. All three are done but uncommitted:
+
+- **Archer knockback** — The finisher had no effect on the archer. Its 4 health also meant a full chain killed it on the finisher. Now the finisher knocks it back along the ledge with a hop, cancels a draw in progress and staggers it for 0.7 s. A killing finisher still launches it.
+- **Weaker arrows** — Arrows fly at 4.5 units/s instead of 7, and 2.5 s apart instead of 1.25.
+- **Forest at startup** — The player now starts in the forest instead of CombatRoom.
+
+Phase 3B has not started. It needs the user's go-ahead after they replay these fixes.
+
+**Ownership** — Claude Code was the single Unity integrator for this pass, and that role ends with this handoff. The forest paths below belong to Phase 3A. At the user's request, ForestEncounter is now the startup scene. FirstRoom, CombatRoom, their prefabs and materials are unchanged. The benchmark still measures CombatRoom.
 
 ## Phase 3A changes
 
-- **Scene** — The 40-unit room has a road at y = 0, a ledge from x = 26.5 at a height of 1.9, walls at both ends and a fall zone. The melee goblin patrols the road between x = 10.5 and 25.9. The archer stands on the ledge at x = 28.2. Clearing both lights an exit lantern at x = 38.2. Depth layers are one near trunk, mid pines with bare lower trunks, far ridges and three mist bands. The pitchers hang on a rope. Lighting is real time: trilight ambient, moonlight, a rim light and linear fog. There are no bakes. The build list appends ForestEncounter after CombatRoom and FirstRoom, so Tab or R3 now cycles through all three.
+- **Scene** — The 40-unit room has a road at y = 0, a ledge from x = 26.5 at a height of 1.9, walls at both ends and a fall zone. The melee goblin patrols the road between x = 10.5 and 25.9. The archer stands on the ledge at x = 28.2. Clearing both lights an exit lantern at x = 38.2. Depth layers are one near trunk, mid pines with bare lower trunks, far ridges and three mist bands. The pitchers hang on a rope. Lighting is real time: trilight ambient, moonlight, a rim light and linear fog. There are no bakes. ForestEncounter comes first in the build list, followed by CombatRoom and FirstRoom. Tab or R3 cycles through them in that order.
 - **Camera** — The camera keeps Phase 2 framing: a 10.2-unit view height at the player's plane, 20 units back. It uses a level Cinemachine Follow with Confiner2D, and a Recomposer adds 5° of tilt after confinement. Confiner2D needs a level rig.
 - **Models** — [phase3a_blockout.py](../art/blender/phase3a_blockout.py) builds the hunter, both goblins, the arrow and the forest props in Blender 5.3.1. It saves the `.blend` sources under `art/characters/` and `art/environments/forest/` and exports FBX to [Forest/Models](../game/Assets/_Project/Forest/Models).
   - Characters face +X with their right side toward the camera. Pivots sit at the feet. Joints are named transforms, so a replacement model must keep the joint names and axes. [ForestModelImport](../game/Assets/_Project/Editor/ForestModelImport.cs) sets import options for that folder.
 - **Posers** — The [Presentation](../game/Assets/_Project/Runtime/Presentation) scripts pose the articulated rigs procedurally from gameplay state: gait, jump, three strikes, dodge, hurt, windup, draw and release. Gameplay reads none of them.
   - The gait is driven by distance travelled. The pelvis drops when a foot target is out of reach, so the stance foot stays planted.
   - The model yaws 18° toward the camera. It mirrors in Z when facing changes, so the saber side always faces the viewer.
-- **Generator** — [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs) is the one-time seed for the scene, the forest prefabs and materials, and the build-list append. It writes only under `Assets/_Project/Forest/` and to the scene. Treat the saved scene as the source from now on. The menu item **Tools > AIGC > Forest > Reseed Forest Encounter (overwrites)** asks before it overwrites authored edits.
+- **Generator** — [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs) is the one-time seed for the scene and the forest prefabs and materials. It also moves the scene to the top of the build list. It writes only under `Assets/_Project/Forest/` and to the scene. Treat the saved scene as the source from now on.
+  - A reseed gives every scene object a new file ID, which rewrites the entire committed scene. The review fixes changed only `GoblinArcher.prefab` and kept the committed scene, whose archer instance overrides no Sentry fields.
+  - A reseed also adds the `_EMISSION` keyword to `GoblinEye.mat`, which the committed asset lacks. That change was reverted to keep the reviewed look. The menu item **Tools > AIGC > Forest > Reseed Forest Encounter (overwrites)** asks before it overwrites authored edits.
 - **Shared runtime additions** — These are opt-in, and CombatRoom behavior is unchanged:
-  - [Sentry](../game/Assets/_Project/Runtime/Combat/Sentry.cs) gains `aimAtTarget`, which is off by default. The forest archer enables it, so shots aim at the hunter within 35°.
+  - [Sentry](../game/Assets/_Project/Runtime/Combat/Sentry.cs) gains two options, both off by default:
+    - `aimAtTarget` aims shots at the hunter within 35°.
+    - `knockable` turns on the hit reaction. Hits slide the sentry along X within a leash, here x = 27 to 37. A staggering hit adds a hop, cancels the aim and causes a 0.7 s `Stagger` before the next draw. A kinematic Rigidbody2D smooths the motion.
+    - The forest archer turns both on and sets 4.5 units/s shots with a 2.5 s cooldown.
+  - [FramePacingProbe](../game/Assets/_Project/Runtime/FramePacingProbe.cs) loads CombatRoom by name for `-benchmark`, whatever the startup scene is.
   - [Pursuer](../game/Assets/_Project/Runtime/Combat/Pursuer.cs) exposes its swing and recovery times to the poser.
   - [CombatFeedback](../game/Assets/_Project/Runtime/Combat/CombatFeedback.cs) can restrict the telegraph tint to weapon renderers.
   - [CombatRoom](../game/Assets/_Project/Runtime/Combat/CombatRoom.cs) has a configurable cleared hint. The default hint now names the correct retry and room-switch bindings.
@@ -25,11 +39,14 @@
 
 All checks ran in batch mode with simulated input in Unity 6000.7.0f1 (URP 17.7.0, Input System 6.7.0, Cinemachine 3).
 
-- **Edit Mode** — 43 of 43 passed (`game/Logs/ForestEditMode.xml`). New coverage:
+Figures are from the latest run, after the review fixes.
+
+- **Edit Mode** — 44 of 44 passed (`game/Logs/ForestEditMode.xml`). New coverage:
+  - the forest as the first build scene, with both test rooms still present;
   - model axes, facing, weapon direction and prop pivots after import;
   - forest materials only, with no imported cameras or lights;
   - two-bone IK reach, and spring settling at several frame rates.
-- **Play Mode** — 35 passed, 0 failed, and 5 explicit capture tests skipped (`game/Logs/ForestPlayMode.xml`). Every Phase 2 test passed, including the FirstRoom route and CombatRoom combat. The forest tests cover:
+- **Play Mode** — 38 passed, 0 failed, and 6 explicit capture tests skipped (`game/Logs/ForestPlayMode.xml`). Every Phase 2 test passed, including the FirstRoom route and CombatRoom combat. The forest tests cover:
   - grounded spawn on the XY plane, with Phase 2 framing;
   - a planted stance foot while running: per-frame drift up to 0.02 units, with a mean of no more than 0.006;
   - the ledge, reached with one jump;
@@ -37,15 +54,24 @@ All checks ran in batch mode with simulated input in Unity 6000.7.0f1 (URP 17.7.
   - the cleaver rising before the swing, and a dodge through it;
   - an undodged swing hitting once and playing the hurt pose;
   - a full draw before release, with arrows aimed at the hunter;
+  - arrows at 4.5 units/s, at least 3.2 s apart;
+  - a non-lethal finisher, with real chain input on the ledge. It knocks the archer more than 1.5 units back with a hop, within the leash. It cancels the draw, fires no shot during the stagger and hides the nocked arrow. The archer then faces the hunter and draws again;
+  - a lethal finisher that still launches the archer;
   - defeat and retry resetting the spawn, camera and enemies;
   - the exit lantern lighting after the road is cleared;
   - no foreground object covering the feet line anywhere in the fighting span.
-- **Captures** — All five capture tests passed (`game/Logs/ForestCapture.xml`). They wrote 14 frames and contact sheets at 1920×1080 and 60 FPS to `game/Recordings/Phase3A/`: overview, run, turn, jump, strikes, windup and hit, retry, dodge-through and archer draw.
-- **ProjectChecks** passed with the scenes CombatRoom, FirstRoom and ForestEncounter.
-- **Windows build** — The release build succeeded: `game/Builds/Phase3A/AIGC.exe`, 104 MB, built in 160 s (`game/Logs/Phase3ABuild.log`). It has not been launched.
+- **Captures** — All six capture tests passed (`game/Logs/ForestCapture.xml`). They wrote frames and contact sheets at 1920×1080 and 60 FPS to `game/Recordings/Phase3A/`: overview, run, turn, jump, strikes, windup and hit, retry, dodge-through, archer draw, and `41_archer_knockback`.
+- **ProjectChecks** passed with the scenes ForestEncounter, CombatRoom and FirstRoom.
+- **Windows build** — The release build `game/Builds/Phase3A/AIGC.exe` was rebuilt with the fixes.
+  - In a windowed launch, it opened in the forest with the "Follow the forest road east." hint.
+  - A short windowed benchmark (`-benchmark-warmup 1 -benchmark-seconds 3`) loaded CombatRoom by itself and wrote its report (`game/Logs/BenchmarkRedirect.txt`).
+  - Both that run and the Phase 2 build show a stall of about 2.2 s just after a 1 s warm-up. The standard 5 s warm-up excludes it.
+- **User playtest** — The first build held a steady 60 FPS in the forest. Resolution, device and frame times were not recorded.
 - **Untested**
-  - nobody has played the scene interactively, on a physical keyboard or on a gamepad;
-  - forest frame pacing and memory were not measured, because the Phase 2 benchmark covers CombatRoom only;
+  - nobody has played the review fixes;
+  - there is no gamepad record;
+  - forest frame pacing was not measured, since the benchmark measures CombatRoom only, and memory was not measured;
+  - the full 25 s benchmark has not run on the new build;
   - there is no audio.
 
 ## Known look issues
@@ -73,17 +99,23 @@ The 3C blacksmith portrait is not needed yet.
 ## Side effects to watch
 
 - Batch Play Mode runs and builds re-serialize `PC_RPAsset`, `Mobile_RPAsset`, the URP global settings, `DefaultVolumeProfile`, `GraphicsSettings`, `MultiplayerManager`, `ProjectSettings` and `Materials/Vital.mat`. They can also add `ProjectSettings/Packages/com.unity.dedicated-server/`. These changes are format-only. Restore them before staging.
-- [Combat room regeneration](../game/README.md#combat-room-regeneration) replaces the whole build list and would drop ForestEncounter. Add the scene back by hand afterwards. A forest reseed would also restore the entry, but it overwrites the scene.
+- [Combat room regeneration](../game/README.md#combat-room-regeneration) replaces the whole build list. It would drop ForestEncounter and make CombatRoom the startup scene again. Afterwards, put the forest back first in the list by hand. A forest reseed would also restore the entry, but it overwrites the scene.
 
 ## Next decision
 
-The user judges the captures, or plays the scene, for three things: the hunter silhouette (brim, scarf, pauldron, split coat, saber), whether the cleaver and bow windups read without the HUD, and whether the near trunk, mid pines and mist separate. Then choose the 3B refinements: hat versus closed helmet, goblin proportions, and background values. Also decide whether the archer should keep aimed shots or return to Phase 2's level shots.
+The user replays the fixes and decides three things:
+
+- whether the archer's knockback and the new arrow pace feel right;
+- whether the archer should have more health, so that the first chain staggers it instead of killing it;
+- whether the archer keeps aimed shots.
+
+Still open from the first review: whether the cleaver and bow windups read without the HUD, and whether the near trunk, mid pines and mist separate. After that, choose the 3B refinements: hat versus closed helmet, goblin proportions and background values.
 
 ## Phase 2 baseline
 
 The Phase 2 Windows build `game/Builds/Phase2/AIGC.exe` starts in CombatRoom. Its route runs from a training dummy to a pursuer, then a sentry, then both together.
 
-The benchmark ran in the release build, fullscreen at 1920×1080 on a 165 Hz display, with an RTX 4060 Laptop GPU and D3D12. It recorded 20 s of bot-driven combat: average 59.9 FPS, p95 16.77 ms, p99 16.91 ms and max 18.25 ms (`game/Logs/FramePacing.txt`). [FramePacingProbe](../game/Assets/_Project/Runtime/FramePacingProbe.cs) expects CombatRoom as the first build scene.
+The benchmark ran in the release build, fullscreen at 1920×1080 on a 165 Hz display, with an RTX 4060 Laptop GPU and D3D12. It recorded 20 s of bot-driven combat: average 59.9 FPS, p95 16.77 ms, p99 16.91 ms and max 18.25 ms (`game/Logs/FramePacing.txt`). [FramePacingProbe](../game/Assets/_Project/Runtime/FramePacingProbe.cs) loads CombatRoom by name for the benchmark.
 
 Still open from Phase 2:
 
@@ -92,4 +124,4 @@ Still open from Phase 2:
 - there is no audio or hit-stop;
 - the template actions Previous and Next share D-pad left and right with Move.
 
-**Later integration** — The proposed slice joins the border village and the forest at their horizontal edges. Follow the [collaboration rules](../AGENTS.md#parallel-work-and-scene-ownership), and test a round trip with entry points, camera bounds and retained state. Before changing the startup scene, check the benchmark entry point.
+**Later integration** — The proposed slice joins the border village and the forest at their horizontal edges. Follow the [collaboration rules](../AGENTS.md#parallel-work-and-scene-ownership), and test a round trip with entry points, camera bounds and retained state. If the startup scene changes again, check that the benchmark still loads CombatRoom.
