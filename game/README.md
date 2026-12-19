@@ -6,7 +6,7 @@ Open this directory in Unity Hub. The project uses **Unity 6.7 LTS (6000.7.0f1)*
 
 1. Sign in to Unity Hub, activate an eligible license and install the editor revision in [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt).
 2. Add the existing `game/` folder from disk. Allow the first package restore and asset import to finish. Review any prompts and check the Console for compiler errors.
-3. Open [CombatRoom](Assets/_Project/Scenes/CombatRoom.unity), the first scene in the shared build list, or [FirstRoom](Assets/_Project/Scenes/FirstRoom.unity). Press Play and focus the Game view.
+3. Open [CombatRoom](Assets/_Project/Scenes/CombatRoom.unity), the first scene in the shared build list, [FirstRoom](Assets/_Project/Scenes/FirstRoom.unity) or [ForestEncounter](Assets/_Project/Scenes/ForestEncounter.unity). Press Play and focus the Game view.
 4. Select **Tools > AIGC > Check Project**. The [editor check](Assets/_Project/Editor/ProjectChecks.cs) verifies the selected URP asset, renderer, enabled build scene references and combat physics layers. On Windows the desktop quality preset should select `PC_RPAsset`.
 5. Use Visible Meta Files and Force Text. Keep new gameplay assets under `Assets/_Project/`. Leave generated caches and builds out of Git.
 
@@ -55,7 +55,7 @@ Tune these in the inspector. Hit detection uses Physics2D box queries in `FixedU
 
 For normal work, open the saved scenes, run Test Runner or use **Tools > AIGC > Build Windows Player**. [WindowsBuild](Assets/_Project/Editor/WindowsBuild.cs) reads the enabled scenes without regenerating them.
 
-**Tools > AIGC > Rebuild Combat Room** is a destructive Phase 2 reset. [CombatRoomBuilder](Assets/_Project/Editor/CombatRoomBuilder.cs) copies FirstRoom over CombatRoom, rewrites the Projectile, TargetDummy, Pursuer and Sentry prefabs, sets five material colors, configures physics layers and replaces the entire build list with CombatRoom and FirstRoom. The batch entry point `BuildAndCheck` runs the same reset.
+**Tools > AIGC > Rebuild Combat Room** is a destructive Phase 2 reset. [CombatRoomBuilder](Assets/_Project/Editor/CombatRoomBuilder.cs) copies FirstRoom over CombatRoom, rewrites the Projectile, TargetDummy, Pursuer and Sentry prefabs, sets five material colors, configures physics layers and replaces the entire build list with CombatRoom and FirstRoom. That drops ForestEncounter from the build list, so add it back afterwards. The batch entry point `BuildAndCheck` runs the same reset.
 
 Only run a deliberate reset after preserving affected work and coordinating with the owners of shared assets. Inspect the resulting diff and build list, then run ProjectChecks and both rooms' tests. Follow the [scene ownership rules](../AGENTS.md#rooms-and-reusable-assets) for new areas.
 
@@ -66,6 +66,27 @@ Only run a deliberate reset after preserving affected work and coordinating with
 ```powershell
 & 'game\Builds\Phase2\AIGC.exe' -screen-fullscreen 1 -screen-width 1920 -screen-height 1080 -benchmark -benchmark-out "$PWD\game\Logs\FramePacing.txt"
 ```
+
+## Play ForestEncounter
+
+[ForestEncounter](Assets/_Project/Scenes/ForestEncounter.unity) is the Phase 3A blockout. A hunter fights two goblins on a misty forest road. It uses the CombatRoom controls, strikes, dodge, health and retry. Open the scene in the editor and press Play. In the Windows build `Builds/Phase3A/AIGC.exe`, press Tab twice: CombatRoom, then FirstRoom, then ForestEncounter.
+
+1. **Run and turn** — Start at the left edge. A near trunk passes in front at the start. The mid pines and mist sit behind the road.
+2. **Melee goblin** — From x ≈ 10, the cleaver goblin closes in. It raises its cleaver straight up, which glows orange, for 0.5 s. Then it chops. Dodge through it with K or step back, and punish the recovery with the three-hit chain. The amber third strike lunges. It has 6 health.
+3. **Archer** — The archer stands on the ledge to the right. It draws the bow fully for 0.75 s, which also glows orange, and then shoots toward the hunter. Its aim is limited to 35°. Jump onto the ledge from the road around x ≈ 24, or dodge or jump over the arrows. It has 4 health.
+4. **Exit** — Defeating both goblins lights the lantern at the far right of the ledge. Press R or View to fight again.
+
+Defeat retries automatically after 1.6 s. A retry reloads the scene, which resets the hunter, camera, goblins and arrows.
+
+- **What to judge** — the hunter's silhouette while running, turning and striking: brim, red scarf, brass pauldron, split coat and saber. Also check that both windups read without the HUD, and that the near trunk, mid trees and mist separate.
+- **Rig and art** — The hunter and goblins are articulated blockout models from [phase3a_blockout.py](../art/blender/phase3a_blockout.py). The [Presentation](Assets/_Project/Runtime/Presentation) scripts pose them from gameplay state, and gameplay never reads a pose. To replace a model, keep its pivot at the feet, +X facing, joint names and collider sizes. The [handoff](../docs/handoff.md#placeholder-requests) lists the open art requests.
+- **Review captures** — The explicit [ForestCaptureTests](Assets/_Project/Tests/PlayMode/ForestCaptureTests.cs) write gameplay-scale frames and contact sheets to `Recordings/Phase3A/`, which Git ignores. Run them by name after closing the editor, using `$editor` and `$project` from [Open and verify](#open-and-verify):
+
+```powershell
+& $editor -batchmode -projectPath $project -buildTarget Win64 -runTests -testPlatform PlayMode -testFilter AIGC.Tests.ForestCaptureTests -testResults "$project\Logs\ForestCapture.xml" -logFile "$project\Logs\ForestCapture.log"
+```
+
+**Reseeding** — **Tools > AIGC > Forest > Reseed Forest Encounter (overwrites)** regenerates the scene, the forest prefabs and materials under `Assets/_Project/Forest/`, and the scene's build-list entry. Treat the saved scene as the source. Reseed only to discard edits deliberately. It asks for confirmation and leaves other scenes and settings untouched.
 
 ## Play FirstRoom
 

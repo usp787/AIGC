@@ -2,7 +2,7 @@
 
 An original side-scrolling action game for Windows. The player explores connected rooms, defeats a boss, earns a movement ability and returns to reach a place they saw earlier. Characters and environments are 3D. Movement and combat stay on a 2D plane.
 
-**Current state** — The Windows build starts in [CombatRoom](game/Assets/_Project/Scenes/CombatRoom.unity), a Unity 6.7 LTS combat graybox. Practise a three-hit chain and a dodge, then fight a pursuer and a sentry separately and together. Follow the [controls and combat route](game/README.md#play-combatroom). [FirstRoom](game/Assets/_Project/Scenes/FirstRoom.unity) keeps the traversal route with five platforms and a return trip. The [flight experiment](experiments/flight/flight.html) is a separate browser prototype.
+**Current state** — The Windows build starts in [CombatRoom](game/Assets/_Project/Scenes/CombatRoom.unity), a Unity 6.7 LTS combat graybox. Practise a three-hit chain and a dodge, then fight a pursuer and a sentry separately and together. Follow the [controls and combat route](game/README.md#play-combatroom). [FirstRoom](game/Assets/_Project/Scenes/FirstRoom.unity) keeps the traversal route with five platforms and a return trip. [ForestEncounter](game/Assets/_Project/Scenes/ForestEncounter.unity) is the Phase 3A blockout of the selected Neon V1 art direction: a hunter against a cleaver goblin and a ledge archer on a misty forest road. It is [awaiting visual review](docs/handoff.md). The [flight experiment](experiments/flight/flight.html) is a separate browser prototype.
 
 ## Start here
 

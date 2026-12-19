@@ -47,6 +47,8 @@ namespace AIGC
         public float StateTime { get; private set; }
         public int Facing { get; private set; } = -1;
         public float WindupSeconds => windup;
+        public float SwingSeconds => swing;
+        public float RecoverSeconds => recover;
         public Health Health => health;
 
         private void Awake()

@@ -14,6 +14,7 @@ namespace AIGC
         public GameObject ExitWaiting;
         public GameObject ExitReached;
         [TextArea] public string TrainingHint = "Strike the target. Press attack again during a swing to chain up to three hits.";
+        [TextArea] public string ClearedHint = "Room clear. Press R / View to fight again, or Tab / R3 for the next room.";
         [SerializeField, Min(0)] private float retryDelay = 1.6f;
 
         private float defeatedFor;
@@ -29,7 +30,7 @@ namespace AIGC
                 if (PlayerDefeated)
                     return "Defeated. Retrying...";
                 if (Completed)
-                    return "Room clear. Press R / Start to fight again, or Tab / View for FirstRoom.";
+                    return ClearedHint;
                 bool anyEngaged = false;
                 foreach (var encounter in Encounters)
                 {

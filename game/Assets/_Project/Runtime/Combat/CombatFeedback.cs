@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace AIGC
@@ -16,6 +17,9 @@ namespace AIGC
         public Transform HealthFill;
         [Tooltip("Optional. Hidden on defeat.")]
         public GameObject HealthBar;
+        [Tooltip("Optional. Renderers that show the owner's Tint, such as a weapon. Empty tints every renderer. " +
+                 "Hit flash and defeat colour still cover the whole visual.")]
+        public Renderer[] TintTargets = new Renderer[0];
         [SerializeField] private Color flashColor = Color.white;
         [SerializeField, Min(0)] private float flashSeconds = 0.08f;
         [SerializeField] private Color defeatColor = new(0.22f, 0.24f, 0.28f);
@@ -23,8 +27,10 @@ namespace AIGC
 
         private Health health;
         private Renderer[] renderers;
+        private readonly HashSet<Renderer> tintTargets = new();
         private MaterialPropertyBlock block;
         private Color? appliedColor;
+        private Color? appliedTint;
         private bool hidden;
         private float flashUntil = float.NegativeInfinity;
         private float defeatedAt = float.NegativeInfinity;
@@ -38,6 +44,11 @@ namespace AIGC
         {
             health = GetComponent<Health>();
             renderers = VisualRoot != null ? VisualRoot.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
+            foreach (var r in TintTargets)
+            {
+                if (r != null)
+                    tintTargets.Add(r);
+            }
             block = new MaterialPropertyBlock();
             health.Damaged += _ => { flashUntil = Time.time + flashSeconds; UpdateBar(); };
             health.Died += () => defeatedAt = Time.time;
@@ -61,16 +72,28 @@ namespace AIGC
                 HealthBar.SetActive(!health.Dead);
         }
 
+        private void Paint(Color? color, bool targets)
+        {
+            if (color.HasValue)
+                block.SetColor(BaseColor, color.Value);
+            foreach (var r in renderers)
+            {
+                if (r != null && tintTargets.Contains(r) == targets)
+                    r.SetPropertyBlock(color.HasValue ? block : null);
+            }
+        }
+
         private void LateUpdate()
         {
-            Color? color = Time.time < flashUntil ? flashColor : health.Dead ? defeatColor : Tint;
-            if (color != appliedColor)
+            Color? color = Time.time < flashUntil ? flashColor : health.Dead ? defeatColor : tintTargets.Count == 0 ? Tint : null;
+            Color? tint = color ?? Tint;
+            if (color != appliedColor || tint != appliedTint)
             {
                 appliedColor = color;
-                if (color.HasValue)
-                    block.SetColor(BaseColor, color.Value);
-                foreach (var r in renderers)
-                    r.SetPropertyBlock(color.HasValue ? block : null);
+                appliedTint = tint;
+                Paint(color, false);
+                if (tintTargets.Count > 0)
+                    Paint(tint, true);
             }
 
             bool hide = Blink && Mathf.Repeat(Time.time * 16f, 2f) < 1f;
