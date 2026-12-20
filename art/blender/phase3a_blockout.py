@@ -50,6 +50,7 @@ COLOURS = {
     "Needles": (0.13, 0.21, 0.17), "Rock": (0.42, 0.43, 0.41), "Moss": (0.25, 0.33, 0.16),
     "Grass": (0.27, 0.36, 0.17), "Root": (0.26, 0.18, 0.12), "Ceramic": (0.78, 0.80, 0.80),
     "Rope": (0.46, 0.38, 0.26), "LanternIron": (0.12, 0.11, 0.10), "Bone": (0.90, 0.87, 0.78),
+    "Flint": (0.37, 0.34, 0.31),
 }
 
 
@@ -322,20 +323,76 @@ def export(roots, filename, blend):
 
 
 # --------------------------------------------------------------------------------------------------------------
-# Bone arrow, shared by the flying arrow here and the nocked arrow of phase3b_opus_goblins.py.
+# Stone-headed bone arrow, shared by the flying arrow here and the nocked arrow of phase3b_opus_goblins.py.
+
+def stone_edge(side, chipped, half):
+    """One cutting edge of the stone head from just behind the tip back to the tang, as (x, y) from the nock. The
+    edge bows out a little and alternates chips, like a knapped flake. Behind it come the backward barb, the side
+    notch that the lashing grips and the tang that sits in the bone."""
+    points = []
+    steps = 9
+    for i in range(1, steps + 1):
+        t = i / steps
+        chip = 0.0065 * (0.6 + 0.4 * t) if i % 2 == chipped else 0.0
+        points.append((0.80 - 0.195 * t, side * (half * t ** 0.85 - chip)))
+    points += [(0.588, side * (half + 0.004)), (0.601, side * 0.05), (0.583, side * 0.034), (0.54, side * 0.024)]
+    return points
+
+
+def stone_head(nock, thick=0.013, seed=11):
+    """Flat stone arrowhead in the gameplay plane, so its triangle and backward barbs show in side view and in
+    flight. Its section is a flat lens with a sharp rim. Two uneven rings of facets on each face catch the light
+    like knapped flint rather than ground metal."""
+    rnd = random.Random(seed)
+    upper, lower = stone_edge(1.0, 1, 0.077), stone_edge(-1.0, 0, 0.073)
+    m = len(upper)
+    outline = [(0.80, 0.0)] + upper + list(reversed(lower))
+    count = len(outline)
+
+    def lower_index(i):
+        return 2 * m - i
+
+    rings = [(1.0, 0.0, 0.0)]
+    for sign in (1.0, -1.0):
+        rings += [(0.6, sign * thick * 0.62, sign), (0.24, sign * thick, sign)]
+    verts = []
+    for f, z, sign in rings:
+        for x, y in outline:
+            # Inner rings pull back from the tip a little, so the point stays thin and sharp.
+            x_in = x - (1.0 - f) * 0.03 * (x - 0.54) / 0.26
+            jitter = 0.0 if f == 1.0 else rnd.uniform(-0.0022, 0.0022) * sign
+            verts.append((nock + x_in, y * f + (rnd.uniform(-0.002, 0.002) if f < 1.0 else 0.0), z + jitter))
+    faces = []
+    for a, b in ((0, 1), (1, 2), (0, 3), (3, 4)):
+        for k in range(count):
+            j = (k + 1) % count
+            faces.append([a * count + k, a * count + j, b * count + j, b * count + k])
+    for ring in (2, 4):
+        base = ring * count
+        faces.append([base, base + 1, base + lower_index(0)])
+        for i in range(m - 1):
+            faces.append([base + 1 + i, base + 2 + i, base + lower_index(i + 1), base + lower_index(i)])
+    return verts, faces
+
 
 def arrow_part(nock):
-    """Bone arrow along +X starting at the nock: a knuckled joint end, a thick pale shaft, a dark binding and a
-    sharpened point. A thin wooden arrow vanished against the forest at gameplay scale, so this one is about
-    0.15 units tall at the knuckle and 0.06 along the shaft."""
+    """Goblin arrow along +X starting at the nock: a pale bone shaft with a knuckled joint end, and a sharp
+    triangular stone head lashed into its split front end with dark leather. A thin wooden arrow vanished against
+    the forest at gameplay scale, so the bone stays thick and pale. The flat, barbed head keeps the bone from
+    reading as a rocket. About 0.8 units long and 0.16 tall across the barbs."""
     arrow = Part()
     # Two condyles side by side in the gameplay plane give the bone outline in side view.
-    for y in (0.034, -0.034):
-        arrow.add(ellipsoid((0.05, 0.046, 0.042), 12, 8), "Bone", at=(nock + 0.045, y, 0.0))
-    arrow.add(tube([(nock + 0.05, 0.0, 0.0), (nock + 0.2, 0.0, 0.0), (nock + 0.42, 0.0, 0.0), (nock + 0.56, 0.0, 0.0)],
-                   [0.04, 0.03, 0.03, 0.036], 10), "Bone")
-    arrow.add(tube([(nock + 0.53, 0.0, 0.0), (nock + 0.59, 0.0, 0.0)], 0.041, 10), "GoblinLeather")
-    arrow.add(lathe([(0.036, 0.0), (0.014, 0.14), (0.0, 0.2)], 10), "Bone", at=(nock + 0.58, 0.0, 0.0), r=rot(z=-90.0))
+    for y in (0.028, -0.028):
+        arrow.add(ellipsoid((0.044, 0.04, 0.036), 12, 8), "Bone", at=(nock + 0.04, y, 0.0))
+    arrow.add(tube([(nock + 0.045, 0.0, 0.0), (nock + 0.2, 0.0, 0.0), (nock + 0.42, 0.0, 0.0), (nock + 0.565, 0.0, 0.0)],
+                   [0.032, 0.024, 0.023, 0.027], 10), "Bone")
+    arrow.add(stone_head(nock), "Flint", smooth=False)
+    # Lashing: wraps round the bone's split end and an X over the stone's notch on each face.
+    for x in (0.528, 0.548):
+        arrow.add(tube([(nock + x - 0.007, 0.0, 0.0), (nock + x + 0.007, 0.0, 0.0)], 0.031, 10), "GoblinLeather")
+    for z in (0.017, -0.017):
+        for s in (1.0, -1.0):
+            arrow.add(tube([(nock + 0.548, 0.03 * s, z), (nock + 0.606, -0.05 * s, z * 0.7)], 0.0065, 5), "GoblinLeather")
     return arrow
 
 

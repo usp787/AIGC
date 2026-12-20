@@ -193,19 +193,28 @@ namespace AIGC.Tests
 
         [TestCase("Arrow", "ArrowBody")]
         [TestCase("GoblinArcherOpus", "NockedArrow")]
-        public void ArrowsAreThickPaleBones(string model, string node)
+        public void ArrowsArePaleBonesWithFlatStoneHeads(string model, string node)
         {
-            // A thin wooden arrow was hard to see in the forest, especially in a window. The fired and the nocked
-            // arrow share one bone mesh: about 0.16 units tall at the knuckle and 0.78 long, in a near-white material.
+            // A thin wooden arrow was hard to see in the forest, especially in a window, and a bone with a round
+            // point read as a rocket. The fired and the nocked arrow share one mesh: a near-white bone shaft about
+            // 0.8 long with a flat, barbed stone head in the gameplay plane at the front.
             var bone = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Forest/Materials/Bone.mat");
-            Assert.IsNotNull(bone, "Bone.mat is missing. Run Tools > AIGC > Forest > Refresh Model Materials.");
+            var flint = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Forest/Materials/Flint.mat");
+            Assert.IsTrue(bone != null && flint != null, "Run Tools > AIGC > Forest > Refresh Model Materials.");
             Assert.Greater(bone.GetColor("_BaseColor").grayscale, 0.8f);
             Assert.IsTrue(Load(model).TryGetValue(node, out var arrow), $"{model} has no {node}");
-            var bounds = arrow.GetComponent<MeshFilter>().sharedMesh.bounds;
-            Assert.That(bounds.size.y, Is.InRange(0.14f, 0.2f), "Knuckle height");
+            var mesh = arrow.GetComponent<MeshFilter>().sharedMesh;
+            var bounds = mesh.bounds;
+            Assert.That(bounds.size.y, Is.InRange(0.14f, 0.2f), "Height across the barbs");
             Assert.That(bounds.size.x, Is.InRange(0.72f, 0.85f), "Length");
             Assert.Greater(bounds.max.x, 0.7f, "The point leads along +X");
-            CollectionAssert.Contains(arrow.GetComponent<Renderer>().sharedMaterials, bone);
+            var materials = arrow.GetComponent<Renderer>().sharedMaterials;
+            CollectionAssert.Contains(materials, bone);
+            var head = mesh.GetSubMesh(System.Array.IndexOf(materials, flint)).bounds;
+            Assert.AreEqual(bounds.max.x, head.max.x, 1e-3f, "The stone is the point");
+            Assert.Greater(head.min.x, bounds.min.x + 0.45f, "The stone sits at the front");
+            Assert.That(head.size.y, Is.InRange(0.13f, 0.18f), "The barbs span wider than the shaft");
+            Assert.Less(head.size.z, 0.04f, "The head is a flat flake, not a cone");
         }
 
         [Test]

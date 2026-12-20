@@ -17,6 +17,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Flint
+    second: {fileID: 2100000, guid: 06af0ee6a72460b4cb85ecd1bd5ab5b9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: GoblinEye
     second: {fileID: 2100000, guid: 82590172135525e45b673ae9887cb548, type: 2}
   - first:

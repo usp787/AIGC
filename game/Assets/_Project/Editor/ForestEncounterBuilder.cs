@@ -255,6 +255,8 @@ namespace AIGC.Editor
             Lit("Fletch", 0.78f, 0.18f, 0.13f);
             // A slight glow keeps the bone arrow readable on its unlit side and against dark trunks.
             Lit("Bone", 0.93f, 0.9f, 0.82f, 0.35f, 0f, new Color(0.2f, 0.19f, 0.16f));
+            // Knapped stone arrowhead, a warm grey with a waxy sheen so its facets catch the light.
+            Lit("Flint", 0.37f, 0.34f, 0.31f, 0.45f);
             Lit("Bark", 0.27f, 0.19f, 0.14f, 0.1f);
             Lit("BarkDark", 0.1f, 0.08f, 0.07f, 0.1f);
             Lit("Needles", 0.12f, 0.21f, 0.17f, 0.1f);
