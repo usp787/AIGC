@@ -13,7 +13,8 @@ namespace AIGC.Tests
     public class ForestAssetTests
     {
         private const string Models = "Assets/_Project/Forest/Models/";
-        private static readonly string[] Characters = { "KnightOpus", "DuelistOpus", "GoblinBladeOpus", "GoblinArcherOpus" };
+        private static readonly string[] Characters =
+            { "KnightOpus", "DuelistOpus", "GoblinBladeOpus", "GoblinBladeNeon", "GoblinArcherOpus" };
 
         private static Dictionary<string, Transform> Load(string model)
         {
@@ -26,6 +27,7 @@ namespace AIGC.Tests
         {
             "KnightOpus" => "phase3b_opus_knight",
             "DuelistOpus" => "phase3b_opus_duelist",
+            "GoblinBladeNeon" => "phase3b_neon_goblins",
             "GoblinBladeOpus" or "GoblinArcherOpus" => "phase3b_opus_goblins",
             _ => "phase3a_blockout"
         };
@@ -35,6 +37,7 @@ namespace AIGC.Tests
         [TestCase("KnightOpus", "CoatTail")]
         [TestCase("DuelistOpus", "CoatTail")]
         [TestCase("GoblinBladeOpus", "Loincloth")]
+        [TestCase("GoblinBladeNeon", "Loincloth")]
         [TestCase("GoblinArcherOpus", "Loincloth")]
         public void SkirtFlapsClearTheThighsAtRest(string model, string flap)
         {
@@ -105,9 +108,9 @@ namespace AIGC.Tests
         }
 
         [TestCase("Hunter", "KnightOpus")]
-        [TestCase("GoblinBlade", "GoblinBladeOpus")]
+        [TestCase("GoblinBlade", "GoblinBladeNeon")]
         [TestCase("GoblinArcher", "GoblinArcherOpus")]
-        public void PrefabsPoseTheOpusModels(string prefab, string model)
+        public void PrefabsPoseTheActiveCharacterModels(string prefab, string model)
         {
             var root = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Forest/Prefabs/{prefab}.prefab");
             Assert.IsNotNull(root, prefab);
@@ -154,6 +157,7 @@ namespace AIGC.Tests
         [TestCase("KnightOpus", 1.7f, 1.95f)]
         [TestCase("DuelistOpus", 1.7f, 1.95f)]
         [TestCase("GoblinBladeOpus", 1.0f, 1.45f)]
+        [TestCase("GoblinBladeNeon", 1.0f, 1.45f)]
         [TestCase("GoblinArcherOpus", 1.1f, 1.5f)]
         public void CharacterFacesPlusXWithRightSideTowardCamera(string model, float minHeight, float maxHeight)
         {
@@ -182,8 +186,24 @@ namespace AIGC.Tests
                 var hunter = Load(model);
                 Assert.Greater(At(hunter, "Saber.Tip").x - At(hunter, "Hand.R").x, 0.6f, $"{model} saber along +X");
             }
-            var blade = Load("GoblinBladeOpus");
-            Assert.Greater(At(blade, "Cleaver.Tip").x - At(blade, "Hand.R").x, 0.2f);
+            foreach (var model in new[] { "GoblinBladeOpus", "GoblinBladeNeon" })
+            {
+                var blade = Load(model);
+                Assert.Greater(At(blade, "Cleaver.Tip").x - At(blade, "Hand.R").x, 0.2f, $"{model} cleaver along +X");
+            }
+            var neonBlade = Load("GoblinBladeNeon");
+            var cleaverMesh = neonBlade["Cleaver"].GetComponent<MeshFilter>().sharedMesh;
+            var cleaverMats = neonBlade["Cleaver"].GetComponent<Renderer>().sharedMaterials;
+            var iron = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Forest/Materials/Iron.mat");
+            var ironEdge = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Forest/Materials/IronEdge.mat");
+            CollectionAssert.Contains(cleaverMats, iron);
+            CollectionAssert.Contains(cleaverMats, ironEdge);
+            Assert.That(cleaverMesh.bounds.size.y, Is.InRange(0.20f, 0.28f), "Broad cleaver silhouette");
+            var edgeBounds = cleaverMesh.GetSubMesh(System.Array.IndexOf(cleaverMats, ironEdge)).bounds;
+            Assert.AreEqual(cleaverMesh.bounds.min.y, edgeBounds.min.y, 1e-3f, "Bright edge leads along -Y");
+            Assert.Greater(edgeBounds.size.y, 0.05f, "Readable honed edge strip");
+            Assert.Greater(ironEdge.GetColor("_BaseColor").grayscale - iron.GetColor("_BaseColor").grayscale, 0.4f,
+                "Edge reads clearly brighter than forged iron body");
             var archer = Load("GoblinArcherOpus");
             Assert.AreEqual("Hand.L", archer["Bow"].parent.name);
             Assert.AreEqual("Hand.R", archer["NockedArrow"].parent.name);
@@ -243,6 +263,7 @@ namespace AIGC.Tests
         [TestCase("KnightOpus")]
         [TestCase("DuelistOpus")]
         [TestCase("GoblinBladeOpus")]
+        [TestCase("GoblinBladeNeon")]
         [TestCase("GoblinArcherOpus")]
         [TestCase("Arrow")]
         [TestCase("ForestProps")]

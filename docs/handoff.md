@@ -1,6 +1,23 @@
 # Development handoff
 
-**Phase 3B is closed.** The user asked to wrap the phase up after the stone arrowhead below. The Opus knight, duelist and goblins are committed. The arrowhead change awaits the user's commit and a final look in play. [ForestEncounter](../game/Assets/_Project/Scenes/ForestEncounter.unity) is a separate, playable scene. Its forest still comes from the Neon V1 selection `scratch/art-demo/selection-01/`. The characters now follow `scratch/art-demo/agy-neon-03/`: the hunter is the male knight or the female duelist, and the goblins are the sheet's melee and archer goblins. Both folders are local and ignored by Git. The scene reuses the Phase 2 motor, combat, dodge, retry and enemy behaviors. The forest is still blockout art. Steps to play are in the [game README](../game/README.md#play-forestencounter).
+**Neon cleaver, four-character material tuning, painted forest backdrop and Windows build `Phase3B-Neon` are ready for playtest (uncommitted).** The stone arrowhead change is committed (`c67e4b6`). Antigravity acted as the single Unity integrator for this pass and releases ownership here. [ForestEncounter](../game/Assets/_Project/Scenes/ForestEncounter.unity) now combines the 3D road/ledge/characters with the Gemini Neon hand-painted moonlit sky, layered ridges, two parallax tiers of cutout pines and a painted forest dirt road texture. Playable Windows build: `game/Builds/Phase3B-Neon/AIGC.exe` (keeping `game/Builds/Phase3B/AIGC.exe` intact for comparison). Steps to play are in the [game README](../game/README.md#play-forestencounter).
+
+**Cleaver reshape, 4-character material tuning & Neon painted forest backdrop** — Uncommitted changes ready for playtest:
+
+- **Painted forest backdrop & road texture** — Processed the three Gemini Neon takes from ignored `scratch/art-demo/agy-neon-03/` via [process_forest_backdrop_neon.py](../tools/pipeline/process_forest_backdrop_neon.py) (exact sRGB PNG export; white-matte alpha extraction and edge colour decontamination for mid-pines) into `game/Assets/_Project/Forest/Textures/Forest{BackdropFar,BackdropMidPines,RoadDirt}Neon.png`.
+  - Added fog-free URP unlit [ForestBackdrop.shader](../game/Assets/_Project/Forest/Shaders/ForestBackdrop.shader) so distant painted layers are not washed out by the scene's linear fog.
+  - Added repeatable non-destructive **Tools > AIGC > Forest > Install Painted Backdrop (Neon)** in [ForestPaintedBackdrop](../game/Assets/_Project/Editor/ForestPaintedBackdrop.cs): creates `BackdropFarNeon.mat`, `BackdropMidPinesFarNeon.mat`, `BackdropMidPinesNearNeon.mat`, applies `ForestRoadDirtNeon.png` to `Dirt.mat` (26 × 1.4 tiling), softens the mist sheets, disables the superseded low-poly `Far trees`, plain `Sky`, flat `Forest floor`, hard-edged `Ground mist` strips and non-framing `Mid trees` (keeping the two pitcher-supporting pines, `Pitcher line` and edge framing trunks), and adds `Scenery/Painted backdrop (Neon)` with `Far ridges` (Z = 78) and two parallax pine tiers (Z = 36 and Z = 17).
+  - Provenance recorded under `goblin-blade-neon-01` and `forest-backdrop-neon-01` in [docs/asset-manifest.md](asset-manifest.md).
+
+- **Cleaver (`GoblinBladeNeon`)** — All Opus character scripts, `.blend` sources and `.fbx` models remain untouched at their original committed state. Added [phase3b_neon_goblins.py](../art/blender/phase3b_neon_goblins.py), which reuses the Opus goblin body and replaces `build_cleaver` with an iron bolster, sharp heel drop, broader heavy butcher blade (~0.24 m tall instead of a narrow ~0.145 m strip), two deep ~4 cm spine V-notches and a ~4.2 cm beveled `IronEdge` wedge with a small mid-edge chip. Exported [GoblinBladeNeon.fbx](../game/Assets/_Project/Forest/Models/GoblinBladeNeon.fbx) and [goblin_blade_neon.blend](../art/characters/goblins/goblin_blade_neon.blend) (7158 triangles). Added non-destructive **Tools > AIGC > Forest > Install Neon Blade Model** in [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs) and switched only `GoblinBlade.prefab` to `GoblinBladeNeon.fbx` (leaving `Hunter.prefab`, `GoblinArcher.prefab` and the scene untouched).
+- **Character materials** — Tuned 25 shared plain-named character materials in [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs) and added non-destructive **Tools > AIGC > Forest > Apply Character Materials** (`ApplyCharacterMaterials`), which updates only those 25 `.mat` assets and remaps models without touching environment materials, `GoblinEye`, `Bone`, `Flint`, prefabs, the scene or the build list:
+  - **Knight**: warmed `KnightSteel` to neutral gunmetal to counter the cool moonlight blue cast, deepened matte `KnightSurcoat`/`KnightSleeve`, warmed `KnightFur`, boosted `Steel`/`Brass` metallic speculars, and lowered `Vermilion`/`Trousers` gloss.
+  - **Duelist**: removed plastic specular sheen on `DuelistCoat`, `DuelistCapelet` and `DuelistSkin`, darkened matte `DuelistHat` felt, and brightened `DuelistFeather` so it reads cleanly against the mist.
+  - **Goblins**: shifted `GoblinOlive` to warmer matte mossy green, separated lighter dusty `GoblinWrap` from darker worn `GoblinStrap`, widened contrast between dark forged `Iron` and bright honed `IronEdge`, and darkened `Bow` wood.
+- **Tests** — [ForestAssetTests](../game/Assets/_Project/Tests/EditMode/ForestAssetTests.cs) now validates both `GoblinBladeOpus` and `GoblinBladeNeon`, asserts `GoblinBlade.prefab` uses `GoblinBladeNeon.fbx`, and checks cleaver breadth (`0.20–0.28`), beveled `IronEdge` placement along `-Y` and iron-to-edge brightness contrast.
+- **Painted forest backdrop prompts** — Added [forest-backdrop-requests.md](../art/concepts/phase3b/forest-backdrop-requests.md) with standalone Gemini copy-paste prompts (`F1` far ridges/sky, `F2` mid-distance pines on pure white, `F3` optional road dirt) targeting `scratch/art-demo/forest-backdrop/`.
+
+**Phase 3B is closed.** The Opus knight, duelist, goblins and stone arrowhead are committed. The forest still comes from the Neon V1 selection `scratch/art-demo/selection-01/`. The characters follow `scratch/art-demo/agy-neon-03/`: the hunter is the male knight or the female duelist, and the goblins are the sheet's melee and archer goblins. Both folders are local and ignored by Git. The forest is still blockout art.
 
 **First review** — The user played `game/Builds/Phase3A/AIGC.exe`. The frame rate held a steady 60 FPS, the hunter reads clearly, and the finisher's knockback on the melee goblin felt good. The user asked for three changes. All three are done and committed:
 
@@ -53,7 +70,7 @@
 
 The older image requests in [art/concepts/phase3b/requests.md](../art/concepts/phase3b/requests.md) remain for the background.
 
-**Ownership** — Claude Code was the single Unity integrator for these passes, and that role ends with this handoff. The forest paths below belong to Phase 3. At the user's request, ForestEncounter is the startup scene. FirstRoom, CombatRoom, their prefabs and materials are unchanged. The benchmark still measures CombatRoom.
+**Ownership** — Antigravity was the single Unity integrator for the cleaver and 4-character material pass, and that role ends with this handoff. Earlier Phase 3A/3B passes were integrated by Claude Code. At the user's request, ForestEncounter is the startup scene. FirstRoom, CombatRoom, their prefabs and materials are unchanged. The benchmark still measures CombatRoom.
 
 ## Phase 3A changes
 
@@ -82,7 +99,18 @@ The older image requests in [art/concepts/phase3b/requests.md](../art/concepts/p
 
 All checks ran in batch mode with simulated input in Unity 6000.7.0f1 (URP 17.7.0, Input System 6.7.0, Cinemachine 3).
 
-**Stone arrowhead** — These results are from the latest run, with the stone-headed arrow in place.
+**Cleaver reshape, 4-character material tuning & painted forest backdrop** — Latest run on the uncommitted worktree:
+
+- **Image pipeline & Blender** — Processed `ForestBackdropFarNeon.png` (2688×1512), `ForestBackdropMidPinesNeon.png` (2688×1512 RGBA, 40.1% opaque, decontaminated edges) and `ForestRoadDirtNeon.png` (2048×2048) via `tools/pipeline/process_forest_backdrop_neon.py`. Exported `GoblinBladeNeon.fbx` and `goblin_blade_neon.blend` via Blender 5.3.1 (`phase3b_neon_goblins.py`, 7158 triangles) while keeping all Opus scripts and models reverted to original `HEAD`.
+- **Unity batch passes** — `ApplyCharacterMaterials` updated the 25 shared character `.mat` assets; `InstallNeonBladeModel` imported/remapped `GoblinBladeNeon.fbx` and switched only `GoblinBlade.prefab`; `ForestPaintedBackdrop.Install` configured the three textures, built `ForestBackdrop.shader` materials, applied `Dirt.mat` road texture and updated `ForestEncounter.unity`.
+- **Edit Mode** — 69 of 69 passed (`game/Logs/EditMode.xml`), covering both `GoblinBladeOpus` and `GoblinBladeNeon` plus the cleaver breadth, edge placement and iron-vs-edge contrast checks.
+- **Play Mode** — 46 passed, 0 failed, 8 explicit captures skipped (`game/Logs/PlayMode.xml`).
+- **Captures** — 8 of 8 passed (`game/Logs/ForestCapture.xml`). Inspected `01_spawn.png`, `31_blade_raised_full.png`, `03_ledge_archer_draw.png` and `42_bone_arrow_flight.png`: moonlit clouds and diagonal rays read cleanly in the upper sky, two parallax tiers of painted pines blend smoothly without white halos or horizontal mist seams, the painted dirt road tiles cleanly, and all four characters, the Neon cleaver and the stone-headed bone arrow remain crisp against the backdrop.
+- **ProjectChecks** passed (`ForestEncounter`, `CombatRoom`, `FirstRoom`).
+- **Windows build** — Built `game/Builds/Phase3B-Neon/AIGC.exe` cleanly (`game/Logs/BuildPhase3BNeon.log`). `game/Builds/Phase3B/AIGC.exe` keeps the prior Opus blockout build for comparison.
+- **Untested** — Interactive playtest of `game/Builds/Phase3B-Neon/AIGC.exe`, physical gamepad check, and forest frame-pacing measurement with the painted backdrop layers.
+
+**Stone arrowhead** — These results are from the earlier run, now committed (`c67e4b6`).
 
 - **Blender** — Close orthographic renders showed a chipped triangle with backward barbs and the lashing. The first version looked like a steel broadhead, so the edges got chips and the faces uneven facets.
 - **Edit Mode** — 66 of 66 passed. The arrow test now also checks that the `Flint` part is the point, sits at the front, spans 0.13–0.18 across the barbs and is less than 0.04 thick.
@@ -181,8 +209,8 @@ All checks ran in batch mode with simulated input in Unity 6000.7.0f1 (URP 17.7.
 - The soil band below the road takes about a quarter of the frame. That comes from the Phase 2 camera height and tilt.
 - The pine canopies are heavy at the top of the frame, and the stone ledge face is still fairly bright.
 - The surcoat is four rigid panels that swing with the thighs, not cloth. A test checks that the panels clear the thighs at rest. Clipping while moving is not measured. In the run, the trailing saber still crosses in front of the surcoat on the camera side. Raise the low guard or carry the blade higher if it bothers the user.
-- The knight uses flat colors with no textures. The steel picks up a blue tint from the sky and fog. The fur collar is built from teardrop tufts and reads as clumps. The pauldron lames flare enough to look frilly up close. Tune these in [phase3b_opus_knight.py](../art/blender/phase3b_opus_knight.py) and in the `Lit(...)` values in [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs). A changed material value needs the `.mat` file edited or deleted and recreated, because Refresh Model Materials only creates missing materials.
-- The duelist and the goblins use flat colors too. The duelist's coat tails and the goblins' loincloth flaps are rigid panels that swing with the thighs, as on the knight. The goblins' raised cleaver reads more like a plank than a notched blade at game size. A wider blade or a lighter edge would help.
+- The knight uses flat colors with no textures (tuned in this pass to neutral forged steel and matte surcoat, resolving the blue-steel cast). The fur collar is built from teardrop tufts and reads as clumps, and the pauldron lames flare slightly up close. Tune geometry in [phase3b_opus_knight.py](../art/blender/phase3b_opus_knight.py) and materials via [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs) + **Tools > AIGC > Forest > Apply Character Materials**.
+- The duelist and the goblins use tuned flat colors without textures. The duelist's coat tails and the goblins' loincloth flaps are rigid panels that swing with the thighs, as on the knight. The melee goblin's cleaver plank issue is resolved in this pass.
 - The scene file is about 2.4 MB, because generated meshes are serialized in it.
 
 ## Placeholder requests
@@ -209,12 +237,11 @@ The 3C blacksmith portrait is not needed yet.
 
 **Art direction research** — [The forest comparison](rendering-study.md) and [concept plate](rendering-study/forest-directions.png) cover retro 2D, pixel actors on a 3D stage and the current rig with painted depth. Documentation only. The proposed next visual check is the same ledge fight with painted distance layers, followed by a pixel knight trial if desired. No style change has been approved or tested in Unity.
 
-Phase 3B is closed. The user commits the arrowhead change and can take a last look at the archer in `game/Builds/Phase3B/AIGC.exe`. The next phase is the user's choice. Open options from this phase:
+Next concrete steps:
 
-- material tuning or painted textures for the characters;
-- the melee goblin's cleaver, which reads like a plank when raised;
-- painted background layers, as in the art direction research above;
-- frame pacing in the forest with two hunter models, and the Hunter menu option on a mouse and a physical gamepad.
+- user playtests `game/Builds/Phase3B-Neon/AIGC.exe` (check parallax feel, moonlight framing, character/arrow readability, cleaver windup, Esc > Hunter look toggle and frame rate);
+- refine backdrop/ground/ledge art or optionally replace the two remaining low-poly pitcher pine canopies based on playtest feedback;
+- once satisfied, commit the Neon cleaver, material tuning and painted backdrop pass, then either start UV + stylized textures on `KnightOpus` or move into hit-stop/audio/second connected room.
 
 If native fullscreen drops frames, cap the fullscreen render size at 1920×1080.
 

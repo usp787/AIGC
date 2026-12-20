@@ -51,19 +51,27 @@ namespace AIGC.Editor
 
         private static readonly Color FogColor = new(0.38f, 0.46f, 0.52f);
         private static readonly Dictionary<string, Material> Materials = new();
-        // The Phase 3B characters carry "Opus" in their file names to tell them apart from other tools' versions.
+        // The Phase 3B characters carry the authoring agent's name ("Opus" / "Neon") so versions stay distinguishable.
         private static readonly string[] ModelNames =
-            { "KnightOpus", "DuelistOpus", "GoblinBladeOpus", "GoblinArcherOpus", "Arrow", "ForestProps" };
+            { "KnightOpus", "DuelistOpus", "GoblinBladeOpus", "GoblinBladeNeon", "GoblinArcherOpus", "Arrow", "ForestProps" };
         // Hunter looks by display name and model. The first is the default and the one the scene is authored with.
         private static readonly (string Name, string Model)[] HunterLooks =
             { ("Knight (Opus)", "KnightOpus"), ("Duelist (Opus)", "DuelistOpus") };
-        private const string BladeModel = "GoblinBladeOpus";
+        private const string BladeModel = "GoblinBladeNeon";
         private const string ArcherModel = "GoblinArcherOpus";
         private static readonly Vector3 HunterModelOffset = new(0f, -0.82f, 0f);
         private static readonly Vector3 BladeModelOffset = new(0f, -0.7f, 0f);
         private static readonly string[] ArcherTinted = { "Bow", "BowLimb.Upper", "BowLimb.Lower", "String.Upper", "String.Lower", "NockedArrow" };
+        private static readonly HashSet<string> CharacterMaterialNames = new(StringComparer.Ordinal)
+        {
+            "Trousers", "Leather", "Boot", "Brass", "Steel",
+            "KnightSteel", "KnightVisor", "KnightFur", "KnightSurcoat", "KnightSleeve", "Vermilion",
+            "DuelistCoat", "DuelistLining", "DuelistCapelet", "DuelistHat", "DuelistFeather", "DuelistSkin", "DuelistHair",
+            "GoblinOlive", "GoblinWrap", "GoblinStrap", "Iron", "IronEdge", "Bow", "String"
+        };
         private static Random rng;
         private static bool keepExistingMaterials;
+        private static HashSet<string> overwriteMaterials;
 
         [MenuItem("Tools/AIGC/Forest/Reseed Forest Encounter (overwrites)")]
         public static void ReseedFromMenu()
@@ -119,6 +127,54 @@ namespace AIGC.Editor
                 keepExistingMaterials = false;
             }
             Debug.Log("[AIGC] Forest model materials refreshed.");
+        }
+
+        /// <summary>
+        /// Non-destructive batch entry point for character material tuning. Updates only the character materials in
+        /// <see cref="CharacterMaterialNames"/> to match the builder definitions, creates any missing Forest material
+        /// and remaps model slots. Environment materials, GoblinEye, Bone, Flint, prefabs, the scene and the build
+        /// list are left untouched.
+        /// </summary>
+        [MenuItem("Tools/AIGC/Forest/Apply Character Materials")]
+        public static void ApplyCharacterMaterials()
+        {
+            keepExistingMaterials = true;
+            overwriteMaterials = CharacterMaterialNames;
+            try
+            {
+                EnsureFolders();
+                CreateMaterials();
+                foreach (var model in ModelNames)
+                    Remap($"{ModelDir}/{model}.fbx");
+            }
+            finally
+            {
+                keepExistingMaterials = false;
+                overwriteMaterials = null;
+            }
+            Debug.Log("[AIGC] Forest character materials updated.");
+        }
+
+        /// <summary>
+        /// Non-destructive batch entry point for the Neon melee goblin model. Refreshes model materials and remaps,
+        /// then swaps only GoblinBlade.prefab to <see cref="BladeModel"/> and rewires its poser, blade trail and
+        /// weapon tint targets. Hunter, GoblinArcher, the scene and the build list are left untouched.
+        /// </summary>
+        [MenuItem("Tools/AIGC/Forest/Install Neon Blade Model")]
+        public static void InstallNeonBladeModel()
+        {
+            RefreshModelMaterials();
+            EditPrefab("GoblinBlade", root =>
+            {
+                var visual = root.transform.Find("Visual");
+                RemoveModels(visual);
+                var model = AddModel(BladeModel, visual, BladeModelOffset);
+                var poser = visual.GetComponent<GoblinBladePoser>();
+                poser.Model = model;
+                poser.Trail = AddTrail(model);
+                root.GetComponent<CombatFeedback>().TintTargets = Tinted(model, "Cleaver");
+            });
+            Debug.Log($"[AIGC] {BladeModel} installed in GoblinBlade.prefab.");
         }
 
         /// <summary>
@@ -212,46 +268,46 @@ namespace AIGC.Editor
 
             Lit("Coat", 0.17f, 0.19f, 0.29f, 0.25f);
             Lit("Lining", 0.52f, 0.09f, 0.08f, 0.3f);
-            Lit("Trousers", 0.13f, 0.13f, 0.14f);
-            Lit("Leather", 0.36f, 0.22f, 0.13f, 0.35f);
-            Lit("Boot", 0.27f, 0.16f, 0.1f, 0.35f);
-            Lit("Brass", 0.86f, 0.64f, 0.3f, 0.5f, 0.35f);
+            Lit("Trousers", 0.12f, 0.12f, 0.13f, 0.06f);
+            Lit("Leather", 0.34f, 0.2f, 0.12f, 0.26f);
+            Lit("Boot", 0.22f, 0.13f, 0.08f, 0.24f);
+            Lit("Brass", 0.88f, 0.66f, 0.28f, 0.62f, 0.65f);
             Lit("Scarf", 0.74f, 0.13f, 0.09f, 0.25f);
             Lit("Cuff", 0.62f, 0.15f, 0.11f, 0.25f);
             Lit("Hat", 0.19f, 0.17f, 0.26f);
             Lit("Shade", 0.13f, 0.09f, 0.08f, 0.15f);
             Lit("Hair", 0.08f, 0.06f, 0.05f);
-            Lit("Steel", 0.8f, 0.84f, 0.88f, 0.75f, 0.6f);
-            // Phase 3B knight, from the agy-neon-03 palette. The armour is a little lighter and less metallic than the
-            // sheet so it still reads against the dark forest without reflection probes.
-            Lit("KnightSteel", 0.4f, 0.43f, 0.47f, 0.5f, 0.45f);
-            Lit("KnightVisor", 0.03f, 0.03f, 0.035f, 0.1f);
-            Lit("KnightFur", 0.36f, 0.27f, 0.2f, 0.05f);
-            Lit("KnightSurcoat", 0.29f, 0.37f, 0.39f, 0.14f);
-            Lit("KnightSleeve", 0.23f, 0.22f, 0.2f, 0.12f);
-            Lit("Vermilion", 0.68f, 0.24f, 0.18f, 0.18f);
-            // Phase 3B duelist and goblins, from the agy-neon-03 palette. The cream coat is a little darker than the
-            // sheet so it does not clip under the lantern light.
-            Lit("DuelistCoat", 0.8f, 0.74f, 0.6f, 0.15f);
-            Lit("DuelistLining", 0.56f, 0.39f, 0.26f, 0.15f);
-            Lit("DuelistCapelet", 0.4f, 0.27f, 0.19f, 0.25f);
-            Lit("DuelistHat", 0.18f, 0.19f, 0.2f, 0.15f);
-            Lit("DuelistFeather", 0.75f, 0.72f, 0.68f, 0.05f);
-            Lit("DuelistSkin", 0.78f, 0.61f, 0.48f, 0.3f);
-            Lit("DuelistHair", 0.29f, 0.2f, 0.15f, 0.2f);
-            Lit("GoblinOlive", 0.48f, 0.52f, 0.36f, 0.3f);
-            Lit("GoblinWrap", 0.42f, 0.32f, 0.22f, 0.1f);
-            Lit("GoblinStrap", 0.36f, 0.25f, 0.17f, 0.3f);
+            Lit("Steel", 0.88f, 0.87f, 0.84f, 0.8f, 0.72f);
+            // Phase 3B knight, tuned for the cool moonlight in ForestEncounter: warm-neutral forged steel counteracts
+            // the blue sky light, while matte cloth and fur separate cleanly from the armour plates.
+            Lit("KnightSteel", 0.5f, 0.49f, 0.46f, 0.56f, 0.58f);
+            Lit("KnightVisor", 0.025f, 0.025f, 0.03f, 0.05f);
+            Lit("KnightFur", 0.42f, 0.33f, 0.25f, 0.02f);
+            Lit("KnightSurcoat", 0.19f, 0.28f, 0.31f, 0.06f);
+            Lit("KnightSleeve", 0.19f, 0.18f, 0.17f, 0.05f);
+            Lit("Vermilion", 0.72f, 0.2f, 0.14f, 0.09f);
+            // Phase 3B duelist and goblins, tuned for matte cloth/skin separation and crisp silhouette contrast against
+            // the misty forest backdrop.
+            Lit("DuelistCoat", 0.82f, 0.75f, 0.61f, 0.06f);
+            Lit("DuelistLining", 0.54f, 0.36f, 0.22f, 0.07f);
+            Lit("DuelistCapelet", 0.38f, 0.23f, 0.15f, 0.1f);
+            Lit("DuelistHat", 0.12f, 0.12f, 0.14f, 0.05f);
+            Lit("DuelistFeather", 0.84f, 0.8f, 0.75f, 0.04f);
+            Lit("DuelistSkin", 0.8f, 0.62f, 0.49f, 0.14f);
+            Lit("DuelistHair", 0.26f, 0.16f, 0.11f, 0.24f);
+            Lit("GoblinOlive", 0.45f, 0.52f, 0.28f, 0.16f);
+            Lit("GoblinWrap", 0.49f, 0.41f, 0.3f, 0.04f);
+            Lit("GoblinStrap", 0.23f, 0.15f, 0.1f, 0.24f);
             // GoblinSkin, GoblinRag, GoblinLeather and Hood dressed the Phase 3A goblins; the Opus goblins share the rest.
             Lit("GoblinSkin", 0.42f, 0.5f, 0.3f, 0.3f);
             Lit("GoblinRag", 0.4f, 0.28f, 0.17f, 0.15f);
             Lit("GoblinLeather", 0.25f, 0.17f, 0.11f, 0.3f);
             Lit("GoblinEye", 1f, 0.82f, 0.25f, 0.5f, 0f, new Color(0.9f, 0.65f, 0.15f));
-            Lit("Iron", 0.4f, 0.4f, 0.42f, 0.45f, 0.4f);
-            Lit("IronEdge", 0.78f, 0.8f, 0.82f, 0.7f, 0.5f);
+            Lit("Iron", 0.26f, 0.26f, 0.27f, 0.36f, 0.55f);
+            Lit("IronEdge", 0.9f, 0.9f, 0.88f, 0.82f, 0.72f);
             Lit("Hood", 0.28f, 0.25f, 0.17f, 0.15f);
-            Lit("Bow", 0.45f, 0.3f, 0.17f, 0.3f);
-            Lit("String", 0.88f, 0.84f, 0.72f);
+            Lit("Bow", 0.4f, 0.24f, 0.12f, 0.2f);
+            Lit("String", 0.88f, 0.84f, 0.72f, 0.08f);
             Lit("Fletch", 0.78f, 0.18f, 0.13f);
             // A slight glow keeps the bone arrow readable on its unlit side and against dark trunks.
             Lit("Bone", 0.93f, 0.9f, 0.82f, 0.35f, 0f, new Color(0.2f, 0.19f, 0.16f));
@@ -302,7 +358,7 @@ namespace AIGC.Editor
                 AssetDatabase.CreateAsset(material, path);
                 return true;
             }
-            if (keepExistingMaterials)
+            if (keepExistingMaterials && (overwriteMaterials == null || !overwriteMaterials.Contains(name)))
                 return false;
             if (material.shader != shader)
                 material.shader = shader;
