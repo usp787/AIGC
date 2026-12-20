@@ -37,6 +37,31 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: KnightFur
+    second: {fileID: 2100000, guid: d48c26dc03e16214491d6b5b580bf9ae, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: KnightSleeve
+    second: {fileID: 2100000, guid: 9e5a954e0c4b11640bd74474fd18e66d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: KnightSteel
+    second: {fileID: 2100000, guid: d003729e9a92fc443b8d3da94038e3cc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: KnightSurcoat
+    second: {fileID: 2100000, guid: 4bae2b508c147784aac6035cddab2ee5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: KnightVisor
+    second: {fileID: 2100000, guid: 38a13b88ca919204abfc5ad612435d45, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Leather
     second: {fileID: 2100000, guid: 2df8f7cfde856c544b1fe1dd47f416ca, type: 2}
   - first:
@@ -64,6 +89,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Trousers
     second: {fileID: 2100000, guid: 77fe913808bd95c41a3346e480e6d597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Vermilion
+    second: {fileID: 2100000, guid: 19890c5a09cb12b4fb98a18927620997, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

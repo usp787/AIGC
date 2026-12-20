@@ -1,4 +1,5 @@
-"""Phase 3A blockout models: the Neon V1 hunter, two goblins, an arrow and forest props.
+"""Phase 3A blockout models: two goblins, an arrow and forest props, plus the geometry kit that
+phase3b_knight.py uses for the hunter. Importing this module builds nothing.
 
 Every mesh is generated from code so the blockout can be regenerated or edited by hand in the saved .blend
 files. Characters are articulated, not skinned: each joint is a mesh or empty whose origin is the pivot, with
@@ -19,8 +20,8 @@ Run from the repository root:
 Outputs: art/characters/*/..._blockout.blend, art/environments/forest/forest_props_blockout.blend and FBX files
 in game/Assets/_Project/Forest/Models/. To rewrite only some of them, list the models after `--`:
     blender -b --factory-startup --python art/blender/phase3a_blockout.py -- --only Arrow,GoblinArcher
-Model names: Hunter, GoblinBlade, GoblinArcher, Arrow and ForestProps. A new material name also needs a Unity
-material: run Tools > AIGC > Forest > Refresh Model Materials afterwards.
+Model names: GoblinBlade, GoblinArcher, Arrow and ForestProps. The Hunter comes from phase3b_knight.py. A new
+material name also needs a Unity material: run Tools > AIGC > Forest > Refresh Model Materials afterwards.
 """
 
 import math
@@ -320,138 +321,6 @@ def export(roots, filename, blend):
 
 
 # --------------------------------------------------------------------------------------------------------------
-# Hunter: collider 0.8 x 1.64. Broad brim, red scarf, brass pauldron, split coat, curved saber.
-
-def build_hunter():
-    reset()
-    root = joint("Hunter", None, (0.0, 0.0, 0.0))
-
-    hips = Part()
-    hips.add(ellipsoid((0.125, 0.10, 0.155)), "Trousers")
-    hips.add(lathe([(0.168, -0.11), (0.172, -0.02), (0.158, 0.08)], 16, 0.86, 1.0), "Coat")
-    hips.add(lathe([(0.163, 0.035), (0.163, 0.085)], 16, 0.88, 1.0), "Leather", smooth=False)
-    hips.add(box((0.035, 0.055, 0.07)), "Brass", at=(0.142, 0.06, 0.0), smooth=False)
-    hips.add(tube([(-0.06, 0.0, 0.0), (0.12, 0.03, 0.0)], 0.036, 10), "Brass", at=(0.0, -0.04, -0.185))
-    hips.add(ellipsoid((0.02, 0.038, 0.038), 8, 5), "Cuff", at=(0.125, -0.008, -0.185))
-    hips.add(box((0.10, 0.09, 0.05)), "Leather", at=(-0.10, -0.03, -0.14), smooth=False)
-    j_hips = joint("Hips", root, (0.0, 0.90, 0.0), hips)
-
-    for side, z in (("L", 0.085), ("R", -0.085)):
-        thigh = Part().add(limb(0.40, 0.078, 0.06), "Trousers")
-        thigh.add(ellipsoid((0.05, 0.055, 0.058), 10, 6), "Leather", at=(0.045, -0.39, 0.0))
-        j_thigh = joint(f"Thigh.{side}", j_hips, (0.0, -0.05, z), thigh)
-        shin = Part().add(limb(0.36, 0.058, 0.05), "Trousers")
-        shin.add(lathe([(0.066, -0.35), (0.07, -0.16), (0.082, -0.15), (0.084, -0.09), (0.07, -0.085)], 12), "Boot")
-        j_shin = joint(f"Shin.{side}", j_thigh, (0.0, -0.40, 0.0), shin)
-        boot = Part()
-        boot.add(box((0.20, 0.085, 0.10)), "Boot", at=(0.045, -0.045, 0.0), smooth=False)
-        boot.add(ellipsoid((0.065, 0.045, 0.052), 10, 6), "Boot", at=(0.135, -0.048, 0.0))
-        boot.add(box((0.235, 0.02, 0.104)), "Leather", at=(0.06, -0.081, 0.0), smooth=False)
-        boot.add(box((0.03, 0.03, 0.11)), "Brass", at=(0.02, -0.01, 0.0), smooth=False)
-        joint(f"Boot.{side}", j_shin, (0.0, -0.36, 0.0), boot)
-
-    # Split coat. Side plates sit outside the legs (|z| > 0.165), so legs swing between them without clipping.
-    # The front pair opens at the chest line and the back pair has a centre vent. Red lining shows at the edges.
-    z_out = 0.18
-    front = Part()
-    back = Part()
-    for z in (z_out, -z_out):
-        front.add(slab([(-0.03, 0.0, z), (0.15, 0.0, z), (0.19, -0.33, z), (-0.01, -0.33, z)], (0, 0, 1), 0.02), "Coat", smooth=False)
-        front.add(slab([(0.15, 0.0, z * 0.97), (0.165, 0.0, z * 0.97), (0.205, -0.335, z * 0.97), (0.19, -0.335, z * 0.97)],
-                       (0, 0, 1), 0.024), "Lining", smooth=False)
-        front.add(slab([(-0.01, -0.315, z * 0.97), (0.19, -0.315, z * 0.97), (0.19, -0.345, z * 0.97), (-0.01, -0.345, z * 0.97)],
-                       (0, 0, 1), 0.022), "Lining", smooth=False)
-        back.add(slab([(-0.17, 0.0, z), (0.02, 0.0, z), (0.0, -0.42, z), (-0.24, -0.42, z)], (0, 0, 1), 0.02), "Coat", smooth=False)
-        back.add(slab([(-0.24, -0.405, z * 0.97), (0.0, -0.405, z * 0.97), (0.0, -0.435, z * 0.97), (-0.24, -0.435, z * 0.97)],
-                      (0, 0, 1), 0.022), "Lining", smooth=False)
-        s = 1.0 if z > 0 else -1.0
-        back.add(slab([(-0.17, 0.0, s * 0.02), (-0.17, 0.0, z), (-0.24, -0.42, z), (-0.24, -0.42, s * 0.02)], (1, 0, -0.17), 0.02),
-                 "Coat", smooth=False)
-        back.add(slab([(-0.175, 0.0, s * 0.012), (-0.175, 0.0, s * 0.03), (-0.245, -0.43, s * 0.03), (-0.245, -0.43, s * 0.012)],
-                      (1, 0, -0.17), 0.02), "Lining", smooth=False)
-    joint("CoatTail.Front", j_hips, (0.0, -0.06, 0.0), front)
-    joint("CoatTail.Back", j_hips, (0.0, -0.06, 0.0), back)
-
-    spine = Part()
-    spine.add(lathe([(0.0, -0.02), (0.135, 0.0), (0.142, 0.14), (0.15, 0.30), (0.12, 0.39), (0.06, 0.43), (0.0, 0.44)],
-                    16, 0.95, 1.28), "Coat")
-    # Lapels and a diagonal strap across the chest.
-    spine.add(box((0.02, 0.26, 0.05)), "Leather", at=(0.138, 0.24, -0.045), r=rot(x=14.0), smooth=False)
-    spine.add(box((0.02, 0.26, 0.05)), "Leather", at=(0.138, 0.24, 0.045), r=rot(x=-14.0), smooth=False)
-    spine.add(box((0.30, 0.04, 0.39)), "Leather", at=(0.0, 0.2, 0.0), r=rot(x=38.0), scale=(1.0, 1.0, 1.0), smooth=False)
-    for k in range(3):
-        spine.add(ellipsoid((0.012, 0.012, 0.012), 6, 4), "Brass", at=(0.15, 0.10 + 0.07 * k, 0.0))
-    spine.add(lathe([(0.075, 0.38), (0.088, 0.46), (0.096, 0.50)], 14, 1.0, 1.1), "Coat")
-    j_spine = joint("Spine", j_hips, (0.0, 0.07, 0.0), spine)
-
-    neck = Part().add(lathe([(0.046, 0.0), (0.044, 0.09)], 10), "Shade")
-    j_neck = joint("Neck", j_spine, (0.0, 0.42, 0.0), neck)
-    head = Part()
-    head.add(ellipsoid((0.096, 0.115, 0.086), 14, 9), "Shade", at=(0.012, 0.10, 0.0))
-    head.add(ellipsoid((0.085, 0.08, 0.088), 12, 7), "Hair", at=(-0.022, 0.125, 0.0))
-    head.add(ellipsoid((0.022, 0.03, 0.02), 6, 4), "Shade", at=(0.105, 0.085, 0.0))
-    j_head = joint("Head", j_neck, (0.0, 0.08, 0.0), head)
-
-    # Broad brim, sides cocked up, front dipping slightly. Separate joint so a helmet can replace it.
-    brim_profile = [(0.0, -0.004), (0.10, -0.006), (0.20, -0.004), (0.272, 0.0), (0.27, 0.012), (0.19, 0.01),
-                    (0.10, 0.012), (0.0, 0.014)]
-    bv, bf = lathe(brim_profile, 24)
-    brim = []
-    for x, y, z in bv:
-        rr = math.hypot(x, z) / 0.27
-        brim.append((x, y + 0.055 * (z / 0.27) ** 2 * rr - 0.022 * max(x, 0.0) / 0.27 + 0.03 * max(-x, 0.0) / 0.27, z))
-    hat = Part()
-    hat.add((brim, bf), "Hat", at=(0.012, 0.0, 0.0), scale=(1.0, 1.0, 1.04))
-    hat.add(lathe([(0.112, 0.0), (0.108, 0.07), (0.098, 0.115), (0.07, 0.135), (0.0, 0.14)], 16, 1.0, 0.9), "Hat")
-    hat.add(lathe([(0.115, 0.005), (0.115, 0.03)], 16, 1.0, 0.92), "Leather", smooth=False)
-    hat.add(box((0.012, 0.045, 0.034)), "Brass", at=(0.102, 0.06, -0.03), r=rot(y=-25.0), smooth=False)
-    joint("Headwear", j_head, (0.0, 0.165, 0.0), hat)
-
-    scarf = Part()
-    scarf.add(lathe([(0.09, -0.04), (0.105, 0.0), (0.098, 0.05), (0.08, 0.07)], 14, 1.0, 1.1), "Scarf")
-    scarf.add(ellipsoid((0.05, 0.075, 0.06), 10, 6), "Scarf", at=(0.095, -0.05, -0.02))
-    j_scarf = joint("Scarf", j_spine, (0.02, 0.39, 0.0), scarf)
-    tail = Part().add(strip([(0.0, 0.0), (-0.1, -0.02), (-0.2, -0.05), (-0.27, -0.09)], [0.075, 0.07, 0.06, 0.035], 0.016),
-                      "Scarf", smooth=False)
-    joint("ScarfTail", j_scarf, (-0.07, 0.0, -0.05), tail)
-
-    for side, z in (("L", 0.19), ("R", -0.19)):
-        upper = Part().add(limb(0.27, 0.058, 0.048), "Coat")
-        if side == "R":
-            upper.add(ellipsoid((0.105, 0.075, 0.105), 12, 6), "Brass", at=(0.0, 0.01, -0.012))
-            upper.add(ellipsoid((0.095, 0.045, 0.1), 12, 5), "Leather", at=(0.0, -0.055, -0.01))
-            upper.add(ellipsoid((0.088, 0.035, 0.094), 12, 5), "Brass", at=(0.0, -0.095, -0.008))
-        else:
-            upper.add(ellipsoid((0.09, 0.06, 0.09), 12, 6), "Leather", at=(0.0, 0.01, 0.01))
-        j_upper = joint(f"UpperArm.{side}", j_spine, (0.0, 0.355, z), upper)
-        fore = Part().add(limb(0.24, 0.047, 0.04), "Coat")
-        fore.add(lathe([(0.057, -0.245), (0.062, -0.15), (0.05, -0.14)], 12), "Cuff")
-        j_fore = joint(f"Forearm.{side}", j_upper, (0.0, -0.27, 0.0), fore)
-        hand = Part().add(ellipsoid((0.045, 0.058, 0.04), 10, 6), "Leather", at=(0.008, -0.045, 0.0))
-        j_hand = joint(f"Hand.{side}", j_fore, (0.0, -0.24, 0.0), hand)
-        if side == "R":
-            build_saber(j_hand)
-
-
-def build_saber(hand):
-    """Curved saber gripped in the fist. Blade along +X with the edge facing -Y, so it points forward when the
-    arm hangs. The tip curves up toward the back edge."""
-    saber = Part()
-    saber.add(tube([(-0.065, 0.0, 0.0), (0.055, 0.0, 0.0)], [0.017, 0.019], 8), "Leather")
-    saber.add(ellipsoid((0.02, 0.02, 0.02), 8, 5), "Brass", at=(-0.078, 0.0, 0.0))
-    saber.add(box((0.016, 0.075, 0.034)), "Brass", at=(0.065, -0.008, 0.0), smooth=False)
-    saber.add(tube([(0.063, -0.04, 0.0), (0.035, -0.075, 0.0), (-0.02, -0.082, 0.0), (-0.065, -0.05, 0.0),
-                    (-0.078, -0.012, 0.0)], 0.0075, 6), "Brass")
-    n = 12
-    length = 0.80
-    path = [(0.072 + length * t, 0.085 * t * t) for t in (k / n for k in range(n + 1))]
-    widths = [0.04 - 0.012 * (k / n) if k < n - 1 else (0.022 if k == n - 1 else 0.002) for k in range(n + 1)]
-    saber.add(strip(path, widths, 0.008), "Steel", smooth=False)
-    j_saber = joint("Saber", hand, (0.0, -0.055, 0.0), saber)
-    joint("Saber.Tip", j_saber, (0.072 + length, 0.085, 0.0))
-
-
-# --------------------------------------------------------------------------------------------------------------
 # Goblins. Shared skeleton names: Hips, Thigh/Shin/Foot.L/R, Spine, Neck, Head, UpperArm/Forearm/Hand.L/R.
 
 def goblin_body(root, hip_y, thigh, shin, torso, scale, skin="GoblinSkin"):
@@ -720,10 +589,6 @@ def main():
         return only is None or model in only
 
     goblin_dir = os.path.join(REPO, "art", "characters", "goblins")
-    if wanted("Hunter"):
-        hunter_blend = os.path.join(REPO, "art", "characters", "hunter", "hunter_blockout.blend")
-        build_hunter()
-        export([bpy.data.objects["Hunter"]], "Hunter.fbx", hunter_blend)
     if wanted("GoblinBlade"):
         export([build_goblin_blade()], "GoblinBlade.fbx", os.path.join(goblin_dir, "goblin_blade_blockout.blend"))
     if wanted("GoblinArcher"):
@@ -735,4 +600,5 @@ def main():
         export(props, "ForestProps.fbx", os.path.join(REPO, "art", "environments", "forest", "forest_props_blockout.blend"))
 
 
-main()
+if __name__ == "__main__":
+    main()

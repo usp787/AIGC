@@ -1,6 +1,6 @@
 # Development handoff
 
-**Phase 3A forest encounter: second review fixes are done and await a play.** [ForestEncounter](../game/Assets/_Project/Scenes/ForestEncounter.unity) is a separate, playable scene. It uses the Neon V1 hunter and forest from the local selection `scratch/art-demo/selection-01/`, which Git ignores. The scene reuses the Phase 2 motor, combat, dodge, retry and enemy behaviors. Everything is still blockout art. Steps to play are in the [game README](../game/README.md#play-forestencounter).
+**Phase 3B knight: the first pass is in the game and awaits a play.** [ForestEncounter](../game/Assets/_Project/Scenes/ForestEncounter.unity) is a separate, playable scene. Its forest still comes from the Neon V1 selection `scratch/art-demo/selection-01/`. The hunter is now the male knight from `scratch/art-demo/agy-neon-03/`. Both folders are local and ignored by Git. The scene reuses the Phase 2 motor, combat, dodge, retry and enemy behaviors. The goblins and the forest are still blockout art. Steps to play are in the [game README](../game/README.md#play-forestencounter).
 
 **First review** — The user played `game/Builds/Phase3A/AIGC.exe`. The frame rate held a steady 60 FPS, the hunter reads clearly, and the finisher's knockback on the melee goblin felt good. The user asked for three changes. All three are done and committed:
 
@@ -8,7 +8,7 @@
 - **Weaker arrows** — Arrows fly at 4.5 units/s instead of 7, and 2.5 s apart instead of 1.25.
 - **Forest at startup** — The player now starts in the forest instead of CombatRoom.
 
-**Second review** — The user replayed the build and accepted the knockback, arrow pace and the rest. Three problems remained. All three fixes are done but uncommitted:
+**Second review** — The user replayed the build and accepted the knockback, arrow pace and the rest. Three problems remained. All three fixes are done and committed. Nobody has played them yet:
 
 - **Fullscreen at launch** — The build opened in a window. Unity restored the windowed 1280×720 mode saved in the registry (`HKCU\Software\DefaultCompany\AIGC`) by an earlier windowed test launch, overriding the project's fullscreen default.
   - [DisplayModes](../game/Assets/_Project/Runtime/DisplayModes.cs) now starts every launch in borderless fullscreen at native resolution. Screen arguments on the command line still win, and the benchmark keeps its explicit `-screen-*` flags.
@@ -20,15 +20,29 @@
   - [phase3a_blockout.py](../art/blender/phase3a_blockout.py) gained `-- --only <models>` and rewrote only `Arrow.fbx` and `GoblinArcher.fbx` and their `.blend` sources.
   - **Tools > AIGC > Forest > Refresh Model Materials** is a new non-destructive entry point in [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs). It created `Bone.mat` and added the two remaps, without touching other materials, prefabs or the scene.
 
-Phase 3B has not started. The user will bring art decisions later. Its image requests are drafted in [art/concepts/phase3b/requests.md](../art/concepts/phase3b/requests.md). The user relays them to an external image model. None have been sent or returned yet.
+**Phase 3B knight** — The user picked the designs in `scratch/art-demo/agy-neon-03/` and asked for the male protagonist first. AGY generated those reference sheets. The male knight wears a closed helmet, and the female variant wears a hat. Its `blender-pack/` holds blueprints sliced at 379.121 px/m, with the male 1.82 m tall to the top of the crest. The sheets were enough to model from. The rest of this pass is uncommitted:
 
-**Ownership** — Claude Code was the single Unity integrator for this pass, and that role ends with this handoff. The forest paths below belong to Phase 3A. At the user's request, ForestEncounter is now the startup scene. FirstRoom, CombatRoom, their prefabs and materials are unchanged. The benchmark still measures CombatRoom.
+- **Model** — The new [phase3b_knight.py](../art/blender/phase3b_knight.py) builds the knight in Blender 5.3 and has 8186 triangles. It writes `art/characters/hunter/hunter_knight.blend` and overwrites [Hunter.fbx](../game/Assets/_Project/Forest/Models/Hunter.fbx). The root is still named `Hunter`, so the prefab and scene references hold.
+  - The model has a closed helmet with a T visor and a red crest, a fur collar, layered pauldrons, a cuirass and a split surcoat lined in vermilion.
+  - The saber has a brass knuckle bow, and the boots have an ankle strap.
+  - Joint names, axes and limb lengths follow the Phase 3A contract. A new optional joint, `Crest`, sits under `Headwear`.
+  - `-- --preview <folder>` renders right, front and back views at the blueprint scale for overlay checks.
+  - [phase3a_blockout.py](../art/blender/phase3a_blockout.py) no longer builds the hunter. It still provides the geometry kit, and importing it builds nothing.
+- **Materials** — [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs) defines `KnightSteel`, `KnightVisor`, `KnightFur`, `KnightSurcoat`, `KnightSleeve` and `Vermilion`. **Refresh Model Materials** created them and added the FBX remaps, without touching other assets. The colors are flat and come from the sheet palette. The steel is lighter and less metallic than on the sheet, so it reads against the dark forest.
+- **Poser** — [HunterPoser](../game/Assets/_Project/Runtime/Presentation/HunterPoser.cs) springs the crest back while running, flicks it on jumps and landings, and settles it at rest. A model without a crest logs no warning.
+- **Tests** — Edit Mode checks that the surcoat clears the thighs at rest, and that the helmet carries the visor and the crest. The crest tops the model, and the helmet crown is at 1.68–1.78. Play Mode checks that the crest lifts while running and settles within 3° after stopping.
+- **Choices on view conflicts** — The sheets disagree on some details. The model uses one ankle strap. The game keeps its thick white bone arrow instead of the sheet's thin arrow.
+- **Provenance** — See row `knight-01` in the [asset manifest](asset-manifest.md). The sheets were only viewed and measured, never imported, traced or uploaded.
+
+The older image requests in [art/concepts/phase3b/requests.md](../art/concepts/phase3b/requests.md) remain for the goblins, the background and the female variant.
+
+**Ownership** — Claude Code was the single Unity integrator for both passes, and that role ends with this handoff. The forest paths below belong to Phase 3. At the user's request, ForestEncounter is the startup scene. FirstRoom, CombatRoom, their prefabs and materials are unchanged. The benchmark still measures CombatRoom.
 
 ## Phase 3A changes
 
 - **Scene** — The 40-unit room has a road at y = 0, a ledge from x = 26.5 at a height of 1.9, walls at both ends and a fall zone. The melee goblin patrols the road between x = 10.5 and 25.9. The archer stands on the ledge at x = 28.2. Clearing both lights an exit lantern at x = 38.2. Depth layers are one near trunk, mid pines with bare lower trunks, far ridges and three mist bands. The pitchers hang on a rope. Lighting is real time: trilight ambient, moonlight, a rim light and linear fog. There are no bakes. ForestEncounter comes first in the build list, followed by CombatRoom and FirstRoom. Tab or R3 cycles through them in that order.
 - **Camera** — The camera keeps Phase 2 framing: a 10.2-unit view height at the player's plane, 20 units back. It uses a level Cinemachine Follow with Confiner2D, and a Recomposer adds 5° of tilt after confinement. Confiner2D needs a level rig.
-- **Models** — [phase3a_blockout.py](../art/blender/phase3a_blockout.py) builds the hunter, both goblins, the arrow and the forest props in Blender 5.3.1. It saves the `.blend` sources under `art/characters/` and `art/environments/forest/` and exports FBX to [Forest/Models](../game/Assets/_Project/Forest/Models).
+- **Models** — [phase3a_blockout.py](../art/blender/phase3a_blockout.py) builds both goblins, the arrow and the forest props in Blender 5.3.1. Since Phase 3B, [phase3b_knight.py](../art/blender/phase3b_knight.py) builds the hunter. It saves the `.blend` sources under `art/characters/` and `art/environments/forest/` and exports FBX to [Forest/Models](../game/Assets/_Project/Forest/Models).
   - Characters face +X with their right side toward the camera. Pivots sit at the feet. Joints are named transforms, so a replacement model must keep the joint names and axes. [ForestModelImport](../game/Assets/_Project/Editor/ForestModelImport.cs) sets import options for that folder.
 - **Posers** — The [Presentation](../game/Assets/_Project/Runtime/Presentation) scripts pose the articulated rigs procedurally from gameplay state: gait, jump, three strikes, dodge, hurt, windup, draw and release. Gameplay reads none of them.
   - The gait is driven by distance travelled. The pelvis drops when a foot target is out of reach, so the stance foot stays planted.
@@ -51,7 +65,19 @@ Phase 3B has not started. The user will bring art decisions later. Its image req
 
 All checks ran in batch mode with simulated input in Unity 6000.7.0f1 (URP 17.7.0, Input System 6.7.0, Cinemachine 3).
 
-Figures are from the latest run, after the second review fixes.
+**Phase 3B knight** — These figures are from the latest run, with the knight in place.
+
+- **Blender** — Preview renders laid over the blueprints matched the sheet proportions closely in side, front and back. The export reported 8186 triangles.
+- **Edit Mode** — 55 of 55 passed (`game/Logs/EditMode.xml`), including both knight tests.
+- **Play Mode** — 44 passed, 0 failed, and 7 explicit capture tests skipped (`game/Logs/PlayMode.xml`). That includes the crest test and every earlier forest, pause-menu and Phase 2 test.
+- **Captures** — All seven forest capture tests passed (`game/Logs/ForestCapture.xml`). They overwrote the frames in `game/Recordings/Phase3A/` with the knight, for example `01_spawn.png`, `10_run.png`, `11_turn.png`, `20_strikes.png` and `33_dodge_through.png`.
+  - The frames show the visor, the crest, the fur, the pauldrons and the lined surcoat swinging with the legs. Turns mirror correctly. The strikes, the dodge tint and the jump are intact.
+  - The steel reads slightly blue, because it picks up the sky and the fog. The fur reads as clumps, and the pauldron lames look a little frilly up close.
+- **ProjectChecks** passed with the scenes ForestEncounter, CombatRoom and FirstRoom.
+- **Windows build** — `game/Builds/Phase3B/AIGC.exe` built cleanly. `game/Builds/Phase3A/AIGC.exe` keeps the old hunter for comparison.
+- **Untested** — Nobody has played the knight build, and no real-key smoke test ran on it. Frame pacing with the heavier model and a physical gamepad are also unchecked.
+
+**Phase 3A** — These figures are from the run after the second review fixes.
 
 - **Edit Mode** — 53 of 53 passed (`game/Logs/EditMode.xml`). Coverage:
   - the forest as the first build scene, with both test rooms still present;
@@ -111,7 +137,8 @@ Figures are from the latest run, after the second review fixes.
 
 - The soil band below the road takes about a quarter of the frame. That comes from the Phase 2 camera height and tilt.
 - The pine canopies are heavy at the top of the frame, and the stone ledge face is still fairly bright.
-- The coat is rigid panels that swing with the hips, not cloth. No test measures coat clipping. In the run, the trailing saber crosses in front of the coat tail on the camera side. That breaks the selection note "keep the blade clear of the coat". Raise the low guard or carry the blade higher in 3B.
+- The surcoat is four rigid panels that swing with the thighs, not cloth. A test checks that the panels clear the thighs at rest. Clipping while moving is not measured. In the run, the trailing saber still crosses in front of the surcoat on the camera side. Raise the low guard or carry the blade higher if it bothers the user.
+- The knight uses flat colors with no textures. The steel picks up a blue tint from the sky and fog. The fur collar is built from teardrop tufts and reads as clumps. The pauldron lames flare enough to look frilly up close. Tune these in [phase3b_knight.py](../art/blender/phase3b_knight.py) and in the `Lit(...)` values in [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs). A changed material value needs the `.mat` file edited or deleted and recreated, because Refresh Model Materials only creates missing materials.
 - The scene file is about 2.4 MB, because generated meshes are serialized in it.
 
 ## Placeholder requests
@@ -120,7 +147,7 @@ None of these block the Phase 3A gameplay checks. The final column notes the vis
 
 | Asset | Purpose and reference | Views or poses | Size and framing | Transparency | Placeholder | Blocks |
 | --- | --- | --- | --- | --- | --- | --- |
-| Hunter turnaround | Costume and proportion source for the final model. `01-hunter-Neon.png` | Side facing right, front, back, three-quarter. Poses: idle, run contact, three strike keys, dodge, hurt | Full body, feet on a baseline. The 0.8 × 1.64 collider fits from the boots to the crown, with the brim above | Transparent background | `Forest/Models/Hunter.fbx`, `art/characters/hunter/hunter_blockout.blend` | Final hat and coat silhouette, face shading under the brim |
+| Hunter turnaround | Delivered for the male knight as `scratch/art-demo/agy-neon-03/` with its `blender-pack/`. Modelled in `art/characters/hunter/hunter_knight.blend`. `hunter_blockout.blend` is the superseded 3A source | Still open: the female variant with the same joints | Full body, feet on a baseline. The 0.8 × 1.64 collider fits from the boots to the helmet crown, with the crest above | Transparent background | `Forest/Models/Hunter.fbx` is now the knight | Female variant only |
 | Melee goblin sheet | Distinct short-blade enemy. `03-forest-Neon.png` (goblin on the road) | Side facing right at rest and at full windup, plus a front view | Fits a 0.8 × 1.4 collider, with the cleaver extending about 0.55 units | Transparent | `Forest/Models/GoblinBlade.fbx`, `art/characters/goblins/goblin_blade_blockout.blend` | Final enemy silhouette and color against the trunks |
 | Archer goblin sheet | Distinct ranged enemy. `03-forest-Neon.png` (archer on the ledge) | Side facing right at rest, at full draw and at release | Hurtbox about 0.62 × 1.36. Bow about 1 unit tall | Transparent | `Forest/Models/GoblinArcher.fbx`, `art/characters/goblins/goblin_archer_blockout.blend` | Final draw readability at a distance |
 | Forest background layers | Painterly far ridges, canopy and sky behind the mist. `03-forest-Neon.png` | Separate far, mid and canopy layers | Each strip about 3840 × 1080, covering camera travel over x = 0–40 plus parallax | Alpha on the mid and canopy layers | Pine and ridge props, `MistFar`, `MistMid` and `Sky` materials, `Forest/Meshes/SkyGradient.asset` | Mood match with the reference. Depth separation can be judged now |
@@ -136,15 +163,16 @@ The 3C blacksmith portrait is not needed yet.
 
 ## Next decision
 
-The user plays `game/Builds/Phase3A/AIGC.exe` and checks three things:
+The user plays `game/Builds/Phase3B/AIGC.exe`, which also carries the second review fixes, and judges the following:
 
-- it opens fullscreen;
-- the Esc / Start menu switches modes and quits with the keyboard, mouse and gamepad;
-- the bone arrows are easy to follow in both modes.
+- the knight's readability against the forest while running, striking and dodging;
+- the steel tint, the crest, the fur collar and the pauldrons;
+- whether the surcoat or the saber clips in a way that bothers them;
+- the second review fixes: the build opens fullscreen, the Esc / Start menu works with the keyboard, mouse and gamepad, and the bone arrows are easy to follow.
 
-If the bone is still too faint against the light mist, the next options are a larger bone, a dark outline or a short trail. If native fullscreen drops frames, cap the fullscreen render size at 1920×1080.
+Then the user decides whether to commit this pass. The next options are material tuning, painted textures, the female variant with the same joints, or the goblins.
 
-The user will bring the 3B art decisions later: hat versus closed helmet, goblin proportions and background values.
+If the bone is still too faint against the light mist, the options are a larger bone, a dark outline or a short trail. If native fullscreen drops frames, cap the fullscreen render size at 1920×1080.
 
 ## Phase 2 baseline
 

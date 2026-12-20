@@ -17,8 +17,50 @@ namespace AIGC.Tests
         private static Dictionary<string, Transform> Load(string model)
         {
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(Models + model + ".fbx");
-            Assert.IsNotNull(asset, $"{model}.fbx is missing. Run art/blender/phase3a_blockout.py.");
+            Assert.IsNotNull(asset, $"{model}.fbx is missing. Run art/blender/{(model == "Hunter" ? "phase3b_knight" : "phase3a_blockout")}.py.");
             return RigMath.Index(asset.transform);
+        }
+
+        [Test]
+        public void KnightCoatTailsClearTheThighsAtRest()
+        {
+            // HunterPoser swings each tail with the leg that would otherwise hit it, about the thigh pivot. That only
+            // works if, at rest, no part of a tail lies inside a thigh: the front tail ahead of it, the back tail
+            // behind it and both outside it at the sides.
+            var rig = Load("Hunter");
+            const float band = 0.02f;
+            foreach (var side in new[] { "Thigh.L", "Thigh.R" })
+            {
+                Vector3 pivot = At(rig, side), knee = At(rig, side.Replace("Thigh", "Shin"));
+                float Radial(Vector3 p) => new Vector2(p.x - pivot.x, p.z - pivot.z).magnitude;
+                // Thigh radius around its axis, per height band.
+                var thigh = rig[side].GetComponent<MeshFilter>().sharedMesh.vertices.Select(v => rig[side].TransformPoint(v)).ToArray();
+                float ThighRadius(float y) => thigh.Where(p => Mathf.Abs(p.y - y) < band).Select(Radial).DefaultIfEmpty(0f).Max();
+                foreach (var tail in new[] { "CoatTail.Front", "CoatTail.Back" })
+                {
+                    float worst = float.PositiveInfinity;
+                    foreach (var v in rig[tail].GetComponent<MeshFilter>().sharedMesh.vertices)
+                    {
+                        var p = rig[tail].TransformPoint(v);
+                        if (p.y > knee.y && p.y < pivot.y)
+                            worst = Mathf.Min(worst, Radial(p) - ThighRadius(p.y));
+                    }
+                    Assert.Greater(worst, 0.002f, $"{tail} cuts into {side}");
+                }
+            }
+        }
+
+        [Test]
+        public void KnightHelmetCarriesTheCrestAndVisor()
+        {
+            var rig = Load("Hunter");
+            var materials = new HashSet<string>(rig["Headwear"].GetComponent<Renderer>().sharedMaterials.Select(m => m.name));
+            CollectionAssert.IsSubsetOf(new[] { "KnightSteel", "KnightVisor" }, materials);
+            Assert.AreEqual("Headwear", rig["Crest"].parent.name);
+            float crestTop = rig["Crest"].GetComponent<Renderer>().bounds.max.y;
+            Assert.AreEqual(rig.Values.SelectMany(t => t.GetComponents<MeshRenderer>()).Max(r => r.bounds.max.y), crestTop, 1e-4f,
+                "The crest is the highest point");
+            Assert.That(rig["Headwear"].GetComponent<Renderer>().bounds.max.y, Is.InRange(1.68f, 1.78f), "Helmet crown");
         }
 
         private static Vector3 At(Dictionary<string, Transform> rig, string joint)

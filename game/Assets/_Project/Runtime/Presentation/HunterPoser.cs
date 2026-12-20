@@ -3,10 +3,11 @@ using UnityEngine;
 namespace AIGC
 {
     /// <summary>
-    /// Procedural poses for the hunter blockout, driven by the motor and combat state on the parent body. Strike
+    /// Procedural poses for the hunter model, driven by the motor and combat state on the parent body. Strike
     /// poses follow the chain's startup, active and recovery times exactly, so the saber is at full extension
     /// during the active window that PlayerCombat uses for hits. The legs use a distance-driven gait with IK, so
-    /// the planted foot does not slide. Presentation only: the body never moves because of a pose.
+    /// the planted foot does not slide. Coat tails follow the thighs, and an optional scarf tail or helmet crest
+    /// trails behind. Presentation only: the body never moves because of a pose.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class HunterPoser : BlockoutPoser
@@ -20,8 +21,9 @@ namespace AIGC
         private PlayerMotor motor;
         private PlayerCombat combat;
         private Rigidbody2D body;
-        private RigJoint coatFront, coatBack, scarfTail;
+        private RigJoint coatFront, coatBack, scarfTail, crest;
         private float coatFrontAngle, coatFrontVelocity, coatBackAngle, coatBackVelocity, scarfAngle, scarfVelocity;
+        private float crestAngle, crestVelocity;
         private bool wasGrounded = true;
         private float airTime, landTime = 1f, landImpact, fallSpeed, hurtTime;
         private Action lastAction;
@@ -46,7 +48,9 @@ namespace AIGC
             body = motor.GetComponent<Rigidbody2D>();
             coatFront = Joint("CoatTail.Front");
             coatBack = Joint("CoatTail.Back");
-            scarfTail = Joint("ScarfTail");
+            // Optional trailing pieces: the Phase 3A hunter had a scarf, the knight has a crest on the helmet.
+            scarfTail = new RigJoint(joints, "ScarfTail");
+            crest = new RigJoint(joints, "Crest");
             SaberTip = Find("Saber.Tip");
             Headwear = Find("Headwear");
             if (Trail != null)
@@ -294,7 +298,9 @@ namespace AIGC
             return p;
         }
 
-        /// <summary>Coat tails and scarf react to the legs and velocity. The front tail stays ahead of the leading thigh.</summary>
+        /// <summary>
+        /// Coat tails, scarf and crest react to the legs and velocity. The front tail stays ahead of the leading thigh.
+        /// </summary>
         private void Secondary(in BodyPose pose, Action action, float forward, float speed, float vy, float dt)
         {
             float k = Mathf.Clamp01(speed / motor.RunSpeed);
@@ -322,6 +328,14 @@ namespace AIGC
                 scarf = -12f;
             RigMath.Spring(ref scarfAngle, ref scarfVelocity, scarf, 5f, dt);
             scarfTail.Pose(scarfAngle - (pose.HipBend + pose.Spine));
+
+            // The plume trails behind the helmet: positive bends lower its tail, negative bends lift it. Running and
+            // falling lift it, rising lowers it and the head's own tilt is half cancelled so it lags behind.
+            float plume = -16f * k * backDrag - 20f * fall + 12f * rise + 3f * k * Mathf.Sin(Time.time * 15f) - 0.5f * pose.Head;
+            if (action == Action.Dodge)
+                plume = -24f;
+            RigMath.Spring(ref crestAngle, ref crestVelocity, plume, 4f, dt);
+            crest.Pose(crestAngle);
         }
     }
 }

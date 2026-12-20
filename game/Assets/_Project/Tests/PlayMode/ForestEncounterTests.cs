@@ -94,6 +94,25 @@ namespace AIGC.Tests
         }
 
         [UnityTest]
+        public IEnumerator CrestLiftsWhileRunningAndSettlesAtRest()
+        {
+            rig.DefeatBlade();
+            Assert.IsTrue(RigMath.Index(rig.Hunter.Model).TryGetValue("Crest", out var crest), "The knight's helmet has a crest");
+            Assert.AreEqual(rig.Hunter.Headwear, crest.parent, "The crest rides on the helmet");
+            float Bend() => Mathf.DeltaAngle(0f, crest.localEulerAngles.z);
+            yield return new WaitForSeconds(0.6f);
+            float rest = Bend();
+            rig.Send(null, 1);
+            yield return new WaitForSeconds(0.7f);
+            float running = Bend();
+            rig.Send(null);
+            yield return new WaitForSeconds(1.5f);
+            // Negative bends lift the plume's tail.
+            Assert.Less(running, rest - 8f, $"Running should lift the plume: rest {rest:0.0}, running {running:0.0}");
+            Assert.AreEqual(rest, Bend(), 3f, "The plume settles after stopping");
+        }
+
+        [UnityTest]
         public IEnumerator LedgeIsReachableWithOneJump()
         {
             rig.DefeatBlade();
