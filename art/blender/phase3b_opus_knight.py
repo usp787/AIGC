@@ -1,21 +1,21 @@
-"""Phase 3B hunter: the male knight from the agy-neon-03 turnaround, as an articulated model.
+"""Phase 3B hunter, Opus version: the male knight from the agy-neon-03 turnaround, as an articulated model.
 
 The design follows the local reference sheets in scratch/art-demo/agy-neon-03 (closed helm with a T visor and a
 swept vermilion crest, fur collar, steel cuirass, pauldrons and vambraces, a slate-teal split surcoat with
 vermilion lining, cuffed riding boots and a curved saber with a brass knuckle bow). Proportions were measured
 from the sheets at 379 px per metre, feet on Y = 0. No image pixels are used.
 
-The rig keeps the Phase 3A hunter contract that HunterPoser relies on: the same joint names, identity rest
-rotations, arms and legs hanging straight down, +X facing and the right side toward -Z. CoatTail.Front and
-CoatTail.Back pivot at the thigh joints and sit outside the legs, so the poser can swing them with the thighs.
-Headwear holds the helmet and Crest holds the plume, which the poser sways.
+The rig keeps the hunter contract that HunterPoser relies on (phase3b_opus_common.assemble_hunter): the same joint
+names, identity rest rotations, arms and legs hanging straight down, +X facing and the right side toward -Z.
+CoatTail.Front and CoatTail.Back pivot at the thigh joints and sit outside the legs, so the poser can swing them
+with the thighs. Headwear holds the helmet and Crest holds the plume, which the poser sways.
 
 Run from the repository root with the Unity editor closed:
-    blender -b --factory-startup --python art/blender/phase3b_knight.py
-Writes game/Assets/_Project/Forest/Models/Hunter.fbx and art/characters/hunter/hunter_knight.blend. Then run
-Tools > AIGC > Forest > Refresh Model Materials, which also creates any new Knight material.
+    blender -b --factory-startup --python art/blender/phase3b_opus_knight.py
+Writes game/Assets/_Project/Forest/Models/KnightOpus.fbx and art/characters/hunter/knight_opus.blend. Then run
+Tools > AIGC > Forest > Refresh Model Materials, which also creates any new material.
 To render orthographic side, front and back previews at the reference scale instead of exporting:
-    blender -b --factory-startup --python art/blender/phase3b_knight.py -- --preview <folder>
+    blender -b --factory-startup --python art/blender/phase3b_opus_knight.py -- --preview <folder>
 """
 
 import math
@@ -23,12 +23,14 @@ import os
 import random
 import sys
 
-import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import phase3a_blockout as kit  # noqa: E402
+import phase3b_opus_common as common  # noqa: E402
 from phase3a_blockout import Part, box, ellipsoid, joint, lathe, limb, rot, strip, tube  # noqa: E402
+from phase3b_opus_common import (COAT_DROP, FORE_LEN, HEADWEAR_Y, HIPS_Y, SHIN_LEN, THIGH_LEN, UPPER_LEN,  # noqa: E402
+                                 add_tagged, coat_panel, loft, surface_patch)
 
 # Preview colours only. Unity remaps these names to the Forest materials of the same name.
 kit.COLOURS.update({
@@ -37,117 +39,6 @@ kit.COLOURS.update({
 })
 
 PREVIEW_PX_PER_M = 379.121
-
-
-# --------------------------------------------------------------------------------------------------------------
-# Geometry helpers in joint-local Unity space.
-
-def superellipse(theta, front, back, width, p_front=2.0, p_back=2.0):
-    """Point on a closed section at angle theta (0 = +X, 90 degrees = +Z) with separate front and back depths."""
-    c, s = math.cos(theta), math.sin(theta)
-    p = p_front if c >= 0.0 else p_back
-    depth = front if c >= 0.0 else back
-    x = math.copysign(abs(c) ** (2.0 / p), c) * depth
-    z = math.copysign(abs(s) ** (2.0 / p), s) * width
-    return x, z
-
-
-def interpolate(sections, y):
-    """Linear interpolation of section tuples (y, ...) at height y."""
-    if y <= sections[0][0]:
-        return sections[0]
-    for a, b in zip(sections, sections[1:]):
-        if y <= b[0]:
-            t = (y - a[0]) / max(b[0] - a[0], 1e-9)
-            return tuple(av + (bv - av) * t for av, bv in zip(a, b))
-    return sections[-1]
-
-
-def loft(sections, seg=16, cap_bottom=True, cap_top=True):
-    """Closed surface through horizontal sections (y, front, back, width, x_offset, p_front, p_back), bottom to
-    top. A section with zero width collapses to a point."""
-    verts, faces, rings = [], [], []
-    for y, front, back, width, xoff, pf, pb in sections:
-        if width <= 1e-6:
-            rings.append([len(verts)])
-            verts.append((xoff, y, 0.0))
-            continue
-        ring = []
-        for i in range(seg):
-            x, z = superellipse(2.0 * math.pi * i / seg, front, back, width, pf, pb)
-            ring.append(len(verts))
-            verts.append((x + xoff, y, z))
-        rings.append(ring)
-    for a, b in zip(rings, rings[1:]):
-        if len(a) == 1:
-            faces += [[a[0], b[(i + 1) % seg], b[i]] for i in range(seg)]
-        elif len(b) == 1:
-            faces += [[a[i], a[(i + 1) % seg], b[0]] for i in range(seg)]
-        else:
-            faces += [[a[i], a[(i + 1) % seg], b[(i + 1) % seg], b[i]] for i in range(seg)]
-    if cap_bottom and len(rings[0]) > 1:
-        faces.append(list(reversed(rings[0])))
-    if cap_top and len(rings[-1]) > 1:
-        faces.append(list(rings[-1]))
-    return verts, faces
-
-
-def slab_grid(outer, inner):
-    """Closed slab between two matching grids of points (rows x columns): outer face, inner face and four edges.
-    Returns verts, faces and a tag per face: 'outer', 'inner' or 'edge', plus the row and column of grid faces."""
-    rows, cols = len(outer), len(outer[0])
-    verts = [p for row in outer for p in row] + [p for row in inner for p in row]
-    n = rows * cols
-
-    def o(r, c):
-        return r * cols + c
-
-    faces, tags = [], []
-    for r in range(rows - 1):
-        for c in range(cols - 1):
-            faces.append([o(r, c), o(r, c + 1), o(r + 1, c + 1), o(r + 1, c)])
-            tags.append(("outer", r, c))
-            faces.append([n + o(r, c), n + o(r + 1, c), n + o(r + 1, c + 1), n + o(r, c + 1)])
-            tags.append(("inner", r, c))
-    for r in range(rows - 1):
-        for c in (0, cols - 1):
-            faces.append([o(r, c), o(r + 1, c), n + o(r + 1, c), n + o(r, c)])
-            tags.append(("edge", r, c))
-    for c in range(cols - 1):
-        for r in (0, rows - 1):
-            faces.append([o(r, c), n + o(r, c), n + o(r, c + 1), o(r, c + 1)])
-            tags.append(("edge", r, c))
-    return verts, faces, tags
-
-
-def add_tagged(part, verts, faces, mats, smooth=True):
-    """Adds one mesh with per-face materials to a part, sharing its vertices."""
-    base = len(part.verts)
-    part.verts += [Vector(v) for v in verts]
-    for f, m in zip(faces, mats):
-        part.faces.append([base + i for i in f])
-        part.mats.append(m)
-        part.smooth.append(smooth)
-
-
-# --------------------------------------------------------------------------------------------------------------
-# Measured heights (metres, from the reference at 379 px per metre).
-
-HIPS_Y = 0.92
-THIGH_DROP = 0.04
-THIGH_Z = 0.095
-THIGH_LEN = 0.40
-SHIN_LEN = 0.39
-SPINE_UP = 0.07
-NECK_UP = 0.45
-HEAD_UP = 0.07
-SHOULDER_UP = 0.36
-SHOULDER_X = -0.03
-SHOULDER_Z = 0.23
-UPPER_LEN = 0.27
-FORE_LEN = 0.24
-HELM_UP = 0.10
-COAT_DROP = THIGH_DROP
 HEM_Y = 0.60
 
 
@@ -181,43 +72,19 @@ def build_hips():
     return hips
 
 
-def coat_panel(side, back):
-    """One quarter of the split surcoat skirt, in the coat joint's space. side is +1 (left, +Z) or -1 (right).
-    Front panels run from the centre split around to just past the side; back panels overlap them there.
-    The inside and the edges are vermilion, and so are the bottom row (the hem band) and the split column."""
-    top, hem = 0.04, HEM_Y - (HIPS_Y - COAT_DROP)
-    ys = [top, top - 0.08, top - 0.16, hem + 0.06, hem + 0.025, hem]
-    cols = 9
-    rows_outer, rows_inner = [], []
-    for y in ys:
-        t = (top - y) / (top - hem)
-        width = 0.192 + (0.236 - 0.192) * t ** 0.9 + (0.008 if back else 0.0)
-        depth = (0.135 + (0.215 - 0.135) * t) if back else (0.122 + (0.158 - 0.122) * t)
-        # The split opens toward the hem: half a gap of 1 cm at the top and 3 cm at the hem.
-        gap = 0.01 + 0.02 * t
-        start = math.asin(min(gap / width, 0.9))
-        # Front panels reach just past the side seam and back panels overlap them there, a little further out.
-        end = math.radians(104.0 if not back else 86.0)
-        trim = start + 0.016 / width
-        angles = [start] + [trim + (end - trim) * k / (cols - 2) for k in range(cols - 1)]
-        outer, inner = [], []
-        for a in angles:
-            c, s = math.cos(a), math.sin(a)
-            x = (-c if back else c) * depth
-            z = side * s * width
-            normal = Vector((x / depth ** 2, 0.0, z / width ** 2)).normalized()
-            p = Vector((x, y, z))
-            outer.append(tuple(p))
-            inner.append(tuple(p - normal * 0.012))
-        rows_outer.append(outer)
-        rows_inner.append(inner)
-    verts, faces, tags = slab_grid(rows_outer, rows_inner)
-    rows = len(ys)
-    mats = []
-    for kind, r, c in tags:
-        trim = r == rows - 2 or c == 0
-        mats.append("KnightSurcoat" if kind == "outer" and not trim else "Vermilion")
-    return verts, faces, mats
+def build_coat(back):
+    """Front or back pair of surcoat quarters. The inside, the edges, the hem band and the split are vermilion."""
+    tail = Part()
+    for side in (1.0, -1.0):
+        verts, faces, mats = coat_panel(
+            side, back, top=0.04, hem=HEM_Y - (HIPS_Y - COAT_DROP),
+            width=lambda t: 0.192 + (0.236 - 0.192) * t ** 0.9 + (0.008 if back else 0.0),
+            depth=lambda t: (0.135 + (0.215 - 0.135) * t) if back else (0.122 + (0.158 - 0.122) * t),
+            gap=lambda t: 0.01 + 0.02 * t,
+            end_deg=86.0 if back else 104.0, thick=0.012, outer_mat="KnightSurcoat", trim_mat="Vermilion",
+            trim_rows={4})
+        add_tagged(tail, verts, faces, mats, smooth=True)
+    return tail
 
 
 def build_spine():
@@ -278,7 +145,6 @@ def add_fur_collar(part):
 def helmet_sections():
     """Closed helm, measured from the side and front views: a domed crown, a face plate that juts forward to a
     vertical ridge and a slightly flared rim. Relative to the Headwear joint at the helmet centre."""
-    base = HIPS_Y + SPINE_UP + NECK_UP + HEAD_UP + HELM_UP
     raw = [
         (1.485, 0.072, 0.118, 0.102, 0.0, 1.8, 2.2),
         (1.5, 0.078, 0.108, 0.095, 0.0, 1.6, 2.2),
@@ -290,41 +156,21 @@ def helmet_sections():
         (1.715, 0.04, 0.07, 0.058, -0.01, 2.0, 2.0),
         (1.73, 0.0, 0.0, 0.0, -0.012, 2.0, 2.0),
     ]
-    return [(r[0] - base,) + r[1:] for r in raw]
-
-
-def helmet_point(sections, y, theta, out=0.0):
-    sec = interpolate(sections, y)
-    _, front, back, width, xoff, pf, pb = sec
-    x, z = superellipse(theta, front, back, width, pf, pb)
-    if out:
-        n = Vector((x / max(front if x >= 0 else back, 1e-4) ** 2, 0.0, z / max(width, 1e-4) ** 2)).normalized()
-        return Vector((x + xoff, y, z)) + n * out
-    return Vector((x + xoff, y, z))
-
-
-def visor_patch(sections, y0, y1, a0, a1, rows=3, cols=6):
-    """Dark inset slot on the helmet surface between two heights and two angles, as a thin closed slab."""
-    outer = [[tuple(helmet_point(sections, y0 + (y1 - y0) * r / rows, a0 + (a1 - a0) * c / cols, 0.004))
-              for c in range(cols + 1)] for r in range(rows + 1)]
-    inner = [[tuple(helmet_point(sections, y0 + (y1 - y0) * r / rows, a0 + (a1 - a0) * c / cols, -0.004))
-              for c in range(cols + 1)] for r in range(rows + 1)]
-    verts, faces, _ = slab_grid(outer, inner)
-    return verts, faces
+    return [(r[0] - HEADWEAR_Y,) + r[1:] for r in raw]
 
 
 def build_helmet():
     sections = helmet_sections()
-    base = HIPS_Y + SPINE_UP + NECK_UP + HEAD_UP + HELM_UP
+    base = HEADWEAR_Y
     helm = Part()
     helm.add(loft(sections, 24, cap_bottom=False), "KnightSteel")
     # Dark underside so the open rim never shows the sky through the head.
     helm.add(lathe([(0.0, 1.492 - base), (0.09, 1.488 - base)], 16, 0.95, 1.05), "KnightVisor")
     # T visor: an eye slit across the face and a breathing slot down the ridge.
     eye = math.radians(58.0)
-    helm.add(visor_patch(sections, 1.604 - base, 1.632 - base, -eye, eye, 2, 10), "KnightVisor", smooth=False)
+    helm.add(surface_patch(sections, 1.604 - base, 1.632 - base, -eye, eye, 2, 10), "KnightVisor", smooth=False)
     slot = math.radians(18.0)
-    helm.add(visor_patch(sections, 1.496 - base, 1.604 - base, -slot, slot, 4, 2), "KnightVisor", smooth=False)
+    helm.add(surface_patch(sections, 1.496 - base, 1.604 - base, -slot, slot, 4, 2), "KnightVisor", smooth=False)
     # Rim band and the visor pivots.
     rim = [(1.485 - base, 0.076, 0.122, 0.106, 0.0, 1.8, 2.2), (1.502 - base, 0.08, 0.112, 0.099, 0.0, 1.6, 2.2)]
     helm.add(loft(rim, 24), "KnightSteel", smooth=False)
@@ -384,10 +230,11 @@ def build_forearm(side):
     return fore
 
 
-def build_hand(grip):
+def build_hand(side):
+    """Leather glove: a fist round the saber grip in the right hand, an open hand in the left."""
     hand = Part()
     hand.add(lathe([(0.05, 0.005), (0.056, -0.03), (0.047, -0.045)], 12), "Leather", smooth=False)
-    if grip:
+    if side < 0.0:
         # Fist around the saber grip, which runs along +X through the palm.
         hand.add(ellipsoid((0.05, 0.055, 0.045), 12, 7), "Leather", at=(0.008, -0.055, 0.0))
         hand.add(ellipsoid((0.02, 0.035, 0.02), 8, 5), "Leather", at=(0.045, -0.04, -0.03), r=rot(z=-35.0))
@@ -416,12 +263,11 @@ def build_saber(hand):
     joint("Saber.Tip", j_saber, (0.074 + length, 0.09, 0.0))
 
 
-def build_thigh():
-    thigh = Part().add(limb(THIGH_LEN, 0.088, 0.066, 12, sx=1.08), "Trousers")
-    return thigh
+def build_thigh(side):
+    return Part().add(limb(THIGH_LEN, 0.088, 0.066, 12, sx=1.08), "Trousers")
 
 
-def build_shin():
+def build_shin(side):
     shin = Part().add(limb(SHIN_LEN, 0.064, 0.05, 12), "Trousers")
     # Knee guard over the front of the knee.
     shin.add(ellipsoid((0.05, 0.068, 0.07), 12, 7), "KnightSteel", at=(0.042, 0.012, 0.0))
@@ -460,101 +306,24 @@ def build_boot(side):
 
 
 def build_knight():
-    kit.reset()
-    root = joint("Hunter", None, (0.0, 0.0, 0.0))
-    j_hips = joint("Hips", root, (0.0, HIPS_Y, 0.0), build_hips())
-
-    for side, z in (("L", THIGH_Z), ("R", -THIGH_Z)):
-        j_thigh = joint(f"Thigh.{side}", j_hips, (0.0, -THIGH_DROP, z), build_thigh())
-        j_shin = joint(f"Shin.{side}", j_thigh, (0.0, -THIGH_LEN, 0.0), build_shin())
-        joint(f"Boot.{side}", j_shin, (0.0, -SHIN_LEN, 0.0), build_boot(1.0 if side == "L" else -1.0))
-
-    for name, back in (("CoatTail.Front", False), ("CoatTail.Back", True)):
-        tail = Part()
-        for side in (1.0, -1.0):
-            verts, faces, mats = coat_panel(side, back)
-            add_tagged(tail, verts, faces, mats, smooth=True)
-        joint(name, j_hips, (0.0, -COAT_DROP, 0.0), tail)
-
-    j_spine = joint("Spine", j_hips, (0.0, SPINE_UP, 0.0), build_spine())
-    neck = Part().add(lathe([(0.055, -0.02), (0.052, 0.1)], 10), "KnightSleeve")
-    j_neck = joint("Neck", j_spine, (0.0, NECK_UP, 0.0), neck)
-    j_head = joint("Head", j_neck, (0.0, HEAD_UP, 0.0))
-    j_helm = joint("Headwear", j_head, (0.0, HELM_UP, 0.0), build_helmet())
-    joint("Crest", j_helm, (0.02, 0.105, 0.0), build_crest())
-
-    for side, z in (("L", SHOULDER_Z), ("R", -SHOULDER_Z)):
-        sign = 1.0 if side == "L" else -1.0
-        j_upper = joint(f"UpperArm.{side}", j_spine, (SHOULDER_X, SHOULDER_UP, z), build_upper_arm(sign))
-        j_fore = joint(f"Forearm.{side}", j_upper, (0.0, -UPPER_LEN, 0.0), build_forearm(sign))
-        j_hand = joint(f"Hand.{side}", j_fore, (0.0, -FORE_LEN, 0.0), build_hand(side == "R"))
-        if side == "R":
-            build_saber(j_hand)
+    root, joints = common.assemble_hunter("KnightOpus", {
+        "hips": build_hips, "thigh": build_thigh, "shin": build_shin, "boot": build_boot, "coat": build_coat,
+        "spine": build_spine,
+        "neck": lambda: Part().add(lathe([(0.055, -0.02), (0.052, 0.1)], 10), "KnightSleeve"),
+        "head": lambda: None, "headwear": build_helmet,
+        "upper": build_upper_arm, "fore": build_forearm, "hand": build_hand, "saber": build_saber,
+    })
+    joint("Crest", joints["Headwear"], (0.02, 0.105, 0.0), build_crest())
     return root
-
-
-# --------------------------------------------------------------------------------------------------------------
-# Previews
-
-def triangle_count():
-    total = 0
-    for obj in bpy.data.objects:
-        if obj.type == "MESH":
-            total += sum(len(p.vertices) - 2 for p in obj.data.polygons)
-    return total
-
-
-def render_previews(folder):
-    """Orthographic renders at the reference scale: 1.4 m wide, 2.0 m tall, feet at the bottom centre."""
-    scene = bpy.context.scene
-    scene.render.engine = "BLENDER_WORKBENCH"
-    scene.display.shading.light = "STUDIO"
-    scene.display.shading.color_type = "MATERIAL"
-    scene.display.shading.show_object_outline = True
-    scene.display.shading.show_cavity = True
-    scene.render.film_transparent = True
-    width, height = 1.4, 2.0
-    scene.render.resolution_x = round(width * PREVIEW_PX_PER_M)
-    scene.render.resolution_y = round(height * PREVIEW_PX_PER_M)
-    scene.render.resolution_percentage = 100
-    cam_data = bpy.data.cameras.new("Preview")
-    cam_data.type = "ORTHO"
-    cam_data.ortho_scale = height
-    cam_data.sensor_fit = "VERTICAL"
-    cam = bpy.data.objects.new("Preview", cam_data)
-    scene.collection.objects.link(cam)
-    scene.camera = cam
-    os.makedirs(folder, exist_ok=True)
-    # Blender axes: Unity X is Blender X, Unity Z (character's left) is Blender Y and up is Blender Z.
-    views = {
-        "right": ((0.0, -5.0, height / 2), (math.pi / 2, 0.0, 0.0)),
-        "front": ((5.0, 0.0, height / 2), (math.pi / 2, 0.0, math.pi / 2)),
-        "back": ((-5.0, 0.0, height / 2), (math.pi / 2, 0.0, -math.pi / 2)),
-    }
-    for name, (location, rotation) in views.items():
-        cam.location = location
-        cam.rotation_euler = rotation
-        scene.render.filepath = os.path.join(folder, f"knight_{name}.png")
-        bpy.ops.render.render(write_still=True)
-    print(f"[phase3b] previews in {folder}, {triangle_count()} triangles")
-
-
-def preview_folder():
-    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    if "--preview" in args and args.index("--preview") + 1 < len(args):
-        return args[args.index("--preview") + 1]
-    return None
 
 
 def main():
     root = build_knight()
-    folder = preview_folder()
+    folder = common.option("--preview")
     if folder:
-        render_previews(folder)
+        common.render_previews(folder, "knight", PREVIEW_PX_PER_M)
         return
-    blend = os.path.join(kit.REPO, "art", "characters", "hunter", "hunter_knight.blend")
-    kit.export([root], "Hunter.fbx", blend)
-    print(f"[phase3b] knight has {triangle_count()} triangles")
+    common.export(root, "KnightOpus.fbx", os.path.join("art", "characters", "hunter", "knight_opus.blend"))
 
 
 if __name__ == "__main__":

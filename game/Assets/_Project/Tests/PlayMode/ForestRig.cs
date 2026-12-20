@@ -32,8 +32,12 @@ namespace AIGC.Tests
         public GoblinArcherPoser ArcherPose;
         public Camera Camera;
 
+        // Tests measure the default knight unless they switch looks themselves; a player's saved look must not change that.
+        public const string DefaultLook = "Knight (Opus)";
+
         private Keyboard keyboard;
         private float oldDelta;
+        private string oldPinned;
 #if UNITY_EDITOR
         private InputSettings.EditorInputBehaviorInPlayMode oldRouting;
         private InputSettings.BackgroundBehavior oldBackground;
@@ -44,6 +48,8 @@ namespace AIGC.Tests
         {
             oldDelta = Time.captureDeltaTime;
             Time.captureDeltaTime = 1f / 60f;
+            oldPinned = HunterLook.Pinned;
+            HunterLook.Pinned = DefaultLook;
 #if UNITY_EDITOR
             // There is no focused Game view in a batch-mode test run.
             oldRouting = InputSystem.settings.editorInputBehaviorInPlayMode;
@@ -62,6 +68,7 @@ namespace AIGC.Tests
         public void Unload()
         {
             Time.captureDeltaTime = oldDelta;
+            HunterLook.Pinned = oldPinned;
 #if UNITY_EDITOR
             InputSystem.settings.editorInputBehaviorInPlayMode = oldRouting;
             InputSystem.settings.backgroundBehavior = oldBackground;

@@ -1,10 +1,11 @@
-"""Phase 3A blockout models: two goblins, an arrow and forest props, plus the geometry kit that
-phase3b_knight.py uses for the hunter. Importing this module builds nothing.
+"""Phase 3A blockout models: the bone arrow and the forest props, plus the geometry kit that the Phase 3B
+character scripts (phase3b_opus_*.py) build on. Importing this module builds nothing.
 
 Every mesh is generated from code so the blockout can be regenerated or edited by hand in the saved .blend
 files. Characters are articulated, not skinned: each joint is a mesh or empty whose origin is the pivot, with
-identity rest rotation. Unity drives the joints by name (see HunterPoser and GoblinPoser), so a replacement
-model keeps working when it keeps the joint names, pivots, scale and facing.
+identity rest rotation. Unity drives the joints by name (see HunterPoser and the goblin posers), so a replacement
+model keeps working when it keeps the joint names, pivots, scale and facing. The Phase 3A hunter and goblins were
+built here too; their .blend sources remain under art/characters/ and Phase 3B replaced them in the game.
 
 Conventions, written in Unity coordinates (metres): +X is the character's facing, +Y is up and -Z points at the
 gameplay camera, which is the character's right side. Feet rest on Y = 0.
@@ -19,9 +20,9 @@ Run from the repository root:
     blender -b --factory-startup --python art/blender/phase3a_blockout.py
 Outputs: art/characters/*/..._blockout.blend, art/environments/forest/forest_props_blockout.blend and FBX files
 in game/Assets/_Project/Forest/Models/. To rewrite only some of them, list the models after `--`:
-    blender -b --factory-startup --python art/blender/phase3a_blockout.py -- --only Arrow,GoblinArcher
-Model names: GoblinBlade, GoblinArcher, Arrow and ForestProps. The Hunter comes from phase3b_knight.py. A new
-material name also needs a Unity material: run Tools > AIGC > Forest > Refresh Model Materials afterwards.
+    blender -b --factory-startup --python art/blender/phase3a_blockout.py -- --only Arrow
+Model names: Arrow and ForestProps. A new material name also needs a Unity material: run
+Tools > AIGC > Forest > Refresh Model Materials afterwards.
 """
 
 import math
@@ -321,127 +322,7 @@ def export(roots, filename, blend):
 
 
 # --------------------------------------------------------------------------------------------------------------
-# Goblins. Shared skeleton names: Hips, Thigh/Shin/Foot.L/R, Spine, Neck, Head, UpperArm/Forearm/Hand.L/R.
-
-def goblin_body(root, hip_y, thigh, shin, torso, scale, skin="GoblinSkin"):
-    hips = Part()
-    hips.add(ellipsoid((0.12 * scale, 0.09, 0.14 * scale)), "GoblinRag")
-    hips.add(lathe([(0.14 * scale, 0.02), (0.14 * scale, 0.06)], 14, 0.9, 1.0), "GoblinLeather", smooth=False)
-    # Ragged loincloth strips.
-    for k, (x, z, length) in enumerate(((0.1, -0.05, 0.25), (0.11, 0.05, 0.21), (-0.11, -0.04, 0.27), (-0.1, 0.06, 0.22))):
-        hang = [(0.0, 0.0), (0.0, -length * 0.6), (0.01 * (k % 2), -length)]
-        # Width across the body, flaring away from the legs.
-        hips.add(strip(hang, [0.12, 0.11, 0.06], 0.02), "GoblinRag", at=(x, 0.02, z),
-                 r=rot(z=8.0 if x > 0 else -8.0) @ rot(y=90.0), smooth=False)
-    j_hips = joint("Hips", root, (0.0, hip_y, 0.0), hips)
-    for side, z in (("L", 0.08 * scale), ("R", -0.08 * scale)):
-        j_thigh = joint(f"Thigh.{side}", j_hips, (0.0, -0.03, z), Part().add(limb(thigh, 0.055, 0.04), skin))
-        shin_part = Part().add(limb(shin, 0.042, 0.032), skin)
-        shin_part.add(lathe([(0.05, -shin * 0.85), (0.052, -shin * 0.45)], 10), "GoblinLeather")
-        j_shin = joint(f"Shin.{side}", j_thigh, (0.0, -thigh, 0.0), shin_part)
-        foot = Part()
-        foot.add(ellipsoid((0.1, 0.035, 0.05), 10, 6), skin, at=(0.06, -0.03, 0.0))
-        for t in (-0.025, 0.0, 0.025):
-            foot.add(ellipsoid((0.025, 0.018, 0.015), 6, 4), skin, at=(0.155, -0.045, t))
-        joint(f"Foot.{side}", j_shin, (0.0, -shin, 0.0), foot)
-    spine = Part()
-    spine.add(lathe([(0.0, -0.02), (0.12 * scale, 0.0), (0.15 * scale, torso * 0.55), (0.14 * scale, torso * 0.85),
-                     (0.08 * scale, torso), (0.0, torso + 0.02)], 14, 0.85, 1.25), skin)
-    spine.add(box((0.26 * scale, 0.035, 0.34 * scale)), "GoblinLeather", at=(0.0, torso * 0.5, 0.0), r=rot(x=40.0), smooth=False)
-    j_spine = joint("Spine", j_hips, (0.0, 0.06, 0.0), spine)
-    j_neck = joint("Neck", j_spine, (0.02, torso, 0.0), Part().add(lathe([(0.045, 0.0), (0.04, 0.06)], 8), skin))
-    arms = {}
-    for side, z in (("L", 0.17 * scale), ("R", -0.17 * scale)):
-        upper = Part().add(limb(0.24, 0.045, 0.035), skin)
-        upper.add(ellipsoid((0.06, 0.05, 0.065), 10, 6), "GoblinLeather", at=(0.0, 0.0, 0.0))
-        j_upper = joint(f"UpperArm.{side}", j_spine, (0.0, torso * 0.88, z), upper)
-        fore = Part().add(limb(0.23, 0.036, 0.03), skin)
-        fore.add(lathe([(0.045, -0.2), (0.048, -0.08)], 10), "GoblinLeather")
-        j_fore = joint(f"Forearm.{side}", j_upper, (0.0, -0.24, 0.0), fore)
-        hand = Part().add(ellipsoid((0.045, 0.05, 0.04), 10, 6), skin, at=(0.01, -0.04, 0.0))
-        for t in (-0.02, 0.0, 0.02):
-            hand.add(limb(0.04, 0.01, 0.006, 6), skin, at=(0.03, -0.07, t), r=rot(z=30.0))
-        arms[side] = joint(f"Hand.{side}", j_fore, (0.0, -0.23, 0.0), hand)
-    return j_hips, j_spine, j_neck, arms
-
-
-def goblin_head(neck, size, ear, hooded=False):
-    head = Part()
-    rx, ry, rz = size
-    head.add(ellipsoid(size, 14, 9), "GoblinSkin", at=(0.02, ry * 0.9, 0.0))
-    head.add(ellipsoid((rx * 0.75, ry * 0.45, rz * 0.8), 12, 6), "GoblinSkin", at=(0.07, ry * 0.35, 0.0))
-    head.add(lathe([(0.032, 0.0), (0.0, 0.09)], 8), "GoblinSkin", at=(rx + 0.0, ry * 0.75, 0.0), r=rot(z=-110.0))
-    for z in (0.045, -0.045):
-        head.add(ellipsoid((0.018, 0.016, 0.016), 6, 4), "GoblinEye", at=(rx * 0.86, ry * 1.05, z * size[2] / 0.11))
-        head.add(box((0.05, 0.012, 0.03)), "GoblinSkin", at=(rx * 0.8, ry * 1.25, z * size[2] / 0.11),
-                 r=rot(z=-18.0 if z > 0 else -18.0), smooth=False)
-    for z in (1.0, -1.0):
-        length, lift = ear
-        pts = [(0.0, 0.0), (-length * 0.45, lift * 0.5), (-length, lift)]
-        head.add(strip(pts, [0.075, 0.05, 0.004], 0.018), "GoblinSkin",
-                 at=(-0.01, ry * 1.0, z * rz * 0.85), r=rot(y=z * 28.0), smooth=False)
-    if hooded:
-        hood = [(0.0, -0.02), (rx * 1.25, 0.0), (rx * 1.3, ry * 0.9), (rx * 1.15, ry * 1.6), (rx * 0.6, ry * 2.2),
-                (0.0, ry * 2.6)]
-        hv, hf = lathe(hood, 14, 1.0, 1.05)
-        bent = [(x - 0.12 * max(y - ry, 0.0) / ry * 0.6, y, z) for x, y, z in hv]
-        head.add((bent, hf), "Hood", at=(-0.065, 0.0, 0.0))
-        head.add(lathe([(0.11, -0.07), (0.145, -0.03), (0.12, 0.02), (0.09, 0.04)], 14, 1.0, 1.25), "Hood", at=(-0.03, -0.02, 0.0))
-    return joint("Head", neck, (0.0, 0.05, 0.0), head)
-
-
-def build_goblin_blade():
-    reset()
-    root = joint("GoblinBlade", None, (0.0, 0.0, 0.0))
-    _, _, neck, hands = goblin_body(root, 0.60, 0.26, 0.25, 0.36, 1.15)
-    goblin_head(neck, (0.13, 0.12, 0.11), (0.26, 0.09))
-    cleaver = Part()
-    cleaver.add(tube([(-0.05, 0.0, 0.0), (0.1, 0.0, 0.0)], 0.02, 8), "GoblinLeather")
-    blade = [(0.1, -0.03), (0.52, -0.06), (0.55, 0.02), (0.53, 0.07), (0.42, 0.08), (0.38, 0.05), (0.33, 0.08), (0.1, 0.035)]
-    bv, bf = [], []
-    for z in (0.012, -0.012):
-        bv += [(x, y, z) for x, y in blade]
-    m = len(blade)
-    bf.append(list(range(m)))
-    bf.append(list(reversed(range(m, 2 * m))))
-    for k in range(m):
-        bf.append([k, (k + 1) % m, m + (k + 1) % m, m + k])
-    cleaver.add((bv, bf), "Iron", at=(0.0, -0.05, 0.0), smooth=False)
-    cleaver.add(strip([(0.12, -0.085), (0.52, -0.115)], [0.025, 0.03], 0.03), "IronEdge", smooth=False)
-    j_cleaver = joint("Cleaver", hands["R"], (0.0, -0.05, 0.0), cleaver)
-    joint("Cleaver.Tip", j_cleaver, (0.54, -0.04, 0.0))
-    return root
-
-
-def build_goblin_archer():
-    reset()
-    root = joint("GoblinArcher", None, (0.0, 0.0, 0.0))
-    _, spine, neck, hands = goblin_body(root, 0.70, 0.30, 0.30, 0.38, 0.95)
-    goblin_head(neck, (0.11, 0.11, 0.10), (0.16, 0.05), hooded=True)
-    quiver = Part()
-    lean = rot(z=22.0)
-    quiver.add(tube([(0.0, 0.0, 0.0), (0.0, 0.42, 0.0)], 0.05, 10), "GoblinLeather", r=lean)
-    for k, (x, z) in enumerate(((0.015, 0.02), (-0.02, -0.01), (0.0, -0.03), (-0.01, 0.025))):
-        quiver.add(tube([(x, 0.4, z), (x, 0.52, z)], 0.006, 5), "Bow", r=lean)
-        quiver.add(box((0.05, 0.07, 0.006)), "Fletch", at=lean @ Vector((x - 0.01, 0.5, z)), r=lean @ rot(y=45.0 * k),
-                   smooth=False)
-    joint("Quiver", spine, (-0.12, 0.04, 0.07), quiver)
-
-    # Bow in the left hand. Limbs pivot at the grip so they can flex while drawing.
-    bow = Part().add(tube([(0.0, -0.07, 0.0), (0.0, 0.07, 0.0)], 0.024, 8), "GoblinLeather")
-    j_bow = joint("Bow", hands["L"], (0.02, -0.05, 0.0), bow)
-    for name, sign in (("Upper", 1.0), ("Lower", -1.0)):
-        pts = [(0.0, 0.0, 0.0), (-0.012, 0.18 * sign, 0.0), (-0.05, 0.34 * sign, 0.0), (-0.11, 0.46 * sign, 0.0),
-               (-0.15, 0.52 * sign, 0.0)]
-        limb_part = Part().add(tube(pts, [0.02, 0.019, 0.016, 0.013, 0.01], 6), "Bow")
-        j_limb = joint(f"BowLimb.{name}", j_bow, (0.0, 0.0, 0.0), limb_part)
-        joint(f"BowTip.{name}", j_limb, (-0.15, 0.52 * sign, 0.0))
-        # Each string half hangs from its tip to the nock point at rest. The poser aims and stretches it.
-        joint(f"String.{name}", j_bow, (-0.15, 0.52 * sign, 0.0),
-              Part().add(box((0.006, 0.52, 0.006)), "String", at=(0.0, -0.26 * sign, 0.0), smooth=False))
-    joint("NockedArrow", hands["R"], (0.0, -0.05, 0.0), arrow_part(0.0))
-    return root
-
+# Bone arrow, shared by the flying arrow here and the nocked arrow of phase3b_opus_goblins.py.
 
 def arrow_part(nock):
     """Bone arrow along +X starting at the nock: a knuckled joint end, a thick pale shaft, a dark binding and a
@@ -589,10 +470,6 @@ def main():
         return only is None or model in only
 
     goblin_dir = os.path.join(REPO, "art", "characters", "goblins")
-    if wanted("GoblinBlade"):
-        export([build_goblin_blade()], "GoblinBlade.fbx", os.path.join(goblin_dir, "goblin_blade_blockout.blend"))
-    if wanted("GoblinArcher"):
-        export([build_goblin_archer()], "GoblinArcher.fbx", os.path.join(goblin_dir, "goblin_archer_blockout.blend"))
     if wanted("Arrow"):
         export([build_arrow()], "Arrow.fbx", os.path.join(goblin_dir, "arrow_blockout.blend"))
     if wanted("ForestProps"):

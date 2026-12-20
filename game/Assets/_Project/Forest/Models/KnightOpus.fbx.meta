@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 3a0ca5f7bf5dff747b8b5e655f4427f2
+guid: ceed5f89059c6e04b8a7b2f463d680fb
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
@@ -7,33 +7,58 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: GoblinEye
-    second: {fileID: 2100000, guid: 82590172135525e45b673ae9887cb548, type: 2}
+      name: Boot
+    second: {fileID: 2100000, guid: 8b176d9b1bd68134280a04ef6504568a, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: GoblinLeather
-    second: {fileID: 2100000, guid: a1abaa6d657120d48a56e0bc55edb1d9, type: 2}
+      name: Brass
+    second: {fileID: 2100000, guid: 21a978dd1218fd849b0f02712b702d33, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: GoblinRag
-    second: {fileID: 2100000, guid: 5256cad27ce4adc458ab24eee9c0d7ad, type: 2}
+      name: KnightFur
+    second: {fileID: 2100000, guid: d48c26dc03e16214491d6b5b580bf9ae, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: GoblinSkin
-    second: {fileID: 2100000, guid: a3eb623ce964da1419f0e153fcf37a9a, type: 2}
+      name: KnightSleeve
+    second: {fileID: 2100000, guid: 9e5a954e0c4b11640bd74474fd18e66d, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Iron
-    second: {fileID: 2100000, guid: 2c567c52556f87b4dbc05f0bf2ae6865, type: 2}
+      name: KnightSteel
+    second: {fileID: 2100000, guid: d003729e9a92fc443b8d3da94038e3cc, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: IronEdge
-    second: {fileID: 2100000, guid: 36a8cec895648fe49b8cd696c56cb16a, type: 2}
+      name: KnightSurcoat
+    second: {fileID: 2100000, guid: 4bae2b508c147784aac6035cddab2ee5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: KnightVisor
+    second: {fileID: 2100000, guid: 38a13b88ca919204abfc5ad612435d45, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Leather
+    second: {fileID: 2100000, guid: 2df8f7cfde856c544b1fe1dd47f416ca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Steel
+    second: {fileID: 2100000, guid: 230838ebbd56d8c4780e8c648b2a15a9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trousers
+    second: {fileID: 2100000, guid: 77fe913808bd95c41a3346e480e6d597, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Vermilion
+    second: {fileID: 2100000, guid: 19890c5a09cb12b4fb98a18927620997, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

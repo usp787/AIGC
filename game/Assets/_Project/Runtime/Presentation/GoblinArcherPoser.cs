@@ -105,6 +105,7 @@ namespace AIGC
             Draw = draw;
             var pose = Blend(target, dt);
             Apply(pose);
+            SwingFlaps(pose.HipBend, 0f, dt);
             PoseBowAndDrawArm(pose, aimAngle, raise, draw, handBack);
             if (nocked != null && nocked.gameObject.activeSelf != arrow)
                 nocked.gameObject.SetActive(arrow);

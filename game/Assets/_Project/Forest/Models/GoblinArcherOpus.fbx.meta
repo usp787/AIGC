@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 755ec4c89d15d6447b5ddff7e430ac6e
+guid: aab9541d55e5eb843992f1bfc607fb15
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
@@ -7,73 +7,43 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Boot
-    second: {fileID: 2100000, guid: 8b176d9b1bd68134280a04ef6504568a, type: 2}
+      name: Bone
+    second: {fileID: 2100000, guid: ce1a5c98c76ae3245b3fe94cfba5e928, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Brass
-    second: {fileID: 2100000, guid: 21a978dd1218fd849b0f02712b702d33, type: 2}
+      name: Bow
+    second: {fileID: 2100000, guid: 9827bdff9c5093045b42fce0ea2a6faf, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Coat
-    second: {fileID: 2100000, guid: ee828f322b835814d9e5fb0028c9daf1, type: 2}
+      name: GoblinEye
+    second: {fileID: 2100000, guid: 82590172135525e45b673ae9887cb548, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Cuff
-    second: {fileID: 2100000, guid: e2d70daa40f7d1d48a78bd55ee231a0a, type: 2}
+      name: GoblinLeather
+    second: {fileID: 2100000, guid: a1abaa6d657120d48a56e0bc55edb1d9, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Hair
-    second: {fileID: 2100000, guid: 8495e9c7da9762d4ebb69c76e4775f7f, type: 2}
+      name: GoblinOlive
+    second: {fileID: 2100000, guid: 32c465bd941eaff4db47f9dba1fd0edc, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Hat
-    second: {fileID: 2100000, guid: a1fb3181d8ad41d43b6d39449c69c2de, type: 2}
+      name: GoblinStrap
+    second: {fileID: 2100000, guid: b3eb6ec25e3f11c4791e36606cb888d2, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: KnightFur
-    second: {fileID: 2100000, guid: d48c26dc03e16214491d6b5b580bf9ae, type: 2}
+      name: GoblinWrap
+    second: {fileID: 2100000, guid: 86a85a9088def984ebd6eb49bdf3895d, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: KnightSleeve
-    second: {fileID: 2100000, guid: 9e5a954e0c4b11640bd74474fd18e66d, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: KnightSteel
-    second: {fileID: 2100000, guid: d003729e9a92fc443b8d3da94038e3cc, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: KnightSurcoat
-    second: {fileID: 2100000, guid: 4bae2b508c147784aac6035cddab2ee5, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: KnightVisor
-    second: {fileID: 2100000, guid: 38a13b88ca919204abfc5ad612435d45, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Leather
-    second: {fileID: 2100000, guid: 2df8f7cfde856c544b1fe1dd47f416ca, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Lining
-    second: {fileID: 2100000, guid: 0e58a89e5b633b64596bd9f2d9e840d4, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Scarf
-    second: {fileID: 2100000, guid: a4e169baa9aae5b4abab4bdabef3ef59, type: 2}
+      name: Rope
+    second: {fileID: 2100000, guid: ddc05be127212be41bee78c4e8456812, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -82,18 +52,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Steel
-    second: {fileID: 2100000, guid: 230838ebbd56d8c4780e8c648b2a15a9, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Trousers
-    second: {fileID: 2100000, guid: 77fe913808bd95c41a3346e480e6d597, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Vermilion
-    second: {fileID: 2100000, guid: 19890c5a09cb12b4fb98a18927620997, type: 2}
+      name: String
+    second: {fileID: 2100000, guid: d2c574c402296ed4394a5c1178f73fd5, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

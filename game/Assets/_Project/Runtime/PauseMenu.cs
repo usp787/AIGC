@@ -10,14 +10,16 @@ using UnityEngine.UI;
 namespace AIGC
 {
     /// <summary>
-    /// Esc or Start pauses the game and opens a menu with three options: windowed, fullscreen and quit. Esc, Start or
-    /// the UI cancel button (B) resumes. While the menu is open, time stops and every other Player action is disabled,
-    /// so the key that confirms an option cannot also attack, jump or dodge. Built at runtime on the session object.
+    /// Esc or Start pauses the game and opens a menu with the options windowed, fullscreen, hunter and quit. The hunter
+    /// option switches the hunter's look and keeps the menu open; it only shows in a room with more than one look. Esc,
+    /// Start or the UI cancel button (B) resumes. While the menu is open, time stops and every other Player action is
+    /// disabled, so the key that confirms an option cannot also attack, jump or dodge. Built at runtime on the session
+    /// object.
     /// </summary>
     public sealed class PauseMenu : MonoBehaviour
     {
         public const string PauseAction = "Player/Pause";
-        public enum Option { Windowed, Fullscreen, Quit }
+        public enum Option { Windowed, Fullscreen, Hunter, Quit }
 
         private static readonly Color Normal = new(0.15f, 0.18f, 0.24f, 0.96f);
         private static readonly Color Selected = new(0.72f, 0.53f, 0.24f, 1f);
@@ -29,6 +31,8 @@ namespace AIGC
         private InputSystemUIInputModule module;
         private Button[] buttons;
         private Text[] labels;
+        private RectTransform panel;
+        private RectTransform title, hint;
         private InputAction pause;
         private float resumeTimeScale = 1f;
         private Option? chosen;
@@ -110,9 +114,37 @@ namespace AIGC
                 labels[i].text = option == current ? $"{option}  (current)" : option.ToString();
                 labels[i].color = option == current ? Current : Color.white;
             }
+            Layout();
             root.SetActive(true);
             // Start on the current mode, so an accidental confirm changes nothing.
             events.SetSelectedGameObject(buttons[(int)current].gameObject);
+        }
+
+        private static bool HasLooks => HunterLook.Instance != null && HunterLook.Instance.Looks.Length > 1;
+
+        /// <summary>Shows the hunter option only when there is a look to switch to, and stacks the visible buttons.</summary>
+        private void Layout()
+        {
+            bool looks = HasLooks;
+            var hunter = buttons[(int)Option.Hunter];
+            hunter.gameObject.SetActive(looks);
+            if (looks)
+                labels[(int)Option.Hunter].text = $"Hunter:  {HunterLook.Instance.Current}";
+            int count = looks ? buttons.Length : buttons.Length - 1;
+            float spacing = 95f;
+            float top = (count - 1) * spacing / 2f - 20f;
+            int row = 0;
+            foreach (var button in buttons)
+            {
+                if (!button.gameObject.activeSelf)
+                    continue;
+                ((RectTransform)button.transform).anchoredPosition = new Vector2(0f, top - row * spacing);
+                row++;
+            }
+            float height = 215f + count * spacing;
+            panel.sizeDelta = new Vector2(560f, height);
+            title.anchoredPosition = new Vector2(0f, height / 2f - 70f);
+            hint.anchoredPosition = new Vector2(0f, -height / 2f + 45f);
         }
 
         public void Close()
@@ -155,6 +187,12 @@ namespace AIGC
                 case Option.Fullscreen:
                     DisplayModes.SetFullscreen();
                     Close();
+                    break;
+                case Option.Hunter:
+                    // Stays open, so the player can look at the hunter behind the dim and switch again.
+                    if (HunterLook.Instance != null)
+                        HunterLook.Instance.Cycle();
+                    Layout();
                     break;
                 default:
                     Close();
@@ -207,13 +245,18 @@ namespace AIGC
             dim.sizeDelta = Vector2.zero;
             dim.GetComponent<Image>().color = new Color(0.02f, 0.03f, 0.05f, 0.62f);
 
-            var panel = Rect(new GameObject("Panel", typeof(Image)), canvasObject.transform, Vector2.zero, new Vector2(560f, 500f));
+            panel = Rect(new GameObject("Panel", typeof(Image)), canvasObject.transform, Vector2.zero, new Vector2(560f, 500f));
             panel.GetComponent<Image>().color = new Color(0.07f, 0.09f, 0.12f, 0.95f);
-            Label("Title", panel, new Vector2(0f, 180f), 54).text = "PAUSED";
-            Label("Hint", panel, new Vector2(0f, -205f), 22).text = "Esc · Start · B    Resume";
+            var titleText = Label("Title", panel, new Vector2(0f, 180f), 54);
+            titleText.text = "PAUSED";
+            title = titleText.rectTransform;
+            var hintText = Label("Hint", panel, new Vector2(0f, -205f), 22);
+            hintText.text = "Esc · Start · B    Resume";
+            hint = hintText.rectTransform;
 
-            buttons = new Button[3];
-            labels = new Text[3];
+            int count = System.Enum.GetValues(typeof(Option)).Length;
+            buttons = new Button[count];
+            labels = new Text[count];
             for (int i = 0; i < buttons.Length; i++)
             {
                 var option = (Option)i;

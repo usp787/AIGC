@@ -91,7 +91,10 @@ namespace AIGC
                     target = loco;
                     break;
             }
-            Apply(Blend(target, dt));
+            var pose = Blend(target, dt);
+            Apply(pose);
+            float drag = 16f * Mathf.Clamp01(speed / 3.4f) * (forward >= 0f ? 1f : -0.4f);
+            SwingFlaps(pose.HipBend, drag, dt);
 
             if (Trail != null)
             {

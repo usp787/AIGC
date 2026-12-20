@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 90defe0157202674195db3ec7c63758f
+guid: bb150909a75bafd4d9f3ea458eb09819
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
@@ -12,38 +12,23 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Bow
-    second: {fileID: 2100000, guid: 9827bdff9c5093045b42fce0ea2a6faf, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Fletch
-    second: {fileID: 2100000, guid: 084ff0438f9a39b428fe1768a5aae62b, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: GoblinEye
     second: {fileID: 2100000, guid: 82590172135525e45b673ae9887cb548, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: GoblinLeather
-    second: {fileID: 2100000, guid: a1abaa6d657120d48a56e0bc55edb1d9, type: 2}
+      name: GoblinOlive
+    second: {fileID: 2100000, guid: 32c465bd941eaff4db47f9dba1fd0edc, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: GoblinRag
-    second: {fileID: 2100000, guid: 5256cad27ce4adc458ab24eee9c0d7ad, type: 2}
+      name: GoblinStrap
+    second: {fileID: 2100000, guid: b3eb6ec25e3f11c4791e36606cb888d2, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: GoblinSkin
-    second: {fileID: 2100000, guid: a3eb623ce964da1419f0e153fcf37a9a, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Hood
-    second: {fileID: 2100000, guid: 046346639d4a2bc4ea90f41790952b45, type: 2}
+      name: GoblinWrap
+    second: {fileID: 2100000, guid: 86a85a9088def984ebd6eb49bdf3895d, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -52,8 +37,18 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: String
-    second: {fileID: 2100000, guid: d2c574c402296ed4394a5c1178f73fd5, type: 2}
+      name: IronEdge
+    second: {fileID: 2100000, guid: 36a8cec895648fe49b8cd696c56cb16a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Rope
+    second: {fileID: 2100000, guid: ddc05be127212be41bee78c4e8456812, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Shade
+    second: {fileID: 2100000, guid: 3310e7108877ad940bf03c6471daf196, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

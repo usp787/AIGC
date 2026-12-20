@@ -51,7 +51,17 @@ namespace AIGC.Editor
 
         private static readonly Color FogColor = new(0.38f, 0.46f, 0.52f);
         private static readonly Dictionary<string, Material> Materials = new();
-        private static readonly string[] ModelNames = { "Hunter", "GoblinBlade", "GoblinArcher", "Arrow", "ForestProps" };
+        // The Phase 3B characters carry "Opus" in their file names to tell them apart from other tools' versions.
+        private static readonly string[] ModelNames =
+            { "KnightOpus", "DuelistOpus", "GoblinBladeOpus", "GoblinArcherOpus", "Arrow", "ForestProps" };
+        // Hunter looks by display name and model. The first is the default and the one the scene is authored with.
+        private static readonly (string Name, string Model)[] HunterLooks =
+            { ("Knight (Opus)", "KnightOpus"), ("Duelist (Opus)", "DuelistOpus") };
+        private const string BladeModel = "GoblinBladeOpus";
+        private const string ArcherModel = "GoblinArcherOpus";
+        private static readonly Vector3 HunterModelOffset = new(0f, -0.82f, 0f);
+        private static readonly Vector3 BladeModelOffset = new(0f, -0.7f, 0f);
+        private static readonly string[] ArcherTinted = { "Bow", "BowLimb.Upper", "BowLimb.Lower", "String.Upper", "String.Lower", "NockedArrow" };
         private static Random rng;
         private static bool keepExistingMaterials;
 
@@ -111,6 +121,68 @@ namespace AIGC.Editor
             Debug.Log("[AIGC] Forest model materials refreshed.");
         }
 
+        /// <summary>
+        /// Non-destructive batch entry point for the Phase 3B Opus character models. Refreshes the model materials,
+        /// then replaces the model children of the Hunter, GoblinBlade and GoblinArcher prefabs and rewires their
+        /// posers, blade trails, weapon tints and the hunter's looks. Gameplay components, colliders, the scene, its
+        /// overrides on the prefab roots and the build list are left untouched. Running it again gives the same result.
+        /// </summary>
+        [MenuItem("Tools/AIGC/Forest/Install Opus Character Models")]
+        public static void InstallOpusCharacters()
+        {
+            RefreshModelMaterials();
+            EditPrefab("Hunter", root =>
+            {
+                var visual = root.transform.Find("Visual");
+                RemoveModels(visual);
+                AddHunterLooks(visual, visual.GetComponent<HunterPoser>());
+            });
+            EditPrefab("GoblinBlade", root =>
+            {
+                var visual = root.transform.Find("Visual");
+                RemoveModels(visual);
+                var model = AddModel(BladeModel, visual, BladeModelOffset);
+                var poser = visual.GetComponent<GoblinBladePoser>();
+                poser.Model = model;
+                poser.Trail = AddTrail(model);
+                root.GetComponent<CombatFeedback>().TintTargets = Tinted(model, "Cleaver");
+            });
+            EditPrefab("GoblinArcher", root =>
+            {
+                var visual = root.transform.Find("Visual");
+                RemoveModels(visual);
+                var model = AddModel(ArcherModel, visual, Vector3.zero);
+                visual.GetComponent<GoblinArcherPoser>().Model = model;
+                root.GetComponent<CombatFeedback>().TintTargets = Tinted(model, ArcherTinted);
+            });
+            Debug.Log("[AIGC] Opus character models installed in the Hunter, GoblinBlade and GoblinArcher prefabs.");
+        }
+
+        private static void EditPrefab(string name, Action<GameObject> edit)
+        {
+            string path = $"{PrefabDir}/{name}.prefab";
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                edit(root);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>Deletes the imported models under a visual. Their blade trails go with them.</summary>
+        private static void RemoveModels(Transform visual)
+        {
+            foreach (var child in visual.Cast<Transform>().ToArray())
+            {
+                if (child.name.StartsWith("Model", StringComparison.Ordinal))
+                    Object.DestroyImmediate(child.gameObject);
+            }
+        }
+
         /// <summary>Batch entry point: reseed, then run the project checks.</summary>
         public static void ReseedAndCheck()
         {
@@ -158,6 +230,19 @@ namespace AIGC.Editor
             Lit("KnightSurcoat", 0.29f, 0.37f, 0.39f, 0.14f);
             Lit("KnightSleeve", 0.23f, 0.22f, 0.2f, 0.12f);
             Lit("Vermilion", 0.68f, 0.24f, 0.18f, 0.18f);
+            // Phase 3B duelist and goblins, from the agy-neon-03 palette. The cream coat is a little darker than the
+            // sheet so it does not clip under the lantern light.
+            Lit("DuelistCoat", 0.8f, 0.74f, 0.6f, 0.15f);
+            Lit("DuelistLining", 0.56f, 0.39f, 0.26f, 0.15f);
+            Lit("DuelistCapelet", 0.4f, 0.27f, 0.19f, 0.25f);
+            Lit("DuelistHat", 0.18f, 0.19f, 0.2f, 0.15f);
+            Lit("DuelistFeather", 0.75f, 0.72f, 0.68f, 0.05f);
+            Lit("DuelistSkin", 0.78f, 0.61f, 0.48f, 0.3f);
+            Lit("DuelistHair", 0.29f, 0.2f, 0.15f, 0.2f);
+            Lit("GoblinOlive", 0.48f, 0.52f, 0.36f, 0.3f);
+            Lit("GoblinWrap", 0.42f, 0.32f, 0.22f, 0.1f);
+            Lit("GoblinStrap", 0.36f, 0.25f, 0.17f, 0.3f);
+            // GoblinSkin, GoblinRag, GoblinLeather and Hood dressed the Phase 3A goblins; the Opus goblins share the rest.
             Lit("GoblinSkin", 0.42f, 0.5f, 0.3f, 0.3f);
             Lit("GoblinRag", 0.4f, 0.28f, 0.17f, 0.15f);
             Lit("GoblinLeather", 0.25f, 0.17f, 0.11f, 0.3f);
@@ -282,7 +367,7 @@ namespace AIGC.Editor
         private static void Remap(string path)
         {
             var importer = AssetImporter.GetAtPath(path) as ModelImporter ??
-                           throw new InvalidOperationException($"Missing model {path}. Run art/blender/phase3a_blockout.py.");
+                           throw new InvalidOperationException($"Missing model {path}. Run its art/blender script (phase3b_opus_*.py or phase3a_blockout.py).");
             if (importer.importSettingsMissing || !importer.bakeAxisConversion)
                 ForestModelImport.Configure(importer);
             var existing = importer.GetExternalObjectMap();
@@ -314,10 +399,10 @@ namespace AIGC.Editor
             return prefab;
         }
 
-        private static Transform AddModel(string model, Transform parent, Vector3 position)
+        private static Transform AddModel(string model, Transform parent, Vector3 position, string name = "Model")
         {
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(Model(model), parent);
-            instance.name = "Model";
+            instance.name = name;
             instance.transform.localPosition = position;
             instance.transform.localRotation = Quaternion.identity;
             instance.transform.localScale = Vector3.one;
@@ -330,6 +415,29 @@ namespace AIGC.Editor
             go.AddComponent<MeshFilter>();
             go.AddComponent<MeshRenderer>().sharedMaterial = Materials["Trail"];
             return go.AddComponent<BladeTrail>();
+        }
+
+        private static Renderer[] Tinted(Transform model, params string[] names) =>
+            model.GetComponentsInChildren<Renderer>(true).Where(r => names.Contains(r.name)).ToArray();
+
+        /// <summary>
+        /// Adds every hunter look under the visual, each with its own blade trail. Only the first is active and bound to
+        /// the poser; <see cref="HunterLook"/> switches at runtime.
+        /// </summary>
+        private static void AddHunterLooks(Transform visual, HunterPoser poser)
+        {
+            var looks = visual.GetComponent<HunterLook>();
+            if (looks == null)
+                looks = visual.gameObject.AddComponent<HunterLook>();
+            looks.Poser = poser;
+            looks.Looks = HunterLooks.Select((entry, i) =>
+            {
+                var model = AddModel(entry.Model, visual, HunterModelOffset, i == 0 ? "Model" : $"Model ({entry.Model})");
+                model.gameObject.SetActive(i == 0);
+                return new HunterLook.Look { Name = entry.Name, Model = model, Trail = AddTrail(model) };
+            }).ToArray();
+            poser.Model = looks.Looks[0].Model;
+            poser.Trail = looks.Looks[0].Trail;
         }
 
         private static GameObject BuildArrow()
@@ -369,10 +477,7 @@ namespace AIGC.Editor
             Set(health, ("max", 5), ("team", Team.Player), ("hitGrace", 0.6f));
             root.AddComponent<PlayerCombat>();
             root.AddComponent<CombatFeedback>().VisualRoot = visual;
-            var model = AddModel("Hunter", visual, new Vector3(0f, -0.82f, 0f));
-            var poser = visual.gameObject.AddComponent<HunterPoser>();
-            poser.Model = model;
-            poser.Trail = AddTrail(model);
+            AddHunterLooks(visual, visual.gameObject.AddComponent<HunterPoser>());
             AddHurtbox<CapsuleCollider2D>("Hurtbox", root.transform, Vector2.zero, health).size = new Vector2(0.6f, 1.4f);
             return root;
         }
@@ -391,7 +496,7 @@ namespace AIGC.Editor
             var health = root.AddComponent<Health>();
             Set(health, ("max", 6), ("team", Team.Enemy));
             var visual = Node("Visual", root.transform, Vector3.zero).transform;
-            var model = AddModel("GoblinBlade", visual, new Vector3(0f, -0.7f, 0f));
+            var model = AddModel(BladeModel, visual, BladeModelOffset);
             var poser = visual.gameObject.AddComponent<GoblinBladePoser>();
             poser.Model = model;
             poser.Trail = AddTrail(model);
@@ -403,7 +508,7 @@ namespace AIGC.Editor
             feedback.VisualRoot = visual;
             feedback.HealthBar = bar;
             feedback.HealthFill = fill;
-            feedback.TintTargets = model.GetComponentsInChildren<Renderer>(true).Where(r => r.name == "Cleaver").ToArray();
+            feedback.TintTargets = Tinted(model, "Cleaver");
             return root;
         }
 
@@ -417,7 +522,7 @@ namespace AIGC.Editor
             var health = root.AddComponent<Health>();
             Set(health, ("max", 4), ("team", Team.Enemy));
             var visual = Node("Visual", root.transform, Vector3.zero).transform;
-            var model = AddModel("GoblinArcher", visual, Vector3.zero);
+            var model = AddModel(ArcherModel, visual, Vector3.zero);
             visual.gameObject.AddComponent<GoblinArcherPoser>().Model = model;
             var muzzle = Node("Muzzle", visual, new Vector3(0.55f, 1.08f, 0f)).transform;
             var (bar, fill) = HealthBar(root.transform, 1.78f, 0.8f);
@@ -432,8 +537,7 @@ namespace AIGC.Editor
             feedback.VisualRoot = visual;
             feedback.HealthBar = bar;
             feedback.HealthFill = fill;
-            var tinted = new HashSet<string> { "Bow", "BowLimb.Upper", "BowLimb.Lower", "String.Upper", "String.Lower", "NockedArrow" };
-            feedback.TintTargets = model.GetComponentsInChildren<Renderer>(true).Where(r => tinted.Contains(r.name)).ToArray();
+            feedback.TintTargets = Tinted(model, ArcherTinted);
             return root;
         }
 

@@ -1,6 +1,6 @@
 # Development handoff
 
-**Phase 3B knight: the first pass is in the game and awaits a play.** [ForestEncounter](../game/Assets/_Project/Scenes/ForestEncounter.unity) is a separate, playable scene. Its forest still comes from the Neon V1 selection `scratch/art-demo/selection-01/`. The hunter is now the male knight from `scratch/art-demo/agy-neon-03/`. Both folders are local and ignored by Git. The scene reuses the Phase 2 motor, combat, dodge, retry and enemy behaviors. The goblins and the forest are still blockout art. Steps to play are in the [game README](../game/README.md#play-forestencounter).
+**Phase 3B Opus characters: the duelist and both goblins are in the game and await a play.** [ForestEncounter](../game/Assets/_Project/Scenes/ForestEncounter.unity) is a separate, playable scene. Its forest still comes from the Neon V1 selection `scratch/art-demo/selection-01/`. The characters now follow `scratch/art-demo/agy-neon-03/`: the hunter is the male knight or the female duelist, and the goblins are the sheet's melee and archer goblins. Both folders are local and ignored by Git. The scene reuses the Phase 2 motor, combat, dodge, retry and enemy behaviors. The forest is still blockout art. Steps to play are in the [game README](../game/README.md#play-forestencounter).
 
 **First review** — The user played `game/Builds/Phase3A/AIGC.exe`. The frame rate held a steady 60 FPS, the hunter reads clearly, and the finisher's knockback on the melee goblin felt good. The user asked for three changes. All three are done and committed:
 
@@ -20,29 +20,38 @@
   - [phase3a_blockout.py](../art/blender/phase3a_blockout.py) gained `-- --only <models>` and rewrote only `Arrow.fbx` and `GoblinArcher.fbx` and their `.blend` sources.
   - **Tools > AIGC > Forest > Refresh Model Materials** is a new non-destructive entry point in [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs). It created `Bone.mat` and added the two remaps, without touching other materials, prefabs or the scene.
 
-**Phase 3B knight** — The user picked the designs in `scratch/art-demo/agy-neon-03/` and asked for the male protagonist first. AGY generated those reference sheets. The male knight wears a closed helmet, and the female variant wears a hat. Its `blender-pack/` holds blueprints sliced at 379.121 px/m, with the male 1.82 m tall to the top of the crest. The sheets were enough to model from. The rest of this pass is uncommitted:
+**Phase 3B knight** — The user picked the designs in `scratch/art-demo/agy-neon-03/`, which AGY generated, and asked for the male protagonist first. The knight pass is committed, and the user played it and found it working. It has a closed helmet with a T visor and a red crest, a fur collar, layered pauldrons, a cuirass, a split surcoat lined in vermilion, a saber with a brass knuckle bow and 8186 triangles. Its optional `Crest` joint under `Headwear` springs back while running.
 
-- **Model** — The new [phase3b_knight.py](../art/blender/phase3b_knight.py) builds the knight in Blender 5.3 and has 8186 triangles. It writes `art/characters/hunter/hunter_knight.blend` and overwrites [Hunter.fbx](../game/Assets/_Project/Forest/Models/Hunter.fbx). The root is still named `Hunter`, so the prefab and scene references hold.
-  - The model has a closed helmet with a T visor and a red crest, a fur collar, layered pauldrons, a cuirass and a split surcoat lined in vermilion.
-  - The saber has a brass knuckle bow, and the boots have an ankle strap.
-  - Joint names, axes and limb lengths follow the Phase 3A contract. A new optional joint, `Crest`, sits under `Headwear`.
-  - `-- --preview <folder>` renders right, front and back views at the blueprint scale for overlay checks.
-  - [phase3a_blockout.py](../art/blender/phase3a_blockout.py) no longer builds the hunter. It still provides the geometry kit, and importing it builds nothing.
-- **Materials** — [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs) defines `KnightSteel`, `KnightVisor`, `KnightFur`, `KnightSurcoat`, `KnightSleeve` and `Vermilion`. **Refresh Model Materials** created them and added the FBX remaps, without touching other assets. The colors are flat and come from the sheet palette. The steel is lighter and less metallic than on the sheet, so it reads against the dark forest.
-- **Poser** — [HunterPoser](../game/Assets/_Project/Runtime/Presentation/HunterPoser.cs) springs the crest back while running, flicks it on jumps and landings, and settles it at rest. A model without a crest logs no warning.
-- **Tests** — Edit Mode checks that the surcoat clears the thighs at rest, and that the helmet carries the visor and the crest. The crest tops the model, and the helmet crown is at 1.68–1.78. Play Mode checks that the crest lifts while running and settles within 3° after stopping.
-- **Choices on view conflicts** — The sheets disagree on some details. The model uses one ankle strap. The game keeps its thick white bone arrow instead of the sheet's thin arrow.
-- **Provenance** — See row `knight-01` in the [asset manifest](asset-manifest.md). The sheets were only viewed and measured, never imported, traced or uploaded.
+**Phase 3B Opus pass** — Then the user asked for the female protagonist on the same joints and for both goblins, with "opus" in the names of the key files so they can be told apart from other tools' versions. This pass is uncommitted. Git has staged the renames and the removal of the old models.
 
-The older image requests in [art/concepts/phase3b/requests.md](../art/concepts/phase3b/requests.md) remain for the goblins, the background and the female variant.
+- **Names** — The Blender scripts are `phase3b_opus_*.py`. The sources are `*_opus.blend`, and the models are `KnightOpus.fbx`, `DuelistOpus.fbx`, `GoblinBladeOpus.fbx` and `GoblinArcherOpus.fbx` in [Forest/Models](../game/Assets/_Project/Forest/Models). The knight's script and source were renamed with Git from `phase3b_knight.py` and `hunter_knight.blend`, and its geometry is unchanged. Prefabs and materials keep plain names. The pause menu shows the looks as "Knight (Opus)" and "Duelist (Opus)".
+- **Removed** — The old `Hunter.fbx`, `GoblinBlade.fbx` and `GoblinArcher.fbx` and their `.meta` files. Nothing references them any more. The 3A `_blockout.blend` sources remain. [phase3a_blockout.py](../art/blender/phase3a_blockout.py) now builds only the arrow and the props, plus the geometry kit.
+- **Shared module** — [phase3b_opus_common.py](../art/blender/phase3b_opus_common.py) holds the lofting helpers, the hunter skeleton, coat panels, the previews and the export. Each script takes `-- --preview <folder>`.
+- **Duelist** — [phase3b_opus_duelist.py](../art/blender/phase3b_opus_duelist.py) builds 7636 triangles on the knight's skeleton. The legs and hips match the knight's to the millimetre, and the shoulders are 2.5 cm narrower. She wears a wide-brimmed black hat with an ash feather and a cream coat with tan lining. Her coat has front and back tails, a stand collar, a brown capelet with shoulder caps, a baldric, a belt with a brass buckle, a vermilion neckerchief, cuffs and boots. She has a brown ponytail, and her saber and boots are the knight's. New optional joints are `Feather` under `Headwear` and `Ponytail` under `Head`. The model is 1.80 m tall per the sheet, measured at 356.667 px/m.
+- **Goblins** — [phase3b_opus_goblins.py](../art/blender/phase3b_opus_goblins.py) builds both on one lean body.
+  - The body has a bald head with a heavy brow, a hooked nose, yellow eyes, an underbite with fangs and long swept ears, plus a hunched back, clawed hands, bare splayed feet, cloth wraps, a rope belt and a ragged loincloth.
+  - The melee goblin (1.40 m, 7082 triangles) adds a shoulder pad, a strap and a notched cleaver.
+  - The archer (1.36 m, 7970 triangles) adds a quiver of bone arrows, a strap, a bracer and a plain bow. Its nocked arrow is the shared bone arrow.
+  - The joint names and lengths that the goblin posers use are unchanged. New optional joints `Loincloth.Front` and `Loincloth.Back` pivot at the thighs.
+- **Materials** — `DuelistCoat`, `DuelistLining`, `DuelistCapelet`, `DuelistHat`, `DuelistFeather`, `DuelistSkin`, `DuelistHair`, `GoblinOlive`, `GoblinWrap` and `GoblinStrap`, as flat colors from the sheet palette. The cream coat is slightly darker than on the sheet.
+- **Runtime**
+  - [BlockoutPoser](../game/Assets/_Project/Runtime/Presentation/BlockoutPoser.cs) can bind a different model with `Rebind`. It resets the old model's joints to rest first. It also swings optional loincloth flaps with the thighs, like the coat tails.
+  - [HunterPoser](../game/Assets/_Project/Runtime/Presentation/HunterPoser.cs) springs the feather and the ponytail back while running, and up or down in jumps and dodges.
+  - [HunterLook](../game/Assets/_Project/Runtime/Presentation/HunterLook.cs) on the hunter's Visual holds both models, each with its own blade trail. Only the chosen one is active. It saves the choice by name in PlayerPrefs key `AIGC.HunterLook`. `HunterLook.Pinned` lets tests fix a look without saving.
+  - [PauseMenu](../game/Assets/_Project/Runtime/PauseMenu.cs) gains a fourth option, Hunter, shown only when looks exist. It switches the look and keeps the menu open.
+  - Gameplay, colliders, hurtboxes and the archer's muzzle are unchanged.
+- **Integration** — **Tools > AIGC > Forest > Install Opus Character Models** in [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs) is new and can be run again. It refreshed the materials, then replaced the model children of the Hunter, GoblinBlade and GoblinArcher prefabs and rewired the posers, trails, weapon tints and looks. The scene was not touched, since its instances override only root fields. A reseed builds the same setup.
+- **Provenance** — See rows `knight-01`, `duelist-01` and `goblins-01` in the [asset manifest](asset-manifest.md). The sheets were only viewed and measured, never imported, traced or uploaded. Their notes name Dark Souls II and Goblin Slayer characters as inspirations, so the models keep to generic elements. The duelist has no mask.
 
-**Ownership** — Claude Code was the single Unity integrator for both passes, and that role ends with this handoff. The forest paths below belong to Phase 3. At the user's request, ForestEncounter is the startup scene. FirstRoom, CombatRoom, their prefabs and materials are unchanged. The benchmark still measures CombatRoom.
+The older image requests in [art/concepts/phase3b/requests.md](../art/concepts/phase3b/requests.md) remain for the background.
+
+**Ownership** — Claude Code was the single Unity integrator for these passes, and that role ends with this handoff. The forest paths below belong to Phase 3. At the user's request, ForestEncounter is the startup scene. FirstRoom, CombatRoom, their prefabs and materials are unchanged. The benchmark still measures CombatRoom.
 
 ## Phase 3A changes
 
 - **Scene** — The 40-unit room has a road at y = 0, a ledge from x = 26.5 at a height of 1.9, walls at both ends and a fall zone. The melee goblin patrols the road between x = 10.5 and 25.9. The archer stands on the ledge at x = 28.2. Clearing both lights an exit lantern at x = 38.2. Depth layers are one near trunk, mid pines with bare lower trunks, far ridges and three mist bands. The pitchers hang on a rope. Lighting is real time: trilight ambient, moonlight, a rim light and linear fog. There are no bakes. ForestEncounter comes first in the build list, followed by CombatRoom and FirstRoom. Tab or R3 cycles through them in that order.
 - **Camera** — The camera keeps Phase 2 framing: a 10.2-unit view height at the player's plane, 20 units back. It uses a level Cinemachine Follow with Confiner2D, and a Recomposer adds 5° of tilt after confinement. Confiner2D needs a level rig.
-- **Models** — [phase3a_blockout.py](../art/blender/phase3a_blockout.py) builds both goblins, the arrow and the forest props in Blender 5.3.1. Since Phase 3B, [phase3b_knight.py](../art/blender/phase3b_knight.py) builds the hunter. It saves the `.blend` sources under `art/characters/` and `art/environments/forest/` and exports FBX to [Forest/Models](../game/Assets/_Project/Forest/Models).
+- **Models** — [phase3a_blockout.py](../art/blender/phase3a_blockout.py) builds the arrow and the forest props in Blender 5.3.1. Since Phase 3B, the `phase3b_opus_*.py` scripts build the characters. They save the `.blend` sources under `art/characters/` and `art/environments/forest/` and export FBX to [Forest/Models](../game/Assets/_Project/Forest/Models).
   - Characters face +X with their right side toward the camera. Pivots sit at the feet. Joints are named transforms, so a replacement model must keep the joint names and axes. [ForestModelImport](../game/Assets/_Project/Editor/ForestModelImport.cs) sets import options for that folder.
 - **Posers** — The [Presentation](../game/Assets/_Project/Runtime/Presentation) scripts pose the articulated rigs procedurally from gameplay state: gait, jump, three strikes, dodge, hurt, windup, draw and release. Gameplay reads none of them.
   - The gait is driven by distance travelled. The pelvis drops when a foot target is out of reach, so the stance foot stays planted.
@@ -65,7 +74,25 @@ The older image requests in [art/concepts/phase3b/requests.md](../art/concepts/p
 
 All checks ran in batch mode with simulated input in Unity 6000.7.0f1 (URP 17.7.0, Input System 6.7.0, Cinemachine 3).
 
-**Phase 3B knight** — These figures are from the latest run, with the knight in place.
+**Phase 3B Opus pass** — These results are from the latest run, with all four Opus models installed.
+
+- **Blender** — Preview renders laid over the blueprints matched the sheets' proportions in side, front and back views, as a first pass. The duelist preview needed narrower shoulders and a raised jaw. The goblins needed a neck reaching into the head, slimmer ankle wraps and a shorter archer. After the move to the shared module, the knight's previews were identical to before, sample for sample.
+- **Edit Mode** — 66 of 66 passed. New or changed checks:
+  - the coat tails and the loincloths clear the thighs at rest, for all four models;
+  - the duelist has every joint the hunter poser binds, and her legs match the knight's within 1 mm;
+  - the feather sits on the hat and tops the model, the hat crown is at 1.68–1.82 and the ponytail hangs behind and below the head;
+  - the prefabs pose the Opus models, and the Hunter prefab offers both looks, each with its own trail, with only the knight active.
+- **Play Mode** — 46 passed, 0 failed, and 8 explicit capture tests skipped. Every earlier forest, pause-menu and Phase 2 test passed with the new goblins. Two new tests:
+  - switching to the duelist rebinds the poser. She stands on the same ground line, keeps the stance boot planted while running, swings the feather and ponytail, and sweeps the saber through the front during a strike. Switching back restores the knight;
+  - the pause menu's Hunter option switches the look both ways and keeps the menu open.
+- **Captures** — All eight capture tests passed and wrote to `game/Recordings/Phase3A/`. The new `50`–`54` frames show the duelist at spawn, idle both ways, running and striking. `30`, `31`, `40` and `41` show the new goblins' windup, draw, release and knockback.
+  - The duelist reads well. The hat, feather, cream coat and ponytail are clear against the forest.
+  - The goblins read as goblins at game size. The ears, loincloth and quiver separate. The raised cleaver reads more like a plank than a notched blade.
+- **ProjectChecks** passed with the scenes ForestEncounter, CombatRoom and FirstRoom.
+- **Windows build** — `game/Builds/Phase3B/AIGC.exe` was rebuilt with this pass. Its managed code includes `HunterLook`.
+- **Untested** — Nobody has played this build. No real-key smoke test ran, so the Hunter option has not been checked with a mouse or gamepad in the player. Frame pacing with the two hunter models in the scene is unmeasured.
+
+**Phase 3B knight** — These figures are from the knight pass, before the Opus rename.
 
 - **Blender** — Preview renders laid over the blueprints matched the sheet proportions closely in side, front and back. The export reported 8186 triangles.
 - **Edit Mode** — 55 of 55 passed (`game/Logs/EditMode.xml`), including both knight tests.
@@ -138,7 +165,8 @@ All checks ran in batch mode with simulated input in Unity 6000.7.0f1 (URP 17.7.
 - The soil band below the road takes about a quarter of the frame. That comes from the Phase 2 camera height and tilt.
 - The pine canopies are heavy at the top of the frame, and the stone ledge face is still fairly bright.
 - The surcoat is four rigid panels that swing with the thighs, not cloth. A test checks that the panels clear the thighs at rest. Clipping while moving is not measured. In the run, the trailing saber still crosses in front of the surcoat on the camera side. Raise the low guard or carry the blade higher if it bothers the user.
-- The knight uses flat colors with no textures. The steel picks up a blue tint from the sky and fog. The fur collar is built from teardrop tufts and reads as clumps. The pauldron lames flare enough to look frilly up close. Tune these in [phase3b_knight.py](../art/blender/phase3b_knight.py) and in the `Lit(...)` values in [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs). A changed material value needs the `.mat` file edited or deleted and recreated, because Refresh Model Materials only creates missing materials.
+- The knight uses flat colors with no textures. The steel picks up a blue tint from the sky and fog. The fur collar is built from teardrop tufts and reads as clumps. The pauldron lames flare enough to look frilly up close. Tune these in [phase3b_opus_knight.py](../art/blender/phase3b_opus_knight.py) and in the `Lit(...)` values in [ForestEncounterBuilder](../game/Assets/_Project/Editor/ForestEncounterBuilder.cs). A changed material value needs the `.mat` file edited or deleted and recreated, because Refresh Model Materials only creates missing materials.
+- The duelist and the goblins use flat colors too. The duelist's coat tails and the goblins' loincloth flaps are rigid panels that swing with the thighs, as on the knight. The goblins' raised cleaver reads more like a plank than a notched blade at game size. A wider blade or a lighter edge would help.
 - The scene file is about 2.4 MB, because generated meshes are serialized in it.
 
 ## Placeholder requests
@@ -147,9 +175,9 @@ None of these block the Phase 3A gameplay checks. The final column notes the vis
 
 | Asset | Purpose and reference | Views or poses | Size and framing | Transparency | Placeholder | Blocks |
 | --- | --- | --- | --- | --- | --- | --- |
-| Hunter turnaround | Delivered for the male knight as `scratch/art-demo/agy-neon-03/` with its `blender-pack/`. Modelled in `art/characters/hunter/hunter_knight.blend`. `hunter_blockout.blend` is the superseded 3A source | Still open: the female variant with the same joints | Full body, feet on a baseline. The 0.8 × 1.64 collider fits from the boots to the helmet crown, with the crest above | Transparent background | `Forest/Models/Hunter.fbx` is now the knight | Female variant only |
-| Melee goblin sheet | Distinct short-blade enemy. `03-forest-Neon.png` (goblin on the road) | Side facing right at rest and at full windup, plus a front view | Fits a 0.8 × 1.4 collider, with the cleaver extending about 0.55 units | Transparent | `Forest/Models/GoblinBlade.fbx`, `art/characters/goblins/goblin_blade_blockout.blend` | Final enemy silhouette and color against the trunks |
-| Archer goblin sheet | Distinct ranged enemy. `03-forest-Neon.png` (archer on the ledge) | Side facing right at rest, at full draw and at release | Hurtbox about 0.62 × 1.36. Bow about 1 unit tall | Transparent | `Forest/Models/GoblinArcher.fbx`, `art/characters/goblins/goblin_archer_blockout.blend` | Final draw readability at a distance |
+| Hunter turnaround | Delivered for both variants as `scratch/art-demo/agy-neon-03/` with its `blender-pack/`. Modelled in `knight_opus.blend` and `duelist_opus.blend` under `art/characters/hunter/`. `hunter_blockout.blend` is the superseded 3A source | Delivered | Full body, feet on a baseline. The 0.8 × 1.64 collider fits from the boots to the helmet crown, with the crest above | Transparent background | `KnightOpus.fbx` and `DuelistOpus.fbx` | Nothing |
+| Melee goblin sheet | Delivered in agy-neon-03. Modelled in `art/characters/goblins/goblin_blade_opus.blend` | Delivered | Fits a 0.8 × 1.4 collider, with the cleaver extending about 0.55 units | Transparent | `GoblinBladeOpus.fbx` | Nothing. Pose sheets at full windup would still help tune the poser |
+| Archer goblin sheet | Delivered in agy-neon-03. Modelled in `art/characters/goblins/goblin_archer_opus.blend` | Delivered | Hurtbox about 0.62 × 1.36. Bow about 1 unit tall | Transparent | `GoblinArcherOpus.fbx` | Nothing. Draw and release pose sheets would still help tune the poser |
 | Forest background layers | Painterly far ridges, canopy and sky behind the mist. `03-forest-Neon.png` | Separate far, mid and canopy layers | Each strip about 3840 × 1080, covering camera travel over x = 0–40 plus parallax | Alpha on the mid and canopy layers | Pine and ridge props, `MistFar`, `MistMid` and `Sky` materials, `Forest/Meshes/SkyGradient.asset` | Mood match with the reference. Depth separation can be judged now |
 | Ground textures | Road soil, moss lip and rock cut face | Tileable top-down swatches | 1024² each | None | `ForestFloor`, `Dirt`, `Moss`, `MossLip`, `Rock` and `RockShade` materials | Surface detail only |
 | Slash and arrow trail sprites | Strike arcs and arrow trail | Strip textures | About 512 × 128 | Alpha | `BladeTrail` with the `Trail` material | Final hit feel. Readability can be judged now |
@@ -163,14 +191,16 @@ The 3C blacksmith portrait is not needed yet.
 
 ## Next decision
 
-The user plays `game/Builds/Phase3B/AIGC.exe`, which also carries the second review fixes, and judges the following:
+**Art direction research** — [The forest comparison](rendering-study.md) and [concept plate](rendering-study/forest-directions.png) cover retro 2D, pixel actors on a 3D stage and the current rig with painted depth. Documentation only. The proposed next visual check is the same ledge fight with painted distance layers, followed by a pixel knight trial if desired. No style change has been approved or tested in Unity.
 
-- the knight's readability against the forest while running, striking and dodging;
-- the steel tint, the crest, the fur collar and the pauldrons;
-- whether the surcoat or the saber clips in a way that bothers them;
-- the second review fixes: the build opens fullscreen, the Esc / Start menu works with the keyboard, mouse and gamepad, and the bone arrows are easy to follow.
+The user plays `game/Builds/Phase3B/AIGC.exe` with the three updated models and judges the following:
 
-Then the user decides whether to commit this pass. The next options are material tuning, painted textures, the female variant with the same joints, or the goblins.
+- the duelist against the knight (switch with **Esc > Hunter**): hat, feather, ponytail, coat and capelet while running, striking and dodging;
+- both goblins: head, ears, loincloth, whether the cleaver windup and the bow draw still read, and their color against the trunks;
+- whether a coat tail, loincloth, feather or ponytail clips in a way that bothers them;
+- that the Hunter option works with the keyboard, mouse and gamepad, and that the choice survives a restart.
+
+Then the user decides whether to commit this pass. The next options are material tuning, painted textures, cleaver readability, or the background layers.
 
 If the bone is still too faint against the light mist, the options are a larger bone, a dark outline or a short trail. If native fullscreen drops frames, cap the fullscreen render size at 1920×1080.
 

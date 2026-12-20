@@ -193,6 +193,12 @@ namespace AIGC.Tests
             rig.Blade.enabled = false;
             rig.Blade.GetComponent<Rigidbody2D>().constraints = RigidbodyConstraints2D.FreezeAll;
             yield return rig.StandAt(rig.Blade.transform.position.x - 1.05f, 1, 0.05f);
+            yield return StrikeSheet("20_strikes", "21_finisher_active_full");
+        }
+
+        /// <summary>The three-strike chain at its startup, active and recovery marks, on one sheet.</summary>
+        private IEnumerator StrikeSheet(string name, string finisherFrame)
+        {
             var sheet = new Sheet(4, 3, 480, 400);
             for (int strike = 0; strike < 3; strike++)
             {
@@ -210,10 +216,10 @@ namespace AIGC.Tests
                     yield return ForestRig.Until(() => rig.Player.Chain.Idle || rig.Player.Chain.Elapsed >= t, 1f, "Strike stalled");
                     sheet.Add(Grab(), HunterCenter(0.4f) + Vector2.right * 60f * rig.Motor.Facing);
                     if (strike == 2 && i == 1)
-                        Save(frame, "21_finisher_active_full");
+                        Save(frame, finisherFrame);
                 }
             }
-            Save(sheet.Finish(), "20_strikes");
+            Save(sheet.Finish(), name);
         }
 
         [UnityTest]
@@ -378,6 +384,35 @@ namespace AIGC.Tests
             var windowed = GrabAt(1280, 720);
             Save(windowed, "43_bone_arrow_flight_720p");
             Object.Destroy(windowed);
+        }
+
+        [UnityTest]
+        public IEnumerator Capture8DuelistLook()
+        {
+            rig.DefeatBlade();
+            rig.DefeatArcher();
+            Assert.IsTrue(HunterLook.Instance.Select("Duelist (Opus)", false));
+            yield return new WaitForSeconds(0.6f);
+            Save(Grab(), "50_duelist_spawn");
+            var idle = new Sheet(2, 1, 480, 400);
+            idle.Add(frame, HunterCenter());
+            rig.Motor.Face(-1);
+            yield return new WaitForSeconds(0.4f);
+            idle.Add(Grab(), HunterCenter());
+            Save(idle.Finish(), "51_duelist_idle");
+
+            var run = new Sheet(4, 2, 480, 400);
+            rig.Send(null, 1);
+            for (int i = 0; i < 48 && !run.Full; i++)
+            {
+                yield return null;
+                if (i >= 18 && i % 4 == 0)
+                    run.Add(Grab(), HunterCenter());
+            }
+            rig.Send(null);
+            Save(run.Finish(), "52_duelist_run");
+            yield return new WaitForSeconds(0.5f);
+            yield return StrikeSheet("53_duelist_strikes", "54_duelist_finisher_active_full");
         }
     }
 }

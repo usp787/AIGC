@@ -58,6 +58,9 @@ namespace AIGC
         protected float thighLength, shinLength, ankleHeight;
         protected float gaitPhase;
 
+        private readonly List<RigJoint> bound = new();
+        private RigJoint flapFront, flapBack;
+        private float flapFrontAngle, flapFrontVelocity, flapBackAngle, flapBackVelocity;
         private BodyPose blendFrom;
         private float blendElapsed;
         private float blendDuration;
@@ -71,8 +74,25 @@ namespace AIGC
 
         protected virtual string FootJoint => "Foot";
 
-        protected virtual void Awake()
+        protected virtual void Awake() => Bind();
+
+        /// <summary>
+        /// Switches to another model with the same joint names, such as a different hunter look. The previous
+        /// model's joints return to their rest pose, so it can be bound again later, and the next pose snaps.
+        /// </summary>
+        public void Rebind(Transform model)
         {
+            foreach (var joint in bound)
+                joint.Pose(0f);
+            Model = model;
+            Bind();
+            posed = false;
+        }
+
+        /// <summary>Finds the joints under <see cref="Model"/> and measures its rest skeleton.</summary>
+        protected virtual void Bind()
+        {
+            bound.Clear();
             joints = RigMath.Index(Model);
             hips = Joint("Hips");
             spine = Joint("Spine");
@@ -90,6 +110,9 @@ namespace AIGC
             thighL = Joint("Thigh.L");
             shinL = Joint("Shin.L");
             footL = Joint($"{FootJoint}.L");
+            flapFront = OptionalJoint("Loincloth.Front");
+            flapBack = OptionalJoint("Loincloth.Back");
+            flapFrontAngle = flapFrontVelocity = flapBackAngle = flapBackVelocity = 0f;
 
             // Measure the rest skeleton in model space before any posing or mirroring.
             hipsRest = ModelPoint(hips.Transform);
@@ -102,10 +125,37 @@ namespace AIGC
 
         protected RigJoint Joint(string name)
         {
-            var joint = new RigJoint(joints, name);
+            var joint = OptionalJoint(name);
             if (!joint.Exists)
                 Debug.LogWarning($"[AIGC] {name} is missing from {Model.name}.", this);
             return joint;
+        }
+
+        /// <summary>A joint that some models have and others lack, such as a plume. Missing joints pose as no-ops.</summary>
+        protected RigJoint OptionalJoint(string name)
+        {
+            var joint = new RigJoint(joints, name);
+            if (joint.Exists)
+                bound.Add(joint);
+            return joint;
+        }
+
+        /// <summary>
+        /// Swings optional Loincloth.Front and Loincloth.Back flaps, which pivot at the thigh joints: the front stays
+        /// ahead of the leading thigh and the back behind the trailing thigh, springing toward a backward drag.
+        /// </summary>
+        protected void SwingFlaps(float hipBend, float drag, float deltaTime)
+        {
+            if (!flapFront.Exists && !flapBack.Exists)
+                return;
+            float lead = Mathf.Max(ThighAngleR, ThighAngleL);
+            float trail = Mathf.Min(ThighAngleR, ThighAngleL);
+            RigMath.Spring(ref flapFrontAngle, ref flapFrontVelocity, Mathf.Max(lead + 3f, -drag), 8f, deltaTime);
+            RigMath.Spring(ref flapBackAngle, ref flapBackVelocity, Mathf.Min(trail - 3f, -1.5f * drag), 8f, deltaTime);
+            flapFrontAngle = Mathf.Max(flapFrontAngle, lead + 1f);
+            flapBackAngle = Mathf.Min(flapBackAngle, trail - 1f);
+            flapFront.Pose(flapFrontAngle - hipBend);
+            flapBack.Pose(flapBackAngle - hipBend);
         }
 
         protected Transform Find(string name) => joints.TryGetValue(name, out var t) ? t : null;

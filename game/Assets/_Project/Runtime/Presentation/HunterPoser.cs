@@ -6,8 +6,9 @@ namespace AIGC
     /// Procedural poses for the hunter model, driven by the motor and combat state on the parent body. Strike
     /// poses follow the chain's startup, active and recovery times exactly, so the saber is at full extension
     /// during the active window that PlayerCombat uses for hits. The legs use a distance-driven gait with IK, so
-    /// the planted foot does not slide. Coat tails follow the thighs, and an optional scarf tail or helmet crest
-    /// trails behind. Presentation only: the body never moves because of a pose.
+    /// the planted foot does not slide. Coat tails follow the thighs, and optional trailing pieces (a scarf tail,
+    /// a helmet crest, a hat feather or a ponytail) lag behind. Presentation only: the body never moves because of
+    /// a pose.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class HunterPoser : BlockoutPoser
@@ -21,9 +22,9 @@ namespace AIGC
         private PlayerMotor motor;
         private PlayerCombat combat;
         private Rigidbody2D body;
-        private RigJoint coatFront, coatBack, scarfTail, crest;
+        private RigJoint coatFront, coatBack, scarfTail, crest, feather, ponytail;
         private float coatFrontAngle, coatFrontVelocity, coatBackAngle, coatBackVelocity, scarfAngle, scarfVelocity;
-        private float crestAngle, crestVelocity;
+        private float crestAngle, crestVelocity, featherAngle, featherVelocity, ponytailAngle, ponytailVelocity;
         private bool wasGrounded = true;
         private float airTime, landTime = 1f, landImpact, fallSpeed, hurtTime;
         private Action lastAction;
@@ -46,11 +47,30 @@ namespace AIGC
             motor = GetComponentInParent<PlayerMotor>();
             combat = GetComponentInParent<PlayerCombat>();
             body = motor.GetComponent<Rigidbody2D>();
+        }
+
+        /// <summary>Switches to another hunter model and its own blade trail. Both models share the joint names.</summary>
+        public void Rebind(Transform model, BladeTrail trail)
+        {
+            if (Trail != null && Trail != trail)
+                Trail.Emitting = false;
+            Trail = trail;
+            Rebind(model);
+        }
+
+        protected override void Bind()
+        {
+            base.Bind();
             coatFront = Joint("CoatTail.Front");
             coatBack = Joint("CoatTail.Back");
-            // Optional trailing pieces: the Phase 3A hunter had a scarf, the knight has a crest on the helmet.
-            scarfTail = new RigJoint(joints, "ScarfTail");
-            crest = new RigJoint(joints, "Crest");
+            // Optional trailing pieces: the Phase 3A hunter had a scarf, the knight has a crest on the helmet and
+            // the duelist has a feather on the hat and a ponytail.
+            scarfTail = OptionalJoint("ScarfTail");
+            crest = OptionalJoint("Crest");
+            feather = OptionalJoint("Feather");
+            ponytail = OptionalJoint("Ponytail");
+            coatFrontAngle = coatFrontVelocity = coatBackAngle = coatBackVelocity = scarfAngle = scarfVelocity = 0f;
+            crestAngle = crestVelocity = featherAngle = featherVelocity = ponytailAngle = ponytailVelocity = 0f;
             SaberTip = Find("Saber.Tip");
             Headwear = Find("Headwear");
             if (Trail != null)
@@ -336,6 +356,22 @@ namespace AIGC
                 plume = -24f;
             RigMath.Spring(ref crestAngle, ref crestVelocity, plume, 4f, dt);
             crest.Pose(crestAngle);
+
+            // The hat feather points up and back, so positive bends tilt it back. Running sweeps it back, a fall
+            // pushes it up and the head's own tilt is half cancelled.
+            float quill = 14f * k * backDrag - 18f * fall + 10f * rise + 3f * k * Mathf.Sin(Time.time * 16f) - 0.5f * pose.Head;
+            if (action == Action.Dodge)
+                quill = 25f;
+            RigMath.Spring(ref featherAngle, ref featherVelocity, quill, 5f, dt);
+            feather.Pose(featherAngle);
+
+            // The ponytail hangs down and back, so negative bends swing it back and up. The head's tilt is cancelled,
+            // so it keeps hanging while the head nods.
+            float hair = -30f * k * backDrag - 35f * fall + 10f * rise + 4f * k * Mathf.Sin(Time.time * 13f) - pose.Head;
+            if (action == Action.Dodge)
+                hair = -40f;
+            RigMath.Spring(ref ponytailAngle, ref ponytailVelocity, hair, 4.5f, dt);
+            ponytail.Pose(ponytailAngle);
         }
     }
 }

@@ -23,7 +23,7 @@ if ($LASTEXITCODE -ne 0) { throw "Unity exited with code $LASTEXITCODE" }
 
 The Phase 2 Windows build `Builds/Phase2/AIGC.exe` starts in [CombatRoom](Assets/_Project/Scenes/CombatRoom.unity). Later builds start in the forest. Press Tab or R3 once to reach CombatRoom. In the editor, open the scene and press Play. Rebuild the player with **Tools > AIGC > Build Windows Player**.
 
-**Window and pause** — The player starts in borderless fullscreen at the display's native resolution, even if it was last closed in a window. Screen arguments such as `-screen-fullscreen 0` still win. Esc or Start pauses and opens a menu. Choose Windowed, Fullscreen or Quit with the arrow keys or D-pad and Enter or A, or with the mouse. Esc, Start or B resumes. Windowed mode is the largest standard 16:9 window that fits the display. While the menu is open, time stops and gameplay keys do nothing. [PauseMenu](Assets/_Project/Runtime/PauseMenu.cs) and [DisplayModes](Assets/_Project/Runtime/DisplayModes.cs) implement this. In the editor, the window options only close the menu, and Quit leaves Play Mode.
+**Window and pause** — The player starts in borderless fullscreen at the display's native resolution, even if it was last closed in a window. Screen arguments such as `-screen-fullscreen 0` still win. Esc or Start pauses and opens a menu. Choose Windowed, Fullscreen, Hunter or Quit with the arrow keys or D-pad and Enter or A, or with the mouse. Esc, Start or B resumes. Windowed mode is the largest standard 16:9 window that fits the display. While the menu is open, time stops and gameplay keys do nothing. [PauseMenu](Assets/_Project/Runtime/PauseMenu.cs) and [DisplayModes](Assets/_Project/Runtime/DisplayModes.cs) implement this. In the editor, the window options only close the menu, and Quit leaves Play Mode. Hunter appears only in a room whose hunter has more than one look, which is ForestEncounter. It switches the look and keeps the menu open.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ The Phase 2 Windows build `Builds/Phase2/AIGC.exe` starts in [CombatRoom](Assets
 | Dodge | K | East (B / Circle) |
 | Retry the room | R | Select (View) |
 | Switch room | Tab | Right stick press (R3) |
-| Pause menu: Windowed, Fullscreen, Quit | Esc | Start (Menu) |
+| Pause menu: Windowed, Fullscreen, Hunter (forest), Quit | Esc | Start (Menu) |
 | Frame-time overlay | F3 | |
 
 1. **Training** — Strike the dummy. One press makes one strike. Press again during a swing to queue the next hit, up to a three-hit chain. The amber finisher deals double damage and knocks harder. The dummy refills after 1.5 s without hits.
@@ -71,7 +71,7 @@ Only run a deliberate reset after preserving affected work and coordinating with
 
 ## Play ForestEncounter
 
-[ForestEncounter](Assets/_Project/Scenes/ForestEncounter.unity) is the Phase 3A blockout. A hunter fights two goblins on a misty forest road. Since Phase 3B the hunter is the armoured knight. It uses the CombatRoom controls, strikes, dodge, health and retry. It is the first scene in the build list, so the Windows builds `Builds/Phase3B/AIGC.exe` (knight) and `Builds/Phase3A/AIGC.exe` (Phase 3A hunter) start here. Tab or R3 cycles to CombatRoom, then FirstRoom, then back to the forest. In the editor, open the scene and press Play.
+[ForestEncounter](Assets/_Project/Scenes/ForestEncounter.unity) is the Phase 3A blockout. A hunter fights two goblins on a misty forest road. Since Phase 3B the characters are the Opus models: the hunter is the armoured knight or the female duelist, and both goblins follow the agy-neon-03 sheets. Switch the hunter with **Esc > Hunter**. The game remembers the choice. Both looks share one skeleton, collider and set of moves. The hunter uses the CombatRoom controls, strikes, dodge, health and retry. It is the first scene in the build list, so the Windows builds `Builds/Phase3B/AIGC.exe` (knight) and `Builds/Phase3A/AIGC.exe` (Phase 3A hunter) start here. Tab or R3 cycles to CombatRoom, then FirstRoom, then back to the forest. In the editor, open the scene and press Play.
 
 1. **Run and turn** — Start at the left edge. A near trunk passes in front at the start. The mid pines and mist sit behind the road.
 2. **Melee goblin** — From x ≈ 10, the cleaver goblin closes in. It raises its cleaver straight up, which glows orange, for 0.5 s. Then it chops. Dodge through it with K or step back, and punish the recovery with the three-hit chain. The amber third strike lunges. It has 6 health.
@@ -82,11 +82,20 @@ Only run a deliberate reset after preserving affected work and coordinating with
 
 Defeat retries automatically after 1.6 s. A retry reloads the scene, which resets the hunter, camera, goblins and arrows.
 
-- **What to judge** — the knight's silhouette while running, turning and striking: helmet and red crest, fur collar, pauldrons, the split surcoat with its red lining, and the saber. Also check that the armour separates from the misty background, that both windups read without the HUD, and that the near trunk, mid trees and mist separate.
-- **Rig and art** — All characters are articulated models generated in Blender: the knight from [phase3b_knight.py](../art/blender/phase3b_knight.py), the goblins, arrow and props from [phase3a_blockout.py](../art/blender/phase3a_blockout.py). The [Presentation](Assets/_Project/Runtime/Presentation) scripts pose them from gameplay state, and gameplay never reads a pose. To replace a model, keep its pivot at the feet, +X facing, joint names and collider sizes. The [handoff](../docs/handoff.md#placeholder-requests) lists the open art requests.
-  - To regenerate the knight, close the editor and run `blender -b --factory-startup --python art/blender/phase3b_knight.py` from the repository root. Add `-- --preview <folder>` to render side, front and back views at the reference sheets' 379 px per metre instead of exporting.
-  - To regenerate only some Phase 3A models: `blender -b --factory-startup --python art/blender/phase3a_blockout.py -- --only Arrow,GoblinArcher`.
+- **What to judge** — each hunter's silhouette while running, turning and striking. For the knight, the helmet and red crest, fur collar, pauldrons, the split surcoat with its red lining, and the saber. For the duelist, the hat, feather and ponytail, the cream coat and brown capelet. For the goblins, the head, ears and loincloth, and whether the cleaver and bow read at game size. Also check that the characters separate from the misty background, that both windups read without the HUD, and that the near trunk, mid trees and mist separate.
+- **Rig and art** — All characters are articulated models generated in Blender. The Phase 3B scripts and files carry "opus" in their names, so they can be told apart from other tools' versions.
+
+  | Character | Script | Source | Model |
+  | --- | --- | --- | --- |
+  | Knight | [phase3b_opus_knight.py](../art/blender/phase3b_opus_knight.py) | `art/characters/hunter/knight_opus.blend` | `Forest/Models/KnightOpus.fbx` |
+  | Duelist | [phase3b_opus_duelist.py](../art/blender/phase3b_opus_duelist.py) | `art/characters/hunter/duelist_opus.blend` | `Forest/Models/DuelistOpus.fbx` |
+  | Melee and archer goblins | [phase3b_opus_goblins.py](../art/blender/phase3b_opus_goblins.py) | `art/characters/goblins/goblin_blade_opus.blend`, `goblin_archer_opus.blend` | `Forest/Models/GoblinBladeOpus.fbx`, `GoblinArcherOpus.fbx` |
+
+  All three share [phase3b_opus_common.py](../art/blender/phase3b_opus_common.py). The arrow and the props still come from [phase3a_blockout.py](../art/blender/phase3a_blockout.py), which also holds the geometry kit. The [Presentation](Assets/_Project/Runtime/Presentation) scripts pose the models from gameplay state, and gameplay never reads a pose. [HunterLook](Assets/_Project/Runtime/Presentation/HunterLook.cs) switches between the hunter models under one [HunterPoser](Assets/_Project/Runtime/Presentation/HunterPoser.cs). To replace a model, keep its pivot at the feet, +X facing, joint names and collider sizes. The [handoff](../docs/handoff.md#placeholder-requests) lists the open art requests.
+  - To regenerate a character, close the editor and run its script from the repository root, for example `blender -b --factory-startup --python art/blender/phase3b_opus_duelist.py`. Add `-- --preview <folder>` to render side, front and back views at the reference sheets' scale instead of exporting.
+  - To regenerate the arrow or the props only: `blender -b --factory-startup --python art/blender/phase3a_blockout.py -- --only Arrow`.
   - Then run **Tools > AIGC > Forest > Refresh Model Materials**. It creates a missing material for a new material name and remaps the model slots. It leaves existing materials, prefabs and the scene untouched.
+  - **Tools > AIGC > Forest > Install Opus Character Models** refreshes the materials, then puts the Opus models into the Hunter, GoblinBlade and GoblinArcher prefabs. It rewires the posers, blade trails, weapon tints and hunter looks, and leaves the scene and the gameplay components alone. Run it again after renaming or adding a joint that a prefab references.
 - **Review captures** — The explicit [ForestCaptureTests](Assets/_Project/Tests/PlayMode/ForestCaptureTests.cs) write gameplay-scale frames and contact sheets to `Recordings/Phase3A/`, which Git ignores. Run them by name after closing the editor, using `$editor` and `$project` from [Open and verify](#open-and-verify):
 
 ```powershell

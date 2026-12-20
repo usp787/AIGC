@@ -13,21 +13,35 @@ namespace AIGC.Tests
     public class ForestAssetTests
     {
         private const string Models = "Assets/_Project/Forest/Models/";
+        private static readonly string[] Characters = { "KnightOpus", "DuelistOpus", "GoblinBladeOpus", "GoblinArcherOpus" };
 
         private static Dictionary<string, Transform> Load(string model)
         {
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(Models + model + ".fbx");
-            Assert.IsNotNull(asset, $"{model}.fbx is missing. Run art/blender/{(model == "Hunter" ? "phase3b_knight" : "phase3a_blockout")}.py.");
+            Assert.IsNotNull(asset, $"{model}.fbx is missing. Run art/blender/{Script(model)}.py.");
             return RigMath.Index(asset.transform);
         }
 
-        [Test]
-        public void KnightCoatTailsClearTheThighsAtRest()
+        private static string Script(string model) => model switch
         {
-            // HunterPoser swings each tail with the leg that would otherwise hit it, about the thigh pivot. That only
-            // works if, at rest, no part of a tail lies inside a thigh: the front tail ahead of it, the back tail
+            "KnightOpus" => "phase3b_opus_knight",
+            "DuelistOpus" => "phase3b_opus_duelist",
+            "GoblinBladeOpus" or "GoblinArcherOpus" => "phase3b_opus_goblins",
+            _ => "phase3a_blockout"
+        };
+
+        private static string FootJoint(string model) => model.StartsWith("Goblin") ? "Foot" : "Boot";
+
+        [TestCase("KnightOpus", "CoatTail")]
+        [TestCase("DuelistOpus", "CoatTail")]
+        [TestCase("GoblinBladeOpus", "Loincloth")]
+        [TestCase("GoblinArcherOpus", "Loincloth")]
+        public void SkirtFlapsClearTheThighsAtRest(string model, string flap)
+        {
+            // The posers swing each flap with the leg that would otherwise hit it, about the thigh pivot. That only
+            // works if, at rest, no part of a flap lies inside a thigh: the front flap ahead of it, the back flap
             // behind it and both outside it at the sides.
-            var rig = Load("Hunter");
+            var rig = Load(model);
             const float band = 0.02f;
             foreach (var side in new[] { "Thigh.L", "Thigh.R" })
             {
@@ -36,7 +50,7 @@ namespace AIGC.Tests
                 // Thigh radius around its axis, per height band.
                 var thigh = rig[side].GetComponent<MeshFilter>().sharedMesh.vertices.Select(v => rig[side].TransformPoint(v)).ToArray();
                 float ThighRadius(float y) => thigh.Where(p => Mathf.Abs(p.y - y) < band).Select(Radial).DefaultIfEmpty(0f).Max();
-                foreach (var tail in new[] { "CoatTail.Front", "CoatTail.Back" })
+                foreach (var tail in new[] { $"{flap}.Front", $"{flap}.Back" })
                 {
                     float worst = float.PositiveInfinity;
                     foreach (var v in rig[tail].GetComponent<MeshFilter>().sharedMesh.vertices)
@@ -53,15 +67,74 @@ namespace AIGC.Tests
         [Test]
         public void KnightHelmetCarriesTheCrestAndVisor()
         {
-            var rig = Load("Hunter");
+            var rig = Load("KnightOpus");
             var materials = new HashSet<string>(rig["Headwear"].GetComponent<Renderer>().sharedMaterials.Select(m => m.name));
             CollectionAssert.IsSubsetOf(new[] { "KnightSteel", "KnightVisor" }, materials);
             Assert.AreEqual("Headwear", rig["Crest"].parent.name);
             float crestTop = rig["Crest"].GetComponent<Renderer>().bounds.max.y;
-            Assert.AreEqual(rig.Values.SelectMany(t => t.GetComponents<MeshRenderer>()).Max(r => r.bounds.max.y), crestTop, 1e-4f,
-                "The crest is the highest point");
+            Assert.AreEqual(Top(rig), crestTop, 1e-4f, "The crest is the highest point");
             Assert.That(rig["Headwear"].GetComponent<Renderer>().bounds.max.y, Is.InRange(1.68f, 1.78f), "Helmet crown");
         }
+
+        [Test]
+        public void DuelistSharesTheKnightsLegsAndJointNames()
+        {
+            // HunterLook swaps the two models under one HunterPoser and one capsule, so every joint the poser binds
+            // must exist in both, and the legs must match for the feet to stay planted on the same ground line.
+            var knight = Load("KnightOpus");
+            var duelist = Load("DuelistOpus");
+            foreach (var joint in new[] { "Hips", "Spine", "Neck", "Head", "Headwear", "UpperArm.R", "Forearm.R", "Hand.R", "UpperArm.L",
+                         "Forearm.L", "Hand.L", "Saber", "Saber.Tip", "CoatTail.Front", "CoatTail.Back" })
+                Assert.IsTrue(duelist.ContainsKey(joint) && knight.ContainsKey(joint), joint);
+            foreach (var joint in new[] { "Hips", "Thigh.R", "Shin.R", "Boot.R", "Thigh.L", "Shin.L", "Boot.L" })
+                Assert.Less((At(duelist, joint) - At(knight, joint)).magnitude, 1e-3f, joint);
+        }
+
+        [Test]
+        public void DuelistHatCarriesTheFeatherAndThePonytailHangsBehindTheHead()
+        {
+            var rig = Load("DuelistOpus");
+            Assert.AreEqual("Headwear", rig["Feather"].parent.name);
+            Assert.AreEqual("Head", rig["Ponytail"].parent.name);
+            float featherTop = rig["Feather"].GetComponent<Renderer>().bounds.max.y;
+            Assert.AreEqual(Top(rig), featherTop, 1e-4f, "The feather is the highest point");
+            Assert.That(rig["Headwear"].GetComponent<Renderer>().bounds.max.y, Is.InRange(1.68f, 1.82f), "Hat crown");
+            var tail = rig["Ponytail"].GetComponent<Renderer>().bounds;
+            Assert.Less(tail.max.x, At(rig, "Head").x, "The ponytail hangs behind the head");
+            Assert.Less(tail.min.y, At(rig, "Head").y, "The ponytail hangs below the head joint");
+        }
+
+        [TestCase("Hunter", "KnightOpus")]
+        [TestCase("GoblinBlade", "GoblinBladeOpus")]
+        [TestCase("GoblinArcher", "GoblinArcherOpus")]
+        public void PrefabsPoseTheOpusModels(string prefab, string model)
+        {
+            var root = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Forest/Prefabs/{prefab}.prefab");
+            Assert.IsNotNull(root, prefab);
+            var poser = root.GetComponentInChildren<BlockoutPoser>(true);
+            Assert.AreEqual(Models + model + ".fbx", SourcePath(poser.Model), $"{prefab} poser model");
+            Assert.IsTrue(poser.Model.gameObject.activeSelf, $"{prefab} default model is active");
+        }
+
+        [Test]
+        public void HunterPrefabOffersTheKnightAndTheDuelist()
+        {
+            var root = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Forest/Prefabs/Hunter.prefab");
+            var looks = root.GetComponentInChildren<HunterLook>(true);
+            Assert.IsNotNull(looks, "Run Tools > AIGC > Forest > Install Opus Character Models.");
+            CollectionAssert.AreEqual(new[] { "Knight (Opus)", "Duelist (Opus)" }, looks.Looks.Select(l => l.Name));
+            CollectionAssert.AreEqual(new[] { Models + "KnightOpus.fbx", Models + "DuelistOpus.fbx" }, looks.Looks.Select(l => SourcePath(l.Model)));
+            Assert.AreSame(root.GetComponentInChildren<HunterPoser>(true), looks.Poser);
+            Assert.IsFalse(looks.Looks[1].Model.gameObject.activeSelf, "Only the default look is active in the prefab");
+            foreach (var look in looks.Looks)
+                Assert.IsTrue(look.Trail != null && look.Trail.transform.IsChildOf(look.Model), $"{look.Name} has its own blade trail");
+        }
+
+        private static string SourcePath(Transform instance) =>
+            AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(instance.gameObject));
+
+        private static float Top(Dictionary<string, Transform> rig) =>
+            rig.Values.SelectMany(t => t.GetComponents<MeshRenderer>()).Max(r => r.bounds.max.y);
 
         private static Vector3 At(Dictionary<string, Transform> rig, string joint)
         {
@@ -78,13 +151,14 @@ namespace AIGC.Tests
             CollectionAssert.Contains(scenes, FramePacingProbe.BenchmarkScene, "The benchmark loads CombatRoom by name");
         }
 
-        [TestCase("Hunter", 1.7f, 1.95f)]
-        [TestCase("GoblinBlade", 1.0f, 1.45f)]
-        [TestCase("GoblinArcher", 1.1f, 1.5f)]
+        [TestCase("KnightOpus", 1.7f, 1.95f)]
+        [TestCase("DuelistOpus", 1.7f, 1.95f)]
+        [TestCase("GoblinBladeOpus", 1.0f, 1.45f)]
+        [TestCase("GoblinArcherOpus", 1.1f, 1.5f)]
         public void CharacterFacesPlusXWithRightSideTowardCamera(string model, float minHeight, float maxHeight)
         {
             var rig = Load(model);
-            string foot = model == "Hunter" ? "Boot" : "Foot";
+            string foot = FootJoint(model);
             Assert.Greater(At(rig, "Head").y, At(rig, "Spine").y);
             Assert.Greater(At(rig, "Spine").y, At(rig, "Hips").y);
             Assert.Greater(At(rig, "Hips").y, At(rig, $"{foot}.R").y);
@@ -93,8 +167,7 @@ namespace AIGC.Tests
             Assert.Less(At(rig, $"Thigh.R").z, 0f);
             Assert.That(At(rig, $"{foot}.R").y, Is.InRange(0.03f, 0.2f), "Ankles sit just above the ground at Y = 0");
 
-            float top = rig.Values.SelectMany(t => t.GetComponents<MeshRenderer>()).Max(r => r.bounds.max.y);
-            Assert.That(top, Is.InRange(minHeight, maxHeight), "Overall height");
+            Assert.That(Top(rig), Is.InRange(minHeight, maxHeight), "Overall height");
 
             // The posers apply bends on top of the rest rotation about local Z. Identity keeps that axis planar.
             foreach (var joint in new[] { "Hips", "Spine", "Neck", "Head", "UpperArm.R", "Forearm.R", "Hand.R", "Thigh.L", "Shin.L" })
@@ -104,11 +177,14 @@ namespace AIGC.Tests
         [Test]
         public void WeaponsPointForwardFromTheirHands()
         {
-            var hunter = Load("Hunter");
-            Assert.Greater(At(hunter, "Saber.Tip").x - At(hunter, "Hand.R").x, 0.6f, "Saber along +X");
-            var blade = Load("GoblinBlade");
+            foreach (var model in new[] { "KnightOpus", "DuelistOpus" })
+            {
+                var hunter = Load(model);
+                Assert.Greater(At(hunter, "Saber.Tip").x - At(hunter, "Hand.R").x, 0.6f, $"{model} saber along +X");
+            }
+            var blade = Load("GoblinBladeOpus");
             Assert.Greater(At(blade, "Cleaver.Tip").x - At(blade, "Hand.R").x, 0.2f);
-            var archer = Load("GoblinArcher");
+            var archer = Load("GoblinArcherOpus");
             Assert.AreEqual("Hand.L", archer["Bow"].parent.name);
             Assert.AreEqual("Hand.R", archer["NockedArrow"].parent.name);
             Assert.Greater(At(archer, "BowTip.Upper").y, At(archer, "BowTip.Lower").y + 0.8f);
@@ -116,7 +192,7 @@ namespace AIGC.Tests
         }
 
         [TestCase("Arrow", "ArrowBody")]
-        [TestCase("GoblinArcher", "NockedArrow")]
+        [TestCase("GoblinArcherOpus", "NockedArrow")]
         public void ArrowsAreThickPaleBones(string model, string node)
         {
             // A thin wooden arrow was hard to see in the forest, especially in a window. The fired and the nocked
@@ -135,7 +211,7 @@ namespace AIGC.Tests
         [Test]
         public void ImportsUseForestMaterialsAndNoSceneObjects()
         {
-            foreach (var model in new[] { "Hunter", "GoblinBlade", "GoblinArcher", "Arrow", "ForestProps" })
+            foreach (var model in Characters.Concat(new[] { "Arrow", "ForestProps" }))
             {
                 var importer = (ModelImporter)AssetImporter.GetAtPath(Models + model + ".fbx");
                 Assert.IsTrue(importer.bakeAxisConversion, model);
@@ -155,9 +231,10 @@ namespace AIGC.Tests
                 Assert.IsTrue(props.ContainsKey(prop), prop);
         }
 
-        [TestCase("Hunter")]
-        [TestCase("GoblinBlade")]
-        [TestCase("GoblinArcher")]
+        [TestCase("KnightOpus")]
+        [TestCase("DuelistOpus")]
+        [TestCase("GoblinBladeOpus")]
+        [TestCase("GoblinArcherOpus")]
         [TestCase("Arrow")]
         [TestCase("ForestProps")]
         public void EveryNodeKeepsTheModelAxes(string model)

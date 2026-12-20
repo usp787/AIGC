@@ -113,6 +113,101 @@ namespace AIGC.Tests
         }
 
         [UnityTest]
+        public IEnumerator DuelistLookRunsAndStrikesLikeTheKnightAndSwitchesBack()
+        {
+            rig.DefeatBlade();
+            rig.DefeatArcher();
+            var looks = HunterLook.Instance;
+            Assert.IsNotNull(looks, "The forest hunter offers looks");
+            Assert.AreEqual(ForestRig.DefaultLook, looks.Current);
+            var knight = rig.Hunter.Model;
+            yield return new WaitForSeconds(0.3f);
+            float knightBoot = rig.Hunter.RightBoot.position.y;
+
+            Assert.IsTrue(looks.Select("Duelist (Opus)"));
+            yield return new WaitForSeconds(0.3f);
+            var duelist = rig.Hunter.Model;
+            Assert.AreNotSame(knight, duelist);
+            Assert.IsFalse(knight.gameObject.activeInHierarchy, "Only one look shows");
+            Assert.IsTrue(duelist.gameObject.activeInHierarchy);
+            Assert.IsTrue(rig.Hunter.RightBoot.IsChildOf(duelist) && rig.Hunter.SaberTip.IsChildOf(duelist), "The poser drives the duelist");
+            Assert.IsTrue(rig.Hunter.Trail.transform.IsChildOf(duelist), "The duelist has her own blade trail");
+            Assert.AreEqual(knightBoot, rig.Hunter.RightBoot.position.y, 0.01f, "Both looks stand on the same ground line");
+            var joints = RigMath.Index(duelist);
+            Quaternion featherRest = joints["Feather"].localRotation, tailRest = joints["Ponytail"].localRotation;
+
+            // Running keeps the stance boot planted and swings the feather and ponytail.
+            var drifts = new List<float>();
+            Vector3 last = rig.Hunter.RightBoot.position;
+            bool planted = false;
+            rig.Send(null, 1);
+            yield return ForestRig.Until(() => Mathf.Abs(rig.Body.linearVelocity.x) >= rig.Motor.RunSpeed - 0.01f, 0.5f, "No full speed");
+            for (int frame = 0; frame < 45; frame++)
+            {
+                yield return null;
+                var boot = rig.Hunter.RightBoot.position;
+                if (planted && rig.Hunter.RightFootPlanted)
+                    drifts.Add(Mathf.Abs(boot.x - last.x));
+                planted = rig.Hunter.RightFootPlanted;
+                last = boot;
+            }
+            Assert.Greater(Quaternion.Angle(featherRest, joints["Feather"].localRotation), 5f, "The feather sweeps back");
+            Assert.Greater(Quaternion.Angle(tailRest, joints["Ponytail"].localRotation), 10f, "The ponytail swings back");
+            rig.Send(null);
+            Assert.Greater(drifts.Count, 8, "The run should include planted frames");
+            Assert.Less(drifts.Max(), 0.02f, "Stance boot slide");
+            yield return new WaitForSeconds(0.4f);
+
+            // The first strike sweeps the saber through the front, as the knight's does.
+            yield return rig.Tap(Press.Attack);
+            yield return ForestRig.Until(() => rig.Player.Chain.Phase == StrikePhase.Active, 0.4f, "Strike not active");
+            float reach = float.NegativeInfinity;
+            for (int frames = 0; frames < 2 || rig.Player.Chain.Phase == StrikePhase.Active; frames++)
+            {
+                yield return null;
+                reach = Mathf.Max(reach, (rig.Hunter.SaberTip.position.x - rig.Body.position.x) * rig.Motor.Facing);
+            }
+            Assert.Greater(reach, 0.6f, "The saber sweeps through the front during the active window");
+            yield return ForestRig.Until(() => rig.Player.Chain.Idle, 1.5f, "Strike did not finish");
+
+            looks.Cycle();
+            yield return new WaitForSeconds(0.3f);
+            Assert.AreEqual(ForestRig.DefaultLook, looks.Current);
+            Assert.AreSame(knight, rig.Hunter.Model);
+            Assert.IsFalse(duelist.gameObject.activeInHierarchy);
+            Assert.AreEqual(knightBoot, rig.Hunter.RightBoot.position.y, 0.01f, "The knight stands as before");
+        }
+
+        [UnityTest]
+        public IEnumerator PauseMenuSwitchesTheHunterLookAndStaysOpen()
+        {
+            var menu = PauseMenu.Instance;
+            Assert.IsNotNull(menu);
+            var looks = HunterLook.Instance;
+            var knight = rig.Hunter.Model;
+            menu.Open();
+            try
+            {
+                menu.Choose(PauseMenu.Option.Hunter);
+                yield return null;
+                yield return null;
+                Assert.IsTrue(menu.IsOpen, "Switching looks keeps the menu open");
+                Assert.AreEqual("Duelist (Opus)", looks.Current);
+                Assert.AreNotSame(knight, rig.Hunter.Model);
+                Assert.IsTrue(rig.Hunter.Model.gameObject.activeInHierarchy, "The duelist shows behind the paused menu");
+                menu.Choose(PauseMenu.Option.Hunter);
+                yield return null;
+                yield return null;
+                Assert.AreEqual(ForestRig.DefaultLook, looks.Current);
+                Assert.AreSame(knight, rig.Hunter.Model);
+            }
+            finally
+            {
+                menu.Close();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LedgeIsReachableWithOneJump()
         {
             rig.DefeatBlade();
