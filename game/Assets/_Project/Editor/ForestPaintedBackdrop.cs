@@ -21,6 +21,11 @@ namespace AIGC.Editor
         private const string FarTexPath = TextureDir + "/ForestBackdropFarNeon.png";
         private const string PinesTexPath = TextureDir + "/ForestBackdropMidPinesNeon.png";
         private const string DirtTexPath = TextureDir + "/ForestRoadDirtNeon.png";
+        private const string RockTexPath = TextureDir + "/ForestRockNeon.png";
+        private const string MossTexPath = TextureDir + "/ForestMossNeon.png";
+        private const string BarkTexPath = TextureDir + "/ForestBarkNeon.png";
+        private const string NeedlesTexPath = TextureDir + "/ForestNeedlesNeon.png";
+        private const string SoilTexPath = TextureDir + "/ForestSoilNeon.png";
         private const string BackdropNodeName = "Painted backdrop (Neon)";
 
         [MenuItem("Tools/AIGC/Forest/Install Painted Backdrop (Neon)")]
@@ -29,6 +34,12 @@ namespace AIGC.Editor
             ConfigureTexture(FarTexPath, alpha: false, repeat: false, maxSize: 2048);
             ConfigureTexture(PinesTexPath, alpha: true, repeat: false, maxSize: 2048);
             ConfigureTexture(DirtTexPath, alpha: false, repeat: true, maxSize: 1024);
+
+            foreach (var baseTex in new[] { RockTexPath, MossTexPath, BarkTexPath, NeedlesTexPath, SoilTexPath })
+            {
+                ConfigureTexture(baseTex, alpha: false, repeat: true, maxSize: 512);
+                ConfigureNormalMap(NormalPath(baseTex), maxSize: 512);
+            }
 
             var farTex = LoadTexture(FarTexPath);
             var pinesTex = LoadTexture(PinesTexPath);
@@ -39,10 +50,27 @@ namespace AIGC.Editor
             var pinesNearMat = BackdropMaterial("BackdropMidPinesNearNeon", pinesTex, new Color(0.46f, 0.54f, 0.60f, 0.94f), transparent: true);
 
             ApplyRoadDirtTexture(dirtTex);
+            ApplyTriplanarPropTextures();
             BalanceMistMaterials();
             UpdateScene(farMat, pinesFarMat, pinesNearMat);
 
-            Debug.Log("[AIGC] Installed Neon painted forest backdrop and road dirt texture in ForestEncounter.");
+            Debug.Log("[AIGC] Installed Neon painted forest backdrop, prop textures and removed pitchers in ForestEncounter.");
+        }
+
+        private static string NormalPath(string basePath) => basePath.Replace(".png", "_Normal.png");
+
+        private static void ConfigureNormalMap(string path, int maxSize)
+        {
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter ??
+                           throw new InvalidOperationException($"Missing normal map {path}. Run tools/pipeline/generate_forest_prop_textures_neon.py.");
+            bool changed = false;
+            if (importer.textureType != TextureImporterType.NormalMap) { importer.textureType = TextureImporterType.NormalMap; changed = true; }
+            if (importer.wrapMode != TextureWrapMode.Repeat) { importer.wrapMode = TextureWrapMode.Repeat; changed = true; }
+            if (importer.maxTextureSize != maxSize) { importer.maxTextureSize = maxSize; changed = true; }
+            if (!importer.mipmapEnabled) { importer.mipmapEnabled = true; changed = true; }
+            if (importer.anisoLevel < 4) { importer.anisoLevel = 4; changed = true; }
+            if (changed)
+                importer.SaveAndReimport();
         }
 
         private static void ConfigureTexture(string path, bool alpha, bool repeat, int maxSize)
@@ -130,6 +158,57 @@ namespace AIGC.Editor
             AssetDatabase.SaveAssetIfDirty(dirt);
         }
 
+        private static void ApplyTriplanarPropTextures()
+        {
+            var shader = Shader.Find("AIGC/ForestTriplanarLit") ??
+                         throw new InvalidOperationException("Missing AIGC/ForestTriplanarLit shader.");
+            var rockTex = LoadTexture(RockTexPath);
+            var rockNorm = LoadTexture(NormalPath(RockTexPath));
+            var mossTex = LoadTexture(MossTexPath);
+            var mossNorm = LoadTexture(NormalPath(MossTexPath));
+            var barkTex = LoadTexture(BarkTexPath);
+            var barkNorm = LoadTexture(NormalPath(BarkTexPath));
+            var needlesTex = LoadTexture(NeedlesTexPath);
+            var needlesNorm = LoadTexture(NormalPath(NeedlesTexPath));
+            var soilTex = LoadTexture(SoilTexPath);
+            var soilNorm = LoadTexture(NormalPath(SoilTexPath));
+
+            void Apply(string matName, Texture2D albedo, Texture2D normal, float tiling, float bump, float smooth, Color tint)
+            {
+                var mat = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialDir}/{matName}.mat");
+                if (mat == null)
+                    return;
+                if (mat.shader != shader)
+                    mat.shader = shader;
+                mat.SetTexture("_BaseMap", albedo);
+                mat.SetTexture("_BumpMap", normal);
+                mat.SetColor("_BaseColor", tint);
+                mat.SetFloat("_Tiling", tiling);
+                mat.SetFloat("_BumpScale", bump);
+                mat.SetFloat("_Smoothness", smooth);
+                mat.SetFloat("_Metallic", 0f);
+                mat.enableInstancing = true;
+                EditorUtility.SetDirty(mat);
+                AssetDatabase.SaveAssetIfDirty(mat);
+            }
+
+            // Rocks, masonry ledge and buried stones.
+            Apply("Rock", rockTex, rockNorm, 0.55f, 1.0f, 0.14f, new Color(0.92f, 0.95f, 0.97f, 1f));
+            Apply("RockShade", rockTex, rockNorm, 0.70f, 0.9f, 0.10f, new Color(0.48f, 0.47f, 0.46f, 1f));
+            Apply("LedgeCore", rockTex, rockNorm, 0.50f, 0.85f, 0.10f, new Color(0.62f, 0.65f, 0.66f, 1f));
+            // Moss slabs, bright ledge landing lip and grass tufts.
+            Apply("Moss", mossTex, mossNorm, 0.85f, 1.0f, 0.08f, new Color(0.96f, 1.0f, 0.92f, 1f));
+            Apply("MossLip", mossTex, mossNorm, 1.05f, 0.9f, 0.08f, new Color(1.16f, 1.18f, 0.92f, 1f));
+            Apply("Grass", mossTex, mossNorm, 1.25f, 0.7f, 0.08f, new Color(1.06f, 1.12f, 0.90f, 1f));
+            // Modeled pine trunks, dark foreground trunk, roots and pine canopies.
+            Apply("Bark", barkTex, barkNorm, 0.42f, 1.1f, 0.08f, new Color(0.96f, 0.92f, 0.88f, 1f));
+            Apply("BarkDark", barkTex, barkNorm, 0.38f, 1.0f, 0.08f, new Color(0.46f, 0.44f, 0.42f, 1f));
+            Apply("Root", barkTex, barkNorm, 1.05f, 0.9f, 0.08f, new Color(0.95f, 0.90f, 0.84f, 1f));
+            Apply("Needles", needlesTex, needlesNorm, 0.48f, 1.0f, 0.08f, new Color(0.96f, 1.0f, 0.96f, 1f));
+            // Subterranean cut-face earth beneath the road.
+            Apply("Soil", soilTex, soilNorm, 0.42f, 0.9f, 0.05f, new Color(0.95f, 0.93f, 0.91f, 1f));
+        }
+
         private static void BalanceMistMaterials()
         {
             // Lighten the uniform mist sheets so the painted moonlit sky, rays and mountain ridges stay clear,
@@ -176,8 +255,8 @@ namespace AIGC.Editor
                 }
             }
 
-            // Keep only the pitcher-supporting pines (x ~ 16.8 and 23.2), the Pitcher line, and two quiet edge
-            // framing pines (x <= -2 or x >= 39.5) so the painted mid-pines and moonlit valley open up cleanly.
+            // Remove the hanging pitcher line and keep only the two framing mid-road pines (x ~ 16.8 and 23.2) and
+            // edge framing pines (x <= -2 or x >= 39.5) so the painted mid-pines and moonlit valley stay open.
             var midTrees = scenery.Find("Mid trees");
             if (midTrees != null)
             {
@@ -185,7 +264,7 @@ namespace AIGC.Editor
                 {
                     if (child.name == "Pitcher line")
                     {
-                        child.gameObject.SetActive(true);
+                        child.gameObject.SetActive(false);
                         continue;
                     }
                     float x = child.position.x;

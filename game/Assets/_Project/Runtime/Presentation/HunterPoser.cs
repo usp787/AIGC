@@ -179,10 +179,12 @@ namespace AIGC
             {
                 float k = Mathf.Clamp01(speed / motor.RunSpeed);
                 float run = RigMath.Ease(speed / 1.4f);
-                float halfStep = Mathf.Lerp(0.2f, 0.38f, k);
+                // Athletic forward-leaning jog at the same gameplay speed: calmer cadence, compact knee lift,
+                // forward-pitched torso and controlled arm carriage.
+                float halfStep = Mathf.Lerp(0.2f, 0.43f, k);
                 stance = Mathf.Lerp(0.6f, 0.3f, k);
                 AdvanceGait(speed, halfStep, stance, dt);
-                float lift = 0.07f + 0.2f * k;
+                float lift = 0.05f + 0.12f * k;
                 float dir = forward >= 0f ? 1f : -1f;
                 var r = GaitFoot(gaitPhase + 0.5f, halfStep, stance, lift);
                 var l = GaitFoot(gaitPhase, halfStep, stance, lift);
@@ -194,17 +196,17 @@ namespace AIGC
                 LeftFootPlanted = run > 0.99f && InStance(gaitPhase, stance);
 
                 float cycle = gaitPhase * 2f * Mathf.PI;
-                float bob = -Mathf.Cos(2f * cycle - stance * 2f * Mathf.PI) * 0.035f * k;
-                p.Hip = new Vector2(0.02f * k, Mathf.Lerp(p.Hip.y, -0.06f + bob, run));
-                p.HipBend = -4f * k;
-                p.Spine = Mathf.Lerp(p.Spine, -12f, run * k);
-                p.SpineTwist = Mathf.Lerp(p.SpineTwist, 6f * Mathf.Sin(cycle), run * k);
-                p.Head = 5f * k;
-                p.ShoulderR = Mathf.Lerp(p.ShoulderR, -14f + 12f * Mathf.Cos(cycle), run * k);
-                p.ElbowR = Mathf.Lerp(p.ElbowR, 50f, run * k);
-                p.AimRight(Mathf.Lerp(-35f, -150f, run * k));
-                p.ShoulderL = Mathf.Lerp(p.ShoulderL, 10f + 42f * Mathf.Cos(cycle - Mathf.PI), run * k);
-                p.ElbowL = Mathf.Lerp(p.ElbowL, 55f + 25f * Mathf.Cos(cycle - Mathf.PI), run * k);
+                float bob = -Mathf.Cos(2f * cycle - stance * 2f * Mathf.PI) * 0.024f * k;
+                p.Hip = new Vector2(0.055f * k, Mathf.Lerp(p.Hip.y, -0.09f + bob, run));
+                p.HipBend = -8f * k;
+                p.Spine = Mathf.Lerp(p.Spine, -20f, run * k);
+                p.SpineTwist = Mathf.Lerp(p.SpineTwist, 5f * Mathf.Sin(cycle), run * k);
+                p.Head = Mathf.Lerp(p.Head, -4f, run * k);
+                p.ShoulderR = Mathf.Lerp(p.ShoulderR, -22f + 10f * Mathf.Cos(cycle), run * k);
+                p.ElbowR = Mathf.Lerp(p.ElbowR, 42f, run * k);
+                p.AimRight(Mathf.Lerp(-35f, -155f, run * k));
+                p.ShoulderL = Mathf.Lerp(p.ShoulderL, -4f + 26f * Mathf.Cos(cycle - Mathf.PI), run * k);
+                p.ElbowL = Mathf.Lerp(p.ElbowL, 74f + 12f * Mathf.Cos(cycle - Mathf.PI), run * k);
             }
             else
             {
@@ -351,7 +353,7 @@ namespace AIGC
 
             // The plume trails behind the helmet: positive bends lower its tail, negative bends lift it. Running and
             // falling lift it, rising lowers it and the head's own tilt is half cancelled so it lags behind.
-            float plume = -16f * k * backDrag - 20f * fall + 12f * rise + 3f * k * Mathf.Sin(Time.time * 15f) - 0.5f * pose.Head;
+            float plume = -18f * k * backDrag - 20f * fall + 12f * rise + 3f * k * Mathf.Sin(Time.time * 15f) - 0.5f * pose.Head;
             if (action == Action.Dodge)
                 plume = -24f;
             RigMath.Spring(ref crestAngle, ref crestVelocity, plume, 4f, dt);
