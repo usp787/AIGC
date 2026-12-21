@@ -69,6 +69,30 @@ Only run a deliberate reset after preserving affected work and coordinating with
 & 'game\Builds\Phase2\AIGC.exe' -screen-fullscreen 1 -screen-width 1920 -screen-height 1080 -benchmark -benchmark-out "$PWD\game\Logs\FramePacing.txt"
 ```
 
+## Play Phase3E-Stage
+
+Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in [ForestHeroine](Assets/_Project/Scenes/ForestHeroine.unity) with two stage passes. The [controls](#play-combatroom), the [forest fight](#play-forestencounter) and the heroine are unchanged.
+
+- **Edge grass** — overlapping clumps of moss, fern and ivy break up the straight lines at the front and back of the road and the ledge. The lower rows hang over the cut faces. They stay under the feet line and have no colliders.
+- **Lighting** — an [Octopath-style pass](../docs/rendering-study.md#octopath-traveler--scale-light-and-pixel-animation). The five moonlight pools brighten and cast soft shadows while the moon dims a little. Light shafts with slow dust stand behind the road. A campfire sits at the start of the road, outside the cleaver goblin's patrol. During strikes the blade carries a small cool light. The finisher's light is warm white and casts shadows, so it stays distinct from the orange windup. A stage volume adds bloom, split toning and depth of field on the painted distance only.
+- **Compare** — **Esc > Lighting** switches between the stage pass and the original lights and keeps the menu open. The choice lasts until the game quits, including retries. Launch with `-stage-lighting off` to start with the original lights. The grass stays in both.
+
+**Tools > AIGC > Stage > Install stage passes** (`-executeMethod AIGC.Editor.ForestStage.Install`) replaces only the `Scenery/Stage edge grass` and `Scenery/Stage lighting` groups of ForestHeroine and the assets in [Forest/Stage/Generated](Assets/_Project/Forest/Stage/Generated). Authored objects, the Astra group, other scenes and the build list stay as they are. A second run rewrites identical assets and recreates the two groups. `InstallEdgeGrass` and `InstallLighting` run one pass each. The clump atlas comes from `tools/pipeline/build_edge_tufts.py` (see its header). **Tools > AIGC > Stage > Build Windows player** builds `Builds/Phase3E-Stage/AIGC.exe`.
+
+`-testFilter AIGC.Tests.StageCaptureTests` writes each view with the original look, with the grass only and with the full pass to `Recordings/Phase3E-Stage/`, with a strike sheet and close-ups. To measure the pass, run the forest benchmark twice, with and without `-stage-lighting off`. Add `-benchmark-uncapped` to lift the 60 FPS cap for the run, so that the average frame time shows the cost. Each report lists the frames over 25 ms in the whole run, warm-up included, with the events around them.
+
+### Pipeline warmup
+
+On a fresh install or after a driver update, Direct3D 12 builds each pipeline state the first time something draws with it. Without a warmup, a cold run stalled one frame for 88 ms about 11 s into the benchmark. [PipelineWarmup](Assets/_Project/Runtime/Presentation/PipelineWarmup.cs) on the `Stage lighting` group creates the states traced in [Forest/Stage/Warmup](Assets/_Project/Forest/Stage/Warmup) while the room loads. It skips a collection traced for another graphics API or platform, including the editor.
+
+Refresh the trace after you change the room's shaders, materials, lights or render settings. An outdated trace only misses the new states.
+
+1. Run **Tools > AIGC > Stage > Build trace player (development)** (`ForestStage.BuildTrace`). Unity traces only in development builds.
+2. Run `Builds/Phase3E-Stage-Trace/AIGC.exe -benchmark-forest -benchmark-seconds 30 -benchmark-trace <file>.graphicsstate`.
+3. Replace `Forest/Stage/Warmup/ForestHeroine-D3D12.graphicsstate` with that file, then run `ForestStage.InstallLighting` and rebuild the player.
+
+To check a cold start, copy the player folder to a new path and run the benchmark there. On the RTX 4060 test machine, a new path started with a cold Direct3D 12 cache, while Direct3D 11 (`-force-d3d11`) stayed warm.
+
 ## Play Phase3D-Heroine
 
 Run `Builds/Phase3D-Heroine/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. [ForestHeroine](Assets/_Project/Scenes/ForestHeroine.unity) starts directly in the Astra forest with the new UV-textured female protagonist (after Plate C). The [controls](#play-combatroom) and [forest fight](#play-forestencounter) are unchanged; her single-look setup ensures legacy saved Knight/Duelist choices never override her without erasing `PlayerPrefs`. Tab cycles to CombatRoom, FirstRoom, then back to ForestHeroine. The earlier Astra build remains at `Builds/Phase3C-Astra/AIGC.exe`.

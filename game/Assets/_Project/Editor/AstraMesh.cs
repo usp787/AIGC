@@ -59,9 +59,9 @@ namespace AIGC.Editor
             }
         }
 
-        public MeshRenderer Save(Transform parent, string name, Material material, bool shadows=true)
+        public MeshRenderer Save(Transform parent, string name, Material material, bool shadows=true, string folder=null)
         {
-            var path = $"{AstraForest.Output}/{name}.asset";
+            var path = $"{folder ?? AstraForest.Output}/{name}.asset";
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (!mesh)
             {

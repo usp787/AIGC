@@ -1,6 +1,6 @@
 {
     "name": "AIGC.EditMode",
-    "references": ["AIGC.Gameplay", "Unity.InputSystem"],
+    "references": ["AIGC.Gameplay", "Unity.InputSystem", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
     "includePlatforms": ["Editor"],
     "optionalUnityReferences": ["TestAssemblies"]
 }

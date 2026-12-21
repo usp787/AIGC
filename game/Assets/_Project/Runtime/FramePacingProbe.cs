@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Layouts;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace AIGC
@@ -20,6 +21,10 @@ namespace AIGC
     /// player runs the combat benchmark: it loads CombatRoom whatever the startup scene is, drives a virtual gamepad
     /// in the last arena, records unscaled frame times after a warm-up, writes a report and quits. Optional:
     /// -benchmark-warmup, -benchmark-seconds and -benchmark-out. Use -benchmark-forest for ForestAstra.
+    /// -benchmark-uncapped lifts the 60 FPS cap for the run, so frame times show the cost of a change, not the cap.
+    /// The report also lists every frame over 25 ms in the whole run with the gameplay events around it.
+    /// -benchmark-trace followed by a file path saves every pipeline state the run draws with, as a collection for
+    /// PipelineWarmup. Unity traces only in development players.
     /// </summary>
     public sealed class FramePacingProbe : MonoBehaviour
     {
@@ -37,9 +42,12 @@ namespace AIGC
 
         private bool benchmark;
         private bool benchmarkForest;
+        private bool uncapped;
         private float warmup = 5f;
         private float duration = 20f;
         private string output;
+        private string traceOutput;
+        private GraphicsStateCollection trace;
         private float started = -1f;
         private bool lostFocus;
         private bool focusedAtStart;
@@ -47,6 +55,15 @@ namespace AIGC
         private CombatRoom room;
         private int shots;
         private int dodges;
+
+        // Hitch trace for the whole run, warm-up included, so a first-use cost shows up wherever it lands.
+        private const float SpikeSeconds = 0.025f;
+        private const int MaxSpikes = 24;
+        private readonly List<string> spikes = new();
+        private readonly StringBuilder events = new();
+        private string previousEvents = "";
+        private int spikeCount;
+        private int seenStrikes, seenDodges, seenHitsTaken, seenEnemyHits, seenShots, seenCollections;
 
         private void Awake()
         {
@@ -57,9 +74,11 @@ namespace AIGC
                 {
                     case "-benchmark": benchmark = true; break;
                     case "-benchmark-forest": benchmark = true; benchmarkForest = true; benchmarkScene = "ForestAstra"; break;
+                    case "-benchmark-uncapped": uncapped = true; break;
                     case "-benchmark-warmup": warmup = ParseSeconds(args, ++i, warmup); break;
                     case "-benchmark-seconds": duration = ParseSeconds(args, ++i, duration); break;
                     case "-benchmark-out": if (i + 1 < args.Length) output = args[++i]; break;
+                    case "-benchmark-trace": if (i + 1 < args.Length) traceOutput = args[++i]; break;
                 }
             }
             if (benchmark)
@@ -95,6 +114,23 @@ namespace AIGC
                 return;
             }
             room.BeginBenchmark();
+            if (uncapped)
+            {
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = -1;
+            }
+            if (!string.IsNullOrEmpty(traceOutput))
+            {
+                // Record every pipeline state the run draws with, from the room's first frame, for PipelineWarmup.
+                if (!Debug.isDebugBuild)
+                    Debug.LogWarning("[AIGC] Unity traces pipeline states only in development players. Use ForestStage.BuildTrace.");
+                trace = new GraphicsStateCollection();
+                if (!trace.BeginTrace())
+                {
+                    Debug.LogError("[AIGC] Pipeline state tracing is not available in this player.");
+                    trace = null;
+                }
+            }
             room.Player.DodgeStarted += () => dodges++;
             foreach (var encounter in room.Encounters)
             {
@@ -140,6 +176,7 @@ namespace AIGC
         private void RunBenchmark(float dt)
         {
             float t = Time.unscaledTime - started;
+            TraceSpike(t, dt);
             DriveBot(t);
             if (t < warmup)
                 return;
@@ -154,6 +191,44 @@ namespace AIGC
             started = -1f;
             Report();
             Application.Quit();
+        }
+
+        /// <summary>
+        /// Records each frame over 25 ms with the gameplay events seen since the last frame and the frame before,
+        /// because a slow frame usually renders what the previous update started.
+        /// </summary>
+        private void TraceSpike(float t, float dt)
+        {
+            events.Clear();
+            Note(room.Player.Chain.Started, ref seenStrikes, "strike");
+            Note(dodges, ref seenDodges, "dodge");
+            Note(room.Player.Health.HitsTaken, ref seenHitsTaken, "hurt");
+            Note(EnemyHits(), ref seenEnemyHits, "enemyhit");
+            Note(shots, ref seenShots, "shot");
+            Note(GC.CollectionCount(0), ref seenCollections, "gc");
+            string now = events.ToString();
+            if (dt > SpikeSeconds && t > 0f)
+            {
+                spikeCount++;
+                if (spikes.Count < MaxSpikes)
+                {
+                    spikes.Add(string.Format(CultureInfo.InvariantCulture, "{0}{1:0.00}s={2:0.0}ms strike{3} events[{4}|{5}]",
+                        t < warmup ? "warmup@" : "@", t, dt * 1000f, room.Player.Chain.Index + 1, previousEvents, now));
+                }
+            }
+            previousEvents = now;
+        }
+
+        private void Note(int value, ref int seen, string label)
+        {
+            if (value == seen)
+                return;
+            if (events.Length > 0)
+                events.Append(' ');
+            events.Append(label);
+            if (room.Player.Chain.IsFinisher && label == "strike")
+                events.Append("3");
+            seen = value;
         }
 
         private void DriveBot(float t)
@@ -173,6 +248,15 @@ namespace AIGC
         {
             var stats = Stats.From(samples.ToArray(), samples.Count);
             var display = Screen.currentResolution;
+            string traced = "off";
+            if (trace != null)
+            {
+                trace.EndTrace();
+                traced = trace.SaveToFile(traceOutput)
+                    ? $"{traceOutput} variants={trace.variantCount} states={trace.totalGraphicsStateCount}"
+                    : $"failed to save {traceOutput}";
+            }
+            var warmer = FindAnyObjectByType<PipelineWarmup>();
             var text = new StringBuilder()
                 .AppendLine("AIGC frame pacing benchmark")
                 .AppendLine($"utc={DateTime.UtcNow:O} unity={Application.unityVersion} development={Debug.isDebugBuild}")
@@ -185,6 +269,8 @@ namespace AIGC
                 .AppendLine($"combat_whole_run strikes={room.Player.Chain.Started} dodges={dodges} player_hits_taken={room.Player.Health.HitsTaken} " +
                             $"enemy_hits_taken={EnemyHits()} shots_fired={shots}")
                 .AppendLine(stats.ToString())
+                .AppendLine($"spikes_over_25ms_whole_run={spikeCount} {string.Join(", ", spikes)}")
+                .AppendLine($"pso_warmed={(warmer != null ? warmer.Warmed : 0)} pso_trace={traced}")
                 .ToString();
             string path = string.IsNullOrEmpty(output) ? Path.Combine(Application.persistentDataPath, "frame-pacing.txt") : output;
             File.WriteAllText(path, text);

@@ -10,16 +10,17 @@ using UnityEngine.UI;
 namespace AIGC
 {
     /// <summary>
-    /// Esc or Start pauses the game and opens a menu with the options windowed, fullscreen, hunter and quit. The hunter
-    /// option switches the hunter's look and keeps the menu open; it only shows in a room with more than one look. Esc,
-    /// Start or the UI cancel button (B) resumes. While the menu is open, time stops and every other Player action is
+    /// Esc or Start pauses the game and opens a menu with the options windowed, fullscreen, hunter, lighting and quit.
+    /// The hunter option switches the hunter's look and keeps the menu open; it only shows in a room with more than one
+    /// look. The lighting option switches a stage lighting pass on or off the same way; it only shows in a room with
+    /// one. Esc, Start or the UI cancel button (B) resumes. While the menu is open, time stops and every other Player action is
     /// disabled, so the key that confirms an option cannot also attack, jump or dodge. Built at runtime on the session
     /// object.
     /// </summary>
     public sealed class PauseMenu : MonoBehaviour
     {
         public const string PauseAction = "Player/Pause";
-        public enum Option { Windowed, Fullscreen, Hunter, Quit }
+        public enum Option { Windowed, Fullscreen, Hunter, Lighting, Quit }
 
         private static readonly Color Normal = new(0.15f, 0.18f, 0.24f, 0.96f);
         private static readonly Color Selected = new(0.72f, 0.53f, 0.24f, 1f);
@@ -121,16 +122,27 @@ namespace AIGC
         }
 
         private static bool HasLooks => HunterLook.Instance != null && HunterLook.Instance.Looks.Length > 1;
+        private static bool HasStageLighting => StageLighting.Instance != null;
 
-        /// <summary>Shows the hunter option only when there is a look to switch to, and stacks the visible buttons.</summary>
+        /// <summary>
+        /// Shows the hunter and lighting options only when there is something to switch, and stacks the visible buttons.
+        /// </summary>
         private void Layout()
         {
             bool looks = HasLooks;
-            var hunter = buttons[(int)Option.Hunter];
-            hunter.gameObject.SetActive(looks);
+            buttons[(int)Option.Hunter].gameObject.SetActive(looks);
             if (looks)
                 labels[(int)Option.Hunter].text = $"Hunter:  {HunterLook.Instance.Current}";
-            int count = looks ? buttons.Length : buttons.Length - 1;
+            bool lighting = HasStageLighting;
+            buttons[(int)Option.Lighting].gameObject.SetActive(lighting);
+            if (lighting)
+                labels[(int)Option.Lighting].text = StageLighting.Instance.On ? "Lighting:  Stage pass" : "Lighting:  Original";
+            int count = 0;
+            foreach (var button in buttons)
+            {
+                if (button.gameObject.activeSelf)
+                    count++;
+            }
             float spacing = 95f;
             float top = (count - 1) * spacing / 2f - 20f;
             int row = 0;
@@ -192,6 +204,12 @@ namespace AIGC
                     // Stays open, so the player can look at the hunter behind the dim and switch again.
                     if (HunterLook.Instance != null)
                         HunterLook.Instance.Cycle();
+                    Layout();
+                    break;
+                case Option.Lighting:
+                    // Stays open, so both looks can be compared behind the dim.
+                    if (StageLighting.Instance != null)
+                        StageLighting.Instance.Toggle();
                     Layout();
                     break;
                 default:

@@ -238,9 +238,11 @@ namespace AIGC.Editor
         }
 
         // A narrow, level strip at Z=0 matches the XY collider. Shape the shoulders outside it.
-        static float Wave(float x) => Mathf.PerlinNoise(x*.86f,12.4f)-.5f;
-        static float Front(float x, bool ledge) => (ledge ? -1.18f : -1.52f) + .29f*Wave(x);
-        static float Shade(float x) => .64f+.7f*Mathf.PerlinNoise(x*.56f,1.5f)+.19f*Mathf.Sin(x*1.34f);
+        // ForestStage reads the same curves to dress the edges in ForestHeroine.
+        internal static float Wave(float x) => Mathf.PerlinNoise(x*.86f,12.4f)-.5f;
+        internal static float Front(float x, bool ledge) => (ledge ? -1.18f : -1.52f) + .29f*Wave(x);
+        internal static float Shade(float x) => .64f+.7f*Mathf.PerlinNoise(x*.56f,1.5f)+.19f*Mathf.Sin(x*1.34f);
+        internal const float LedgeLip = Lip, LedgeTop = Top;
 
         void Bank(Transform root, bool ledge)
         {

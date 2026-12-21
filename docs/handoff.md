@@ -1,5 +1,23 @@
 # Development handoff
 
+## Phase 3E stage pass — edge grass, HD-2D lighting and pipeline warmup (accepted in playtest)
+
+**Build: `game/Builds/Phase3E-Stage/AIGC.exe`**, starting in [ForestHeroine](../game/Assets/_Project/Scenes/ForestHeroine.unity). The user played it on 2026-12-21 and accepted the grass and lighting. Steps to play, compare and regenerate are in the [game README](../game/README.md#play-phase3e-stage). Claude Code was the Unity integrator and releases ownership here.
+
+- **Edge grass** — [ForestStage](../game/Assets/_Project/Editor/ForestStage.cs) `InstallEdgeGrass` lays overlapping clumps from [EdgeTufts.png](../game/Assets/_Project/Forest/Stage/EdgeTufts.png) along the road lip, the ledge lip and both rear edges, with ivy over the cut faces. The atlas is cut from the Astra verge strip by [build_edge_tufts.py](../tools/pipeline/build_edge_tufts.py). Crowns and soil bands vary, so no new straight line forms. Clumps stay under the feet line and off the cliff face at x 26.5, with no colliders or shadows.
+- **Lighting** — `InstallLighting` builds `Scenery/Stage lighting`: soft shadows on the five canopy pools, a dimmer moon, moon shafts and dust behind the play plane, a campfire at x 6.2, the [StrikeLight](../game/Assets/_Project/Runtime/Presentation/StrikeLight.cs) and a stage volume with bloom, split toning and far-only depth of field. The finisher light is warm white and stays clear of the cleaver's orange telegraph. [StageLighting](../game/Assets/_Project/Runtime/Presentation/StageLighting.cs) switches the pass from **Esc > Lighting** or with `-stage-lighting off`.
+- **Hitch fix** — A cold Direct3D 12 run stalled one frame for 88 ms at 10.8 s of the benchmark, while the pipeline state for a draw was built. The stall was reproduced three times and is gone on warm runs. [PipelineWarmup](../game/Assets/_Project/Runtime/Presentation/PipelineWarmup.cs) creates 85 traced states ([Warmup](../game/Assets/_Project/Forest/Stage/Warmup)) while the room loads. A cold run from a fresh folder then peaked at 17.4 ms, and its load took about 0.2 s longer. A first-ever Direct3D 11 run stalled 54 ms on the first finisher. That path has no trace, and Direct3D 11 is not the default API. [FramePacingProbe](../game/Assets/_Project/Runtime/FramePacingProbe.cs) now lists the spikes in each report and saves a trace with `-benchmark-trace` from the development player built by `ForestStage.BuildTrace`.
+- **Modeling research** — [character-modeling-ai.md](character-modeling-ai.md) explains why the heroine reads as a toy (rigid parts, no skinned mesh). It recommends an AI sculpt with local retopology and skinning onto the current joint names. A pilot needs the user's approval for uploads and spending. Colab with AI Pro gives 200 compute units a month, not a week.
+- **Isolation** — Only ForestHeroine changed. The stage groups are new, and the Scenery child list is the only change to existing objects. Other scenes have no dependency on Forest/Stage, as an Edit Mode test checks. Two installs in a row produce byte-identical generated assets.
+- **Verification**
+  - Edit Mode, 83 of 83 (`game/Logs/StageEditMode2.xml`).
+  - Play Mode, 54 passed with 12 explicit captures skipped (`StagePlayMode2.xml`).
+  - Captures and forest cases with `-astra`, 18 of 18 (`StageCaptureAstra.xml`). Captures are in `game/Recordings/Phase3E-Stage/`.
+  - Build passed (`BuildPhase3EStage5.log`).
+  - Performance on an RTX 4060 Laptop, Direct3D 12, 1920×1080 window: 60 FPS capped with the pass on or off. Uncapped, frames took 2.85 ms with the pass and 2.42 ms without. Reports are `game/Logs/StageBenchmark-*.txt`.
+- **Untested** — Physical gamepad, native fullscreen and GPU utilization. nvidia-smi logging produced no samples. Also untested: the warmup on other GPUs or drivers, and states that the bot never reaches (retry, defeat, lantern, lighting off).
+- **Next check** — Decide on the modeling pilot and its route. Retrace after any change to the room's shaders or render settings.
+
 ## Phase 3D playable heroine — unarmed/armed locomotion, flourish-sheathe & blank face (ready for user playtest)
 
 **Playable Windows build: `game/Builds/Phase3D-Heroine/AIGC.exe`** (launching directly into [ForestHeroine](../game/Assets/_Project/Scenes/ForestHeroine.unity); `game/Builds/Phase3C-Astra/AIGC.exe` and legacy scenes/prefabs remain intact). Antigravity releases Unity integration ownership here.

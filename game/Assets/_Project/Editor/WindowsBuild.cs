@@ -20,14 +20,14 @@ namespace AIGC.Editor
             BuildScenes(EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray(), path);
         }
 
-        internal static void BuildScenes(string[] scenes, string path)
+        internal static void BuildScenes(string[] scenes, string path, BuildOptions extra = BuildOptions.None)
         {
             var options = new BuildPlayerOptions
             {
                 scenes = scenes,
                 locationPathName = path,
                 target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.None
+                options = extra
             };
             var summary = BuildPipeline.BuildPlayer(options).summary;
             if (summary.result != BuildResult.Succeeded)
