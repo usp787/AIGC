@@ -12,8 +12,8 @@ namespace AIGC.Editor
     /// <summary>
     /// Isolated Phase 3D heroine integration and Windows build entry.
     /// Configures Heroine.fbx + UV-mapped sRGB/Linear textures + AIGC/Heroine Surface materials under
-    /// Assets/_Project/Forest/Heroine/, builds Heroine.prefab (single look so legacy PlayerPrefs cannot restore
-    /// Knight/Duelist), seeds ForestHeroine.unity once from the saved ForestAstra.unity without touching existing
+    /// Assets/_Project/Forest/Heroine/, builds Heroine.prefab (heroine looks only, so legacy PlayerPrefs cannot restore
+    /// Knight/Duelist; the <see cref="HeroineSculpt"/> look comes first when its assets are present), seeds ForestHeroine.unity once from the saved ForestAstra.unity without touching existing
     /// scenes, prefabs, Astra/Generated assets or EditorBuildSettings, and builds Builds/Phase3D-Heroine/AIGC.exe.
     /// </summary>
     public static class HeroineForest
@@ -225,7 +225,7 @@ namespace AIGC.Editor
             poser.Model = modelInstance.transform;
             poser.Trail = trail;
 
-            // Single look so PlayerPrefs from Knight/Duelist can never override her, without erasing PlayerPrefs.
+            // Heroine looks only, so PlayerPrefs from Knight/Duelist can never override her, without erasing PlayerPrefs.
             var look = visual.GetComponent<HunterLook>();
             if (look == null)
                 look = visual.gameObject.AddComponent<HunterLook>();
@@ -234,6 +234,13 @@ namespace AIGC.Editor
             {
                 new HunterLook.Look { Name = LookName, Model = modelInstance.transform, Trail = trail }
             };
+            // The AI-sculpted look becomes the first and default look when its assets are installed.
+            if (HeroineSculpt.Available)
+            {
+                HeroineSculpt.ConfigureImports();
+                HeroineSculpt.BuildMaterial();
+                HeroineSculpt.AddLook(visual);
+            }
 
             var feedback = root.GetComponent<CombatFeedback>();
             feedback.VisualRoot = visual;

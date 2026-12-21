@@ -47,7 +47,7 @@ The local laptop GPU suits shape-only tests: TripoSR, TripoSG and Hunyuan3D-2/2m
 - **200 compute units a month, not a week** ([Google One help](https://support.google.com/googleone/answer/14534406?hl=en), [Colab FAQ](https://research.google.com/colaboratory/faq.html)). Units expire after 90 days. Eligibility depends on the country of the account. The help page lists 66 countries.
 - Google publishes no burn rates. Third-party measurements from December 2026 give about 10–15 units an hour for an A100, 3–5 for an L4 and 1.5–2 for a T4. 200 units therefore buy roughly 13–19 A100 hours.
 - Units are spent while a runtime is allocated, even when it is idle. AI Pro has no background execution. The FAQ forbids connecting to remote proxies, so run inference from notebook cells, write meshes to Drive and download them, rather than tunnelling a web UI.
-- The Colab CLI runs on Linux and macOS only, not on this Windows machine.
+- The Colab CLI is documented for Linux and macOS only. Version 0.8.1 still works from Git Bash on this Windows machine, with the adjustments in [tools/colab](../tools/colab/README.md).
 
 ## Proposed pilot
 
@@ -57,6 +57,15 @@ The local laptop GPU suits shape-only tests: TripoSR, TripoSG and Hunyuan3D-2/2m
 4. **Finish one** — retopologize the winner to 15–30k triangles, bake, paint over the texture and skin it to our joint names. Import it as a `SkinnedMeshRenderer` under the existing poser. Then rerun the heroine Play Mode tests and captures and the 1080p benchmark.
 
 **Needs the user's go-ahead before it starts.** Uploading the turnaround or Plate C to Colab or a vendor, spending compute units or credits, and accepting a vendor's terms are all decisions for the user under [AGENTS.md](../AGENTS.md#implementation). Record any generated mesh in the [asset manifest](asset-manifest.md) with its model, licence and inputs.
+
+## Pilot result (2026-12-21)
+
+The user approved uploading H01 to Colab and spending compute units on an L4 or G4, with an A100 only after a report. Paid vendors were not approved.
+
+- **Hunyuan3D-2mv and Hunyuan3D-2 paint on a Colab L4** ran on the existing H01 turnaround, with no new inputs. An L4 was enough: the shape peaked at about 7 GB and the paint at 10.3 GB. The pilot used 1.88 compute units in total. TRELLIS.2 and Pixal3D were not tried.
+- **At game size** the sculpt reads as a person, not a toy. It has a real face, a draped capelet, a quilted tunic, a belt and pouch, and boot cuffs. The flaws: the long ponytail became a short curled mass, the face texture has seam marks, and there is no normal map yet.
+- **Finish.** Instead of retopology, [rig_ai_heroine.py](../tools/blender/rig_ai_heroine.py) reduced the mesh to 40,000 triangles and skinned it to our joint names. Under the existing poser, the moves needed no code change. In game it is the default look, **Heroine sculpt (AI)**, and the original stays one menu entry away.
+- **Records.** The heroine Play Mode tests, captures and 1080p benchmark ran again, and the benchmark held 60 FPS with 18.5 ms at worst. The [sculpt README](../art/characters/heroine/ai-sculpt/README.md) and the [asset manifest](asset-manifest.md) record the inputs, models and licence.
 
 ## Sources
 

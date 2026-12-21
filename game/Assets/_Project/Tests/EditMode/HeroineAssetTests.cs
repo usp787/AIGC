@@ -16,6 +16,10 @@ namespace AIGC.Tests
         private const string PrefabPath = "Assets/_Project/Forest/Heroine/Heroine.prefab";
         private const string ScenePath = "Assets/_Project/Scenes/ForestHeroine.unity";
         private const string MaterialsPrefix = "Assets/_Project/Forest/Heroine/Materials/";
+        private const string SculptPath = "Assets/_Project/Forest/Heroine/Sculpt/HeroineSculpt.fbx";
+        private const string SculptMaterialPath = "Assets/_Project/Forest/Heroine/Sculpt/HeroineSculpt.mat";
+        private const string SculptLook = "Heroine sculpt (AI)";
+        private const string OriginalLook = "Princess (Phase 3D)";
 
         private static Dictionary<string, Transform> LoadHeroine()
         {
@@ -179,9 +183,16 @@ namespace AIGC.Tests
 
             var look = prefab.GetComponentInChildren<HunterLook>(true);
             Assert.IsNotNull(look);
-            Assert.AreEqual(1, look.Looks.Length, "Single look prevents legacy PlayerPrefs from restoring Knight/Duelist");
-            Assert.AreEqual("Princess (Phase 3D)", look.Looks[0].Name);
-            Assert.IsNotNull(look.Looks[0].Trail);
+            // Heroine looks only, so legacy PlayerPrefs cannot restore Knight/Duelist. The sculpt is the default.
+            CollectionAssert.AreEqual(new[] { SculptLook, OriginalLook }, look.Looks.Select(l => l.Name));
+            foreach (var l in look.Looks)
+            {
+                Assert.IsNotNull(l.Trail, l.Name);
+                Assert.IsTrue(l.Trail.transform.IsChildOf(l.Model), $"{l.Name} trail belongs to its model");
+            }
+            Assert.IsTrue(look.Looks[0].Model.gameObject.activeSelf, "The default look is active in the prefab");
+            Assert.IsFalse(look.Looks[1].Model.gameObject.activeSelf, "Only the default look is active in the prefab");
+            Assert.AreEqual(look.Looks[0].Model, prefab.GetComponentInChildren<HunterPoser>(true).Model);
 
             Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath), "ForestHeroine.unity missing");
             Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/_Project/Scenes/ForestAstra.unity"), "ForestAstra preserved");
@@ -190,6 +201,95 @@ namespace AIGC.Tests
             // Shared EditorBuildSettings still starts in ForestEncounter and never silently adds ForestHeroine.
             var buildScenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToList();
             Assert.AreEqual("Assets/_Project/Scenes/ForestEncounter.unity", buildScenes.FirstOrDefault());
+        }
+
+        [Test]
+        public void HeroineSculptBonesSitOnTheHeroineJointsWithoutRotation()
+        {
+            var sculpt = AssetDatabase.LoadAssetAtPath<GameObject>(SculptPath);
+            Assert.IsNotNull(sculpt, $"{SculptPath} is missing.");
+            var skin = sculpt.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            Assert.IsNotNull(skin, "The sculpt holds one skinned mesh");
+            var heroine = LoadHeroine();
+
+            var names = skin.bones.Select(b => b.name).ToArray();
+            CollectionAssert.IsSubsetOf(new[] { "Hips", "Spine", "Neck", "Head", "UpperArm.R", "Forearm.R", "Hand.R",
+                "UpperArm.L", "Forearm.L", "Hand.L", "Thigh.R", "Shin.R", "Boot.R", "Thigh.L", "Shin.L", "Boot.L" }, names);
+            var root = sculpt.transform;
+            foreach (var bone in skin.bones)
+            {
+                Assert.IsTrue(heroine.ContainsKey(bone.name), $"{bone.name} is not a Heroine.fbx joint");
+                var offset = root.InverseTransformPoint(bone.position) - heroine[bone.name].root.InverseTransformPoint(heroine[bone.name].position);
+                Assert.Less(offset.magnitude, 0.01f, $"{bone.name} is {offset.magnitude:F3} m from its joint");
+                Assert.Less(Quaternion.Angle(root.rotation, bone.rotation), 0.5f, $"{bone.name} keeps a rest rotation");
+            }
+
+            // Every vertex follows the rig: weights sum to one on bones the sculpt has.
+            var mesh = skin.sharedMesh;
+            Assert.Greater(mesh.vertexCount, 10000, "The sculpt keeps its detail");
+            Assert.AreEqual(skin.bones.Length, mesh.bindposeCount);
+            var perVertex = mesh.GetBonesPerVertex();
+            var weights = mesh.GetAllBoneWeights();
+            Assert.AreEqual(mesh.vertexCount, perVertex.Length);
+            for (int v = 0, w = 0; v < perVertex.Length; v++)
+            {
+                Assert.Greater(perVertex[v], 0, $"Vertex {v} has no bone");
+                Assert.LessOrEqual(perVertex[v], 4, $"Vertex {v} has more than four bones");
+                float sum = 0f;
+                for (int k = 0; k < perVertex[v]; k++, w++)
+                    sum += weights[w].weight;
+                Assert.AreEqual(1f, sum, 0.01f, $"Vertex {v} weights");
+            }
+
+            // The skin's transform may keep the file's axis conversion, so measure in the model's space.
+            var toModel = root.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+            var heights = mesh.vertices.Select(p => toModel.MultiplyPoint3x4(p).y).ToArray();
+            Assert.AreEqual(0f, heights.Min(), 0.01f, "The sculpt stands on the rig's foot plane");
+            Assert.That(heights.Max(), Is.InRange(1.68f, 1.78f), "The sculpt is fitted to the rig's height");
+        }
+
+        [Test]
+        public void HeroineSculptLookSkinsItsOwnJointsAtRest()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            var look = prefab.GetComponentInChildren<HunterLook>(true);
+            var model = look.Looks.First(l => l.Name == SculptLook).Model;
+            var skins = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            Assert.AreEqual(1, skins.Length, "One skinned sculpt mesh");
+            var skin = skins[0];
+            Assert.AreEqual(SculptPath, AssetDatabase.GetAssetPath(skin.sharedMesh));
+            Assert.AreEqual(SculptMaterialPath, AssetDatabase.GetAssetPath(skin.sharedMaterial));
+            Assert.AreEqual("AIGC/Heroine Surface", skin.sharedMaterial.shader.name);
+            Assert.IsNotNull(skin.sharedMaterial.GetTexture("_BaseMap"), "Painted albedo");
+            Assert.AreEqual("Hips", skin.rootBone.name);
+
+            // The bones are this look's own joints, which HunterPoser drives, and at rest they reproduce the mesh.
+            var bindposes = skin.sharedMesh.bindposes;
+            for (int i = 0; i < skin.bones.Length; i++)
+            {
+                var bone = skin.bones[i];
+                Assert.IsTrue(bone.IsChildOf(model), $"{bone.name} belongs to the sculpt look");
+                var atRest = bone.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+                for (int k = 0; k < 16; k++)
+                    Assert.AreEqual(bindposes[i][k], atRest[k], 1e-3f, $"{bone.name} bind pose element {k}");
+            }
+
+            // Only the sculpt, the saber and the scabbard show. The original's rigid body meshes stay hidden.
+            var shown = model.GetComponentsInChildren<MeshRenderer>(true)
+                .Where(r => r.enabled && r.GetComponent<BladeTrail>() == null).ToArray();
+            bool Within(Renderer r, string part)
+            {
+                for (var t = r.transform; t != model && t != null; t = t.parent)
+                {
+                    if (t.name == part)
+                        return true;
+                }
+                return false;
+            }
+            foreach (var r in shown)
+                Assert.IsTrue(Within(r, "Saber") || Within(r, "Scabbard"), $"{r.name} should be hidden on the sculpt look");
+            Assert.IsTrue(shown.Any(r => Within(r, "Saber")), "The saber stays");
+            Assert.IsTrue(shown.Any(r => Within(r, "Scabbard")), "The scabbard stays");
         }
     }
 }

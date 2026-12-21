@@ -23,7 +23,7 @@ if ($LASTEXITCODE -ne 0) { throw "Unity exited with code $LASTEXITCODE" }
 
 The Phase 2 Windows build `Builds/Phase2/AIGC.exe` starts in [CombatRoom](Assets/_Project/Scenes/CombatRoom.unity). Later builds start in the forest. Press Tab or R3 once to reach CombatRoom. In the editor, open the scene and press Play. Rebuild the player with **Tools > AIGC > Build Windows Player**.
 
-**Window and pause** — The player starts in borderless fullscreen at the display's native resolution, even if it was last closed in a window. Screen arguments such as `-screen-fullscreen 0` still win. Esc or Start pauses and opens a menu. Choose Windowed, Fullscreen, Hunter or Quit with the arrow keys or D-pad and Enter or A, or with the mouse. Esc, Start or B resumes. Windowed mode is the largest standard 16:9 window that fits the display. While the menu is open, time stops and gameplay keys do nothing. [PauseMenu](Assets/_Project/Runtime/PauseMenu.cs) and [DisplayModes](Assets/_Project/Runtime/DisplayModes.cs) implement this. In the editor, the window options only close the menu, and Quit leaves Play Mode. Hunter appears only in a room whose hunter has more than one look, which is ForestEncounter. It switches the look and keeps the menu open.
+**Window and pause** — The player starts in borderless fullscreen at the display's native resolution, even if it was last closed in a window. Screen arguments such as `-screen-fullscreen 0` still win. Esc or Start pauses and opens a menu. Choose Windowed, Fullscreen, Hunter or Quit with the arrow keys or D-pad and Enter or A, or with the mouse. Esc, Start or B resumes. Windowed mode is the largest standard 16:9 window that fits the display. While the menu is open, time stops and gameplay keys do nothing. [PauseMenu](Assets/_Project/Runtime/PauseMenu.cs) and [DisplayModes](Assets/_Project/Runtime/DisplayModes.cs) implement this. In the editor, the window options only close the menu, and Quit leaves Play Mode. Hunter appears only in a room whose hunter has more than one look, which are the forest rooms. It switches the look and keeps the menu open.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ Only run a deliberate reset after preserving affected work and coordinating with
 
 ## Play Phase3E-Stage
 
-Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in [ForestHeroine](Assets/_Project/Scenes/ForestHeroine.unity) with two stage passes. The [controls](#play-combatroom), the [forest fight](#play-forestencounter) and the heroine are unchanged.
+Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in [ForestHeroine](Assets/_Project/Scenes/ForestHeroine.unity) with two stage passes and the [sculpted heroine](#heroine-sculpt-look). The [controls](#play-combatroom), the [forest fight](#play-forestencounter) and the heroine's moves are unchanged.
 
 - **Edge grass** — overlapping clumps of moss, fern and ivy break up the straight lines at the front and back of the road and the ledge. The lower rows hang over the cut faces. They stay under the feet line and have no colliders.
 - **Lighting** — an [Octopath-style pass](../docs/rendering-study.md#octopath-traveler--scale-light-and-pixel-animation). The five moonlight pools brighten and cast soft shadows while the moon dims a little. Light shafts with slow dust stand behind the road. A campfire sits at the start of the road, outside the cleaver goblin's patrol. During strikes the blade carries a small cool light. The finisher's light is warm white and casts shadows, so it stays distinct from the orange windup. A stage volume adds bloom, split toning and depth of field on the painted distance only.
@@ -80,6 +80,16 @@ Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs
 **Tools > AIGC > Stage > Install stage passes** (`-executeMethod AIGC.Editor.ForestStage.Install`) replaces only the `Scenery/Stage edge grass` and `Scenery/Stage lighting` groups of ForestHeroine and the assets in [Forest/Stage/Generated](Assets/_Project/Forest/Stage/Generated). Authored objects, the Astra group, other scenes and the build list stay as they are. A second run rewrites identical assets and recreates the two groups. `InstallEdgeGrass` and `InstallLighting` run one pass each. The clump atlas comes from `tools/pipeline/build_edge_tufts.py` (see its header). **Tools > AIGC > Stage > Build Windows player** builds `Builds/Phase3E-Stage/AIGC.exe`.
 
 `-testFilter AIGC.Tests.StageCaptureTests` writes each view with the original look, with the grass only and with the full pass to `Recordings/Phase3E-Stage/`, with a strike sheet and close-ups. To measure the pass, run the forest benchmark twice, with and without `-stage-lighting off`. Add `-benchmark-uncapped` to lift the 60 FPS cap for the run, so that the average frame time shows the cost. Each report lists the frames over 25 ms in the whole run, warm-up included, with the events around them.
+
+### Heroine sculpt look
+
+The heroine now starts in the **Heroine sculpt (AI)** look: a skinned, painted mesh generated from her H01 turnaround with Hunyuan3D-2mv and Hunyuan3D-2 on Colab. The [sculpt README](../art/characters/heroine/ai-sculpt/README.md) covers its pipeline, limits and licence. Her moves, collider and saber are the same, because the mesh is skinned to the joints of the original model. **Esc > Hunter** switches to the original **Princess (Phase 3D)** look and back. The game remembers the choice.
+
+[HeroineSculpt](Assets/_Project/Editor/HeroineSculpt.cs) installs the look:
+
+- **Tools > AIGC > Heroine > Install Sculpt Look** (`-executeMethod AIGC.Editor.HeroineSculpt.Install`) sets the import settings in `Forest/Heroine/Sculpt/`, writes `HeroineSculpt.mat` and edits the look in `Heroine.prefab` in place. Other objects in the prefab and scene keep their IDs, and a second run changes nothing.
+- `HeroineForest.Install` and `RefreshAssetsOnly` rebuild the prefab and add the sculpt look again whenever `Sculpt/HeroineSculpt.fbx` exists.
+- To replace the sculpt, follow [tools/colab](../tools/colab/README.md#into-the-game): run `rig_ai_heroine.py`, copy its FBX and albedo into `Sculpt/`, then run the installer again.
 
 ### Pipeline warmup
 
@@ -95,7 +105,7 @@ To check a cold start, copy the player folder to a new path and run the benchmar
 
 ## Play Phase3D-Heroine
 
-Run `Builds/Phase3D-Heroine/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. [ForestHeroine](Assets/_Project/Scenes/ForestHeroine.unity) starts directly in the Astra forest with the new UV-textured female protagonist (after Plate C). The [controls](#play-combatroom) and [forest fight](#play-forestencounter) are unchanged; her single-look setup ensures legacy saved Knight/Duelist choices never override her without erasing `PlayerPrefs`. Tab cycles to CombatRoom, FirstRoom, then back to ForestHeroine. The earlier Astra build remains at `Builds/Phase3C-Astra/AIGC.exe`.
+Run `Builds/Phase3D-Heroine/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. [ForestHeroine](Assets/_Project/Scenes/ForestHeroine.unity) starts directly in the Astra forest with the new UV-textured female protagonist (after Plate C). The [controls](#play-combatroom) and [forest fight](#play-forestencounter) are unchanged; her heroine-only looks ensure legacy saved Knight/Duelist choices never override her without erasing `PlayerPrefs`. Tab cycles to CombatRoom, FirstRoom, then back to ForestHeroine. The earlier Astra build remains at `Builds/Phase3C-Astra/AIGC.exe`.
 
 Use **Tools > AIGC > Heroine > Install Heroine Forest** to configure textures, `AIGC/Heroine Surface` materials, `Heroine.prefab` and seed `ForestHeroine.unity`, and **Tools > AIGC > Heroine > Build Windows player** (`-executeMethod AIGC.Editor.HeroineForest.Build`) to rebuild `Builds/Phase3D-Heroine/AIGC.exe`. Run `-testFilter AIGC.Tests.HeroineCaptureTests` in Play Mode to write 1080p/720p gameplay and texture close-up captures to `Recordings/Phase3D-Heroine/`. Run `Builds/Phase3D-Heroine/AIGC.exe` with `-benchmark-forest` to measure 1080p frame pacing in `ForestHeroine`, or `-benchmark` to redirect to `CombatRoom`.
 

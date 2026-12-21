@@ -1,5 +1,34 @@
 # Development handoff
 
+## Phase 3E heroine sculpt — AI-generated, skinned heroine look (ready for user playtest)
+
+**Build: `game/Builds/Phase3E-Stage/AIGC.exe`** (rebuilt), starting in [ForestHeroine](../game/Assets/_Project/Scenes/ForestHeroine.unity). The heroine starts in the new **Heroine sculpt (AI)** look. **Esc > Hunter** switches to the original **Princess (Phase 3D)** look. Claude Code was the Unity integrator and releases ownership here.
+
+- **Generation.** Hunyuan3D-2mv made the shape from the front, right and back views of H01, and Hunyuan3D-2 painted it from the front view. The run used a Colab L4 and 1.88 compute units, with an A100 not needed. The user approved the upload and the spending. No paid vendor was used. The selected output, run record and fit report are in [art/characters/heroine/ai-sculpt](../art/characters/heroine/ai-sculpt/README.md). The workflow and the Windows CLI fixes are in [tools/colab](../tools/colab/README.md).
+- **Fit and skin.** [rig_ai_heroine.py](../tools/blender/rig_ai_heroine.py):
+  - It turns the mesh to face +X automatically, scales it to the rig and welds the UV-seam splits.
+  - It builds bones named after the Heroine.fbx joints, skins with bone-heat weights and applies the rig's rest pose.
+  - Result: 40,000 triangles, 0 unweighted vertices, joint miss 0 mm.
+- **Unity.** [HeroineSculpt](../game/Assets/_Project/Editor/HeroineSculpt.cs) (**Tools > AIGC > Heroine > Install Sculpt Look**) does the integration:
+  - Its import postprocessor gives the sculpt's bones the identity rest frames of the rig joints and recomputes the bind poses.
+  - The look is a second Heroine.fbx instance with its rigid body meshes hidden; the saber and scabbard stay. A SkinnedMeshRenderer on it uses that instance's joints as bones, so the poser, hit flash and dodge tint work unchanged.
+  - It edits [Heroine.prefab](../game/Assets/_Project/Forest/Heroine/Heroine.prefab) in place, and two further runs left it byte-identical.
+  - [HeroineForest](../game/Assets/_Project/Editor/HeroineForest.cs) now adds the look when it rebuilds the prefab. A test of `RefreshAssetsOnly` passed the heroine asset tests, and the installer's prefab was then restored.
+- **Tests.** [HeroineAssetTests](../game/Assets/_Project/Tests/EditMode/HeroineAssetTests.cs) adds two tests:
+  - The bones sit on the joints with no rotation, every vertex's weights sum to 1, and the mesh has the rig's height and foot plane.
+  - The prefab's skin binds to its own joints at rest, and only the saber and scabbard show beside the skin.
+  - The look-order assertions here and in [HeroineEncounterTests](../game/Assets/_Project/Tests/PlayMode/HeroineEncounterTests.cs) now expect the sculpt first.
+- **Verification**
+  - Edit Mode, 85 of 85 (`game/Logs/SculptEditMode2.xml`).
+  - Play Mode, 54 passed with 12 explicit captures skipped (`SculptPlayMode.xml`).
+  - Heroine captures and encounter tests, 7 of 7 (`SculptHeroinePlay.xml`). Frames are in `game/Recordings/Phase3D-Heroine/`, and the earlier set is in `Phase3D-Heroine-before/`. Running, strikes, the lunge, the dodge tint and the left-facing (mirrored) idle all render correctly.
+  - Build passed (`BuildSculpt.log`).
+  - Benchmark on an RTX 4060 Laptop, Direct3D 12, 1080p window: 60.0 FPS, p95 16.74 ms, max 18.49 ms, 0 frames over 20 ms (`SculptBenchmark.txt`).
+  - Re-serialized URP and project settings were restored.
+- **Known limits.** The ponytail is a short curled mass and the mantle a short capelet, and neither swings. The face texture has seam marks. There is no normal map. The tunic's hip panels stretch in a deep lunge. The PSO warmup trace predates the skinned draw, and no stall was measured.
+- **Untested.** The user's playtest of the sculpt, a physical gamepad and native fullscreen.
+- **Next check.** Ask the user whether the sculpt should replace the original. If yes, consider normal baking from `shape_clean.glb`, a face paint-over, ponytail and mantle bones, and retracing the warmup.
+
 ## Phase 3E stage pass — edge grass, HD-2D lighting and pipeline warmup (accepted in playtest)
 
 **Build: `game/Builds/Phase3E-Stage/AIGC.exe`**, starting in [ForestHeroine](../game/Assets/_Project/Scenes/ForestHeroine.unity). The user played it on 2026-12-21 and accepted the grass and lighting. Steps to play, compare and regenerate are in the [game README](../game/README.md#play-phase3e-stage). Claude Code was the Unity integrator and releases ownership here.

@@ -1,0 +1,39 @@
+{
+  "sheet": "turnaround.jpeg",
+  "boxes": {
+    "front": [
+      220,
+      50,
+      1010,
+      1480
+    ],
+    "right": [
+      1060,
+      50,
+      1520,
+      1480
+    ],
+    "back": [
+      1590,
+      50,
+      2380,
+      1480
+    ]
+  },
+  "steps": 50,
+  "octree_resolution": 384,
+  "seed": 2026,
+  "shape_model": "tencent/Hunyuan3D-2mv/hunyuan3d-dit-v2-mv",
+  "gpu": "NVIDIA L4",
+  "timings_s": {
+    "views": 43.0,
+    "shape": 0.0,
+    "paint": 69.6,
+    "total": 113.6
+  },
+  "hunyuan3d2_commit": "f8db63096c8282cb27354314d896feba5ba6ff8a",
+  "reused_shape": true,
+  "faces_painted": 40000,
+  "paint_model": "tencent/Hunyuan3D-2",
+  "peak_vram_gb_paint": 10.28
+}

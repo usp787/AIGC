@@ -10,6 +10,7 @@ Editable 3D character source, UV texture pipeline and provenance record for the 
 | [phase3d_heroine.py](../../blender/phase3d_heroine.py) | Reproducible Blender generator exporting `heroine.blend` and `game/Assets/_Project/Forest/Heroine/Models/Heroine.fbx` |
 | [build_heroine_textures.py](../../../tools/pipeline/build_heroine_textures.py) | Offline Blender/NumPy texture pipeline processing T01–T03 and painting five 1024×1024 sRGB Albedo + Linear Normal map pairs |
 | `game/Assets/_Project/Forest/Heroine/` | Unity runtime assets (`Models/Heroine.fbx`, `Textures/`, `Materials/`, `HeroineSurface.shader`, `Heroine.prefab`) |
+| [ai-sculpt/](ai-sculpt/README.md) | AI-sculpted, skinned look generated from H01 (Hunyuan3D-2mv and Hunyuan3D-2, 2026-12-21), the default in-game look. The runtime copy is in `Forest/Heroine/Sculpt/`. |
 | `game/Assets/_Project/Scenes/ForestHeroine.unity` | Editable heroine playtest scene seeded once from `ForestAstra.unity` |
 
 ## Design and rig summary

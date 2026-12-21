@@ -1,0 +1,141 @@
+{
+  "source": "textured.glb",
+  "yaw_override_deg": null,
+  "scale": 0.8677,
+  "height_m": 1.73,
+  "vertices": 19980,
+  "welded_vertices": 6712,
+  "triangles": 40000,
+  "unweighted_vertices": 0,
+  "length_ratios": {
+    "Hips": 1.0,
+    "Spine": 0.962,
+    "Neck": 0.858,
+    "Head": 1.0,
+    "Thigh.L": 0.997,
+    "Shin.L": 0.996,
+    "Boot.L": 1.0,
+    "UpperArm.L": 1.03,
+    "Forearm.L": 1.046,
+    "Hand.L": 1.0,
+    "Thigh.R": 0.997,
+    "Shin.R": 0.995,
+    "Boot.R": 1.0,
+    "UpperArm.R": 1.032,
+    "Forearm.R": 1.048,
+    "Hand.R": 1.0
+  },
+  "max_joint_miss_m": 0.0,
+  "albedo": "HeroineSculpt_Albedo.png",
+  "albedo_size": [
+    2048,
+    2048
+  ],
+  "landmarks": {
+    "Hips": [
+      0.002,
+      0.0,
+      0.92
+    ],
+    "Spine": [
+      0.003,
+      0.0,
+      0.99
+    ],
+    "Neck": [
+      -0.125,
+      0.0,
+      1.44
+    ],
+    "Head": [
+      -0.083,
+      0.0,
+      1.51
+    ],
+    "Head.tip": [
+      -0.083,
+      0.0,
+      1.73
+    ],
+    "UpperArm.L": [
+      -0.03,
+      0.185,
+      1.35
+    ],
+    "Forearm.L": [
+      0.011,
+      0.278,
+      1.108
+    ],
+    "Hand.L": [
+      0.048,
+      0.359,
+      0.897
+    ],
+    "Hand.L.tip": [
+      0.074,
+      0.417,
+      0.746
+    ],
+    "Thigh.L": [
+      0.001,
+      0.119,
+      0.88
+    ],
+    "Shin.L": [
+      -0.028,
+      0.122,
+      0.48
+    ],
+    "Boot.L": [
+      -0.034,
+      0.156,
+      0.09
+    ],
+    "Boot.L.tip": [
+      0.131,
+      0.156,
+      0.03
+    ],
+    "UpperArm.R": [
+      -0.03,
+      -0.185,
+      1.35
+    ],
+    "Forearm.R": [
+      0.013,
+      -0.276,
+      1.109
+    ],
+    "Hand.R": [
+      0.05,
+      -0.356,
+      0.897
+    ],
+    "Hand.R.tip": [
+      0.077,
+      -0.413,
+      0.746
+    ],
+    "Thigh.R": [
+      0.001,
+      -0.105,
+      0.88
+    ],
+    "Shin.R": [
+      -0.029,
+      -0.118,
+      0.48
+    ],
+    "Boot.R": [
+      -0.038,
+      -0.155,
+      0.09
+    ],
+    "Boot.R.tip": [
+      0.131,
+      -0.155,
+      0.03
+    ]
+  }
+}

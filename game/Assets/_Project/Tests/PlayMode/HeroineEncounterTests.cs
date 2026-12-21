@@ -174,14 +174,21 @@ namespace AIGC.Tests
 
             Assert.AreEqual("ForestHeroine", SceneManager.GetActiveScene().name);
             Assert.IsTrue(poser.IsHeroine, "Heroine remains active despite legacy PlayerPrefs");
-            Assert.AreEqual("Princess (Phase 3D)", HunterLook.Instance.Current);
+            Assert.AreEqual("Heroine sculpt (AI)", HunterLook.Instance.Current, "The sculpt is the default heroine look");
             Assert.AreEqual("Duelist (Opus)", PlayerPrefs.GetString(HunterLook.PrefsKey), "Legacy PlayerPrefs must not be erased");
 
-            // Confirm every active mesh renderer on the heroine uses our dedicated UV-color shader & textures.
-            var meshRenderers = poser.Model.GetComponentsInChildren<MeshRenderer>(false)
-                .Where(r => r.GetComponent<BladeTrail>() == null)
+            // The sculpt skin follows the joints the poser drives.
+            var skin = poser.Model.GetComponentInChildren<SkinnedMeshRenderer>(false);
+            Assert.IsNotNull(skin, "The sculpt look shows its skinned mesh");
+            Assert.IsTrue(skin.enabled, "The sculpt skin renders");
+            foreach (var bone in skin.bones)
+                Assert.IsTrue(bone.IsChildOf(poser.Model), $"{bone.name} belongs to the posed model");
+
+            // Confirm every shown renderer on the heroine uses our dedicated UV-color shader & textures.
+            var meshRenderers = poser.Model.GetComponentsInChildren<Renderer>(false)
+                .Where(r => r.enabled && r.GetComponent<BladeTrail>() == null)
                 .ToArray();
-            Assert.Greater(meshRenderers.Length, 10);
+            Assert.GreaterOrEqual(meshRenderers.Length, 3, "Sculpt, saber and scabbard");
             foreach (var r in meshRenderers)
             {
                 foreach (var mat in r.sharedMaterials)
