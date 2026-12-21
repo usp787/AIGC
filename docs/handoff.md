@@ -1,5 +1,11 @@
 # Development handoff
 
+## Royal protagonist in disguise
+
+[Three concept plates and prompts](../art/concepts/royal-incognito/README.md) explore the prince or princess who is publicly outside the succession and sees the invitation as a way out of court life. This premise supersedes the open backstory below. The paired designs represent alternatives for the same role. A shows court tailoring, B the excitement of leaving and C the first danger in the forest. The case and seal from the earlier study remain optional.
+
+Reviewed all three images and verified the PNG copies. See [royal-incognito-01](asset-manifest.md). No Unity changes or tests. Next, choose the starting outfit and check its side silhouette against the dark forest before modeling. No scene ownership held.
+
 ## Hunter art and motion study
 
 The Astra scene is integrated on `main`. Use folders for new studies. The [hunter study](hunter-study/README.md) compares the two current looks, public developer interviews and [eight original poses](hunter-study/poses.svg). The invitation comes from [worldview.md](worldview.md). The case, seal and two attitudes are exploratory. No character history, casting or design is settled.
