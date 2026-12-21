@@ -22,11 +22,13 @@ namespace AIGC
         private PlayerMotor motor;
         private PlayerCombat combat;
         private Rigidbody2D body;
-        private RigJoint coatFront, coatBack, scarfTail, crest, feather, ponytail;
+        private RigJoint coatFront, coatBack, scarfTail, crest, feather, ponytail, ponytailTip, mantleBack, mantleTail;
         private float coatFrontAngle, coatFrontVelocity, coatBackAngle, coatBackVelocity, scarfAngle, scarfVelocity;
         private float crestAngle, crestVelocity, featherAngle, featherVelocity, ponytailAngle, ponytailVelocity;
+        private float ponytailTipAngle, ponytailTipVelocity, mantleBackAngle, mantleBackVelocity, mantleTailAngle, mantleTailVelocity;
         private bool wasGrounded = true;
-        private float airTime, landTime = 1f, landImpact, fallSpeed, hurtTime;
+        private bool wasRunningFast;
+        private float airTime, landTime = 1f, landImpact, fallSpeed, hurtTime, stopCatchTimer;
         private Action lastAction;
         private int lastStrike = -1;
         private float stance = 0.6f;
@@ -38,6 +40,12 @@ namespace AIGC
         public Transform RightBoot => footR.Transform;
         public Transform LeftBoot => footL.Transform;
         public Transform Headwear { get; private set; }
+        public Transform MantleBack => mantleBack.Transform;
+        public Transform MantleTail => mantleTail.Transform;
+        public Transform Ponytail => ponytail.Transform;
+        public Transform PonytailTip => ponytailTip.Transform;
+        public bool IsHeroine => mantleBack.Exists;
+        public bool CatchingMantle => stopCatchTimer > 0f;
 
         protected override string FootJoint => "Boot";
 
@@ -63,14 +71,21 @@ namespace AIGC
             base.Bind();
             coatFront = Joint("CoatTail.Front");
             coatBack = Joint("CoatTail.Back");
-            // Optional trailing pieces: the Phase 3A hunter had a scarf, the knight has a crest on the helmet and
-            // the duelist has a feather on the hat and a ponytail.
+            // Optional trailing pieces: the Phase 3A hunter had a scarf, the knight has a crest on the helmet,
+            // the duelist has a feather on the hat and a ponytail, and the Phase 3D heroine adds a two-segment
+            // high ponytail and a two-segment dual-face shoulder mantle.
             scarfTail = OptionalJoint("ScarfTail");
             crest = OptionalJoint("Crest");
             feather = OptionalJoint("Feather");
             ponytail = OptionalJoint("Ponytail");
+            ponytailTip = OptionalJoint("Ponytail.Tip");
+            mantleBack = OptionalJoint("Mantle.Back");
+            mantleTail = OptionalJoint("Mantle.Tail");
             coatFrontAngle = coatFrontVelocity = coatBackAngle = coatBackVelocity = scarfAngle = scarfVelocity = 0f;
             crestAngle = crestVelocity = featherAngle = featherVelocity = ponytailAngle = ponytailVelocity = 0f;
+            ponytailTipAngle = ponytailTipVelocity = mantleBackAngle = mantleBackVelocity = mantleTailAngle = mantleTailVelocity = 0f;
+            wasRunningFast = false;
+            stopCatchTimer = 0f;
             SaberTip = Find("Saber.Tip");
             Headwear = Find("Headwear");
             if (Trail != null)
@@ -105,8 +120,36 @@ namespace AIGC
             wasGrounded = grounded;
             landTime += dt;
 
-            var loco = Locomotion(grounded && !motor.Dashing, forward, speed, velocity.y, dt);
             var (action, time) = CurrentAction(dt);
+            // Heroine-only brief catch of the shoulder mantle on stopping from a run: completely interruptible
+            // whenever the player moves, jumps, attacks or dodges.
+            if (IsHeroine)
+            {
+                if (grounded && !motor.Dashing && action == Action.None)
+                {
+                    if (speed > 4.0f)
+                    {
+                        wasRunningFast = true;
+                        stopCatchTimer = 0f;
+                    }
+                    else if (wasRunningFast && speed < 1.2f)
+                    {
+                        wasRunningFast = false;
+                        stopCatchTimer = 0.44f;
+                    }
+                    else if (stopCatchTimer > 0f)
+                    {
+                        stopCatchTimer = speed > 1.8f ? 0f : Mathf.Max(0f, stopCatchTimer - dt);
+                    }
+                }
+                else
+                {
+                    wasRunningFast = false;
+                    stopCatchTimer = 0f;
+                }
+            }
+
+            var loco = Locomotion(grounded && !motor.Dashing, forward, speed, velocity.y, dt);
             int strike = combat.Chain.Started;
             if (action != lastAction || (action == Action.Strike && strike != lastStrike))
             {
@@ -162,6 +205,25 @@ namespace AIGC
         private BodyPose Guard()
         {
             float breathe = Mathf.Sin(Time.time * 2.1f);
+            if (IsHeroine)
+            {
+                // Poised fencer guard with a curious slightly lifted chin and a brief, interruptible mantle-catch
+                // gesture right after stopping from a run.
+                float catchBlend = stopCatchTimer > 0f ? Mathf.Sin(Mathf.PI * (stopCatchTimer / 0.44f)) : 0f;
+                var hp = new BodyPose
+                {
+                    Hip = new Vector2(0f, -0.02f + breathe * 0.004f),
+                    Spine = 1.5f + breathe * 0.7f - 2f * catchBlend,
+                    SpineTwist = 5f + 6f * catchBlend,
+                    Head = 5.5f + breathe * 1.1f + 4.5f * catchBlend,
+                    ShoulderR = 22f, ElbowR = 36f,
+                    ShoulderL = Mathf.Lerp(10f, 62f, catchBlend),
+                    ElbowL = Mathf.Lerp(34f, 114f, catchBlend),
+                    FootR = new Vector2(0.13f, ankleHeight), FootL = new Vector2(-0.12f, ankleHeight)
+                };
+                hp.AimRight(-28f);
+                return hp;
+            }
             var p = new BodyPose
             {
                 Hip = new Vector2(0f, -0.02f + breathe * 0.004f), Spine = -3f + breathe * 0.8f, SpineTwist = 4f, Head = 0f,
@@ -266,6 +328,24 @@ namespace AIGC
                     break;
                 default:
                     // Finisher lunge: chambered at the hip, then a full extension thrust.
+                    if (IsHeroine)
+                    {
+                        // Plate C court-fencing lunge: planted front boot, long extended rear leg, level saber point
+                        // and bare free arm sweeping straight back as counterweight.
+                        antic = Upper(loco, -4f, 30f, 3f, -26f, 118f, 8f, 44f, 56f, -0.08f);
+                        follow = Upper(loco, -14f, -26f, 5f, 88f, 0f, 0f, -92f, 6f);
+                        if (grounded && speed < 2.2f)
+                        {
+                            float settle = 1f - Mathf.Clamp01(speed / 2.2f);
+                            antic.FootR = Vector2.Lerp(antic.FootR, new Vector2(0.28f, ankleHeight), settle);
+                            antic.FootL = Vector2.Lerp(antic.FootL, new Vector2(-0.32f, ankleHeight), settle);
+                            follow.Hip = Vector2.Lerp(follow.Hip, new Vector2(0.16f, -0.22f), settle);
+                            follow.FootR = Vector2.Lerp(follow.FootR, new Vector2(0.70f, ankleHeight), settle);
+                            follow.FootL = Vector2.Lerp(follow.FootL, new Vector2(-0.58f, ankleHeight), settle);
+                            follow.FootAngleL = -24f * settle;
+                        }
+                        break;
+                    }
                     antic = Upper(loco, -5f, 30f, 0f, -30f, 120f, 10f, 50f, 60f, -0.08f);
                     follow = Upper(loco, -22f, -25f, -6f, 88f, 0f, 0f, -70f, 15f);
                     if (grounded && speed < 2f)
@@ -368,12 +448,63 @@ namespace AIGC
             feather.Pose(featherAngle);
 
             // The ponytail hangs down and back, so negative bends swing it back and up. The head's tilt is cancelled,
-            // so it keeps hanging while the head nods.
+            // so it keeps hanging while the head nods. On the heroine, a second segment lags behind for expressive whip.
+            bool isLunge = action == Action.Strike && combat.Chain.Index == 2;
             float hair = -30f * k * backDrag - 35f * fall + 10f * rise + 4f * k * Mathf.Sin(Time.time * 13f) - pose.Head;
+            if (IsHeroine)
+            {
+                hair = -38f * k * backDrag - 42f * fall + 10f * rise + 5f * k * Mathf.Sin(Time.time * 13f)
+                     + 1.5f * Mathf.Sin(Time.time * 2.1f) - pose.Head;
+                if (isLunge)
+                    hair = -48f - pose.Head;
+            }
             if (action == Action.Dodge)
-                hair = -40f;
-            RigMath.Spring(ref ponytailAngle, ref ponytailVelocity, hair, 4.5f, dt);
+                hair = -44f;
+            RigMath.Spring(ref ponytailAngle, ref ponytailVelocity, hair, IsHeroine ? 4.2f : 4.5f, dt);
             ponytail.Pose(ponytailAngle);
+
+            if (ponytailTip.Exists)
+            {
+                float hairTip = -22f * k * backDrag - 24f * fall + 8f * rise + 8f * k * Mathf.Sin(Time.time * 13f - 1.0f);
+                if (isLunge)
+                    hairTip = -28f;
+                else if (action == Action.Dodge)
+                    hairTip = -26f;
+                RigMath.Spring(ref ponytailTipAngle, ref ponytailTipVelocity, hairTip, 2.9f, dt);
+                ponytailTip.Pose(ponytailTipAngle);
+            }
+
+            if (mantleBack.Exists)
+            {
+                // Russet shoulder mantle billows backward and up (negative Z bend) on runs, jumps, dodges and the
+                // Plate C lunge, revealing the muted striped inner lining while clamping clear of the back & hips.
+                float catchSettle = stopCatchTimer > 0f ? 5f * Mathf.Sin(Mathf.PI * (stopCatchTimer / 0.44f)) : 0f;
+                float mantle = -34f * k * backDrag - 44f * fall + 10f * rise + 5f * k * Mathf.Sin(Time.time * 14f)
+                             + 1.5f * Mathf.Sin(Time.time * 2.1f) + catchSettle;
+                if (isLunge)
+                    mantle = -52f;
+                else if (action == Action.Strike)
+                    mantle = -22f;
+                else if (action == Action.Dodge)
+                    mantle = -58f;
+                mantle = Mathf.Min(mantle, 6f);
+                RigMath.Spring(ref mantleBackAngle, ref mantleBackVelocity, mantle, 3.4f, dt);
+                mantleBackAngle = Mathf.Min(mantleBackAngle, 6f);
+                mantleBack.Pose(mantleBackAngle);
+
+                if (mantleTail.Exists)
+                {
+                    float tailTarget = -18f * k * backDrag - 24f * fall + 6f * rise + 8f * k * Mathf.Sin(Time.time * 14f - 1.1f);
+                    if (isLunge)
+                        tailTarget = -26f;
+                    else if (action == Action.Dodge)
+                        tailTarget = -30f;
+                    tailTarget = Mathf.Min(tailTarget, 8f);
+                    RigMath.Spring(ref mantleTailAngle, ref mantleTailVelocity, tailTarget, 2.5f, dt);
+                    mantleTailAngle = Mathf.Min(mantleTailAngle, 8f);
+                    mantleTail.Pose(mantleTailAngle);
+                }
+            }
         }
     }
 }

@@ -2,6 +2,8 @@
 
 An original side-scrolling action game for Windows. The player explores connected rooms, defeats a boss, earns a movement ability and returns to reach a place they saw earlier. Characters and environments are 3D. Movement and combat stay on a 2D plane.
 
+**[Phase3D-Heroine playtest](game/README.md#play-phase3d-heroine)** — Run `game/Builds/Phase3D-Heroine/AIGC.exe` to play the UV-textured female protagonist (after Plate C) directly in the Astra forest with custom mantle/ponytail physics and court-fencing lunge.
+
 **[Phase3C-Astra playtest](game/README.md#play-phase3c-astra)** — Run `game/Builds/Phase3C-Astra/AIGC.exe` for the alternate forest with the Neon backdrop, new scenery and painted character shading. The standard Windows build still opens ForestEncounter.
 
 **Current state** — The Windows build starts in [ForestEncounter](game/Assets/_Project/Scenes/ForestEncounter.unity), the Phase 3A blockout of the selected Neon V1 art direction. A hunter faces a cleaver goblin and a ledge archer on a misty forest road. Follow the [forest steps](game/README.md#play-forestencounter). Tab cycles to [CombatRoom](game/Assets/_Project/Scenes/CombatRoom.unity), the Unity 6.7 LTS combat graybox. There, practise a three-hit chain and a dodge, then fight a pursuer and a sentry separately and together. See the [controls and combat route](game/README.md#play-combatroom). [FirstRoom](game/Assets/_Project/Scenes/FirstRoom.unity) keeps the traversal route with five platforms and a return trip. The [flight experiment](experiments/flight/flight.html) is a separate browser prototype.
@@ -41,6 +43,16 @@ Defer additional weapons, procedural maps and full voice acting until the return
 - **Blender** — Keep editable source files under `art/`. Export runtime assets to `game/Assets/_Project/`. Check scale, pivot, animation clips and materials in Unity before replacing a placeholder.
 - **Timeline, VideoPlayer and Veo** — Use real-time sequences for interactive beats. For pre-rendered shots, start with an approved storyboard and reference renders. Record the source, prompt and selected take in the [asset manifest](docs/asset-manifest.md). Keep final game media in one tracked location.
 - **Performance** — Target 1080p at 60 fps on a laptop RTX 4060 with 8 GB VRAM and 16 GB system RAM. Profile a Windows player build in a representative room. Record frame time and peak memory before changing the graphics budget. No cluster access is required.
+
+### Optional Blender renders on Google Colab
+
+Consider Colab for Blender Cycles texture baking or short pre-rendered sequences. Keep [Workbench previews](art/blender/phase3b_opus_common.py), Unity rendering and Windows performance tests local. The [Phase 3D brief](art/concepts/royal-incognito/ANTIGRAVITY.md) keeps heroine assets local.
+
+As of December 2026, eligible paid [Google AI Pro](https://support.google.com/googleone/answer/14534406?hl=en) accounts receive **200 Colab compute units (CU) per month**. [Colab](https://research.google.com/colaboratory/faq.html#g1-recurrence) adds them automatically each month based on when the benefit started. Trials are excluded. Divide remaining CU by the current total CU/hour to estimate runtime. At 4 CU/hour, 200 CU covers about 50 hours across sessions. GPU availability and session length vary.
+
+1. Get approval before spending CU or uploading private assets. In a local `.ipynb`, use [Google's VS Code extension](https://marketplace.visualstudio.com/items?itemName=Google.colab) and choose **Select Kernel → Colab → New Colab Server**. Select a GPU and [check the rate in the status bar](https://github.com/googlecolab/colab-vscode/wiki/User-Guide).
+2. Install a matching Linux build of Blender on the runtime. Upload a non-sensitive test scene with packed textures and a camera. With Blender on `PATH`, try one notebook cell such as `!blender -b /content/test.blend -E CYCLES -o /content/test-#### -F PNG -f 1 -- --cycles-device CUDA`.
+3. Verify GPU use and compare the same frame on the local RTX 4060. Record CU per frame and total time including setup and transfers. Cloud performance is untested here. If Colab saves time or provides needed VRAM, render in short batches and copy outputs off the VM after each batch. Run `Colab: Remove Server` when done.
 
 ## Repository map
 

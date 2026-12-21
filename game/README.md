@@ -69,6 +69,12 @@ Only run a deliberate reset after preserving affected work and coordinating with
 & 'game\Builds\Phase2\AIGC.exe' -screen-fullscreen 1 -screen-width 1920 -screen-height 1080 -benchmark -benchmark-out "$PWD\game\Logs\FramePacing.txt"
 ```
 
+## Play Phase3D-Heroine
+
+Run `Builds/Phase3D-Heroine/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. [ForestHeroine](Assets/_Project/Scenes/ForestHeroine.unity) starts directly in the Astra forest with the new UV-textured female protagonist (after Plate C). The [controls](#play-combatroom) and [forest fight](#play-forestencounter) are unchanged; her single-look setup ensures legacy saved Knight/Duelist choices never override her without erasing `PlayerPrefs`. Tab cycles to CombatRoom, FirstRoom, then back to ForestHeroine. The earlier Astra build remains at `Builds/Phase3C-Astra/AIGC.exe`.
+
+Use **Tools > AIGC > Heroine > Install Heroine Forest** to configure textures, `AIGC/Heroine Surface` materials, `Heroine.prefab` and seed `ForestHeroine.unity`, and **Tools > AIGC > Heroine > Build Windows player** (`-executeMethod AIGC.Editor.HeroineForest.Build`) to rebuild `Builds/Phase3D-Heroine/AIGC.exe`. Run `-testFilter AIGC.Tests.HeroineCaptureTests` in Play Mode to write 1080p/720p gameplay and texture close-up captures to `Recordings/Phase3D-Heroine/`. Run `Builds/Phase3D-Heroine/AIGC.exe` with `-benchmark-forest` to measure 1080p frame pacing in `ForestHeroine`, or `-benchmark` to redirect to `CombatRoom`.
+
 ## Play Phase3C-Astra
 
 Run `Builds/Phase3C-Astra/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. [ForestAstra](Assets/_Project/Scenes/ForestAstra.unity) starts the game. The [controls](#play-combatroom) and [forest fight](#play-forestencounter) are unchanged. Esc → Hunter switches between the knight and duelist. Tab cycles to CombatRoom, FirstRoom, then back to Astra. The Neon build remains at `Builds/Phase3B-Neon/AIGC.exe`.

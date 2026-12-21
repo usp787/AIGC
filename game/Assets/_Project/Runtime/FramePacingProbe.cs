@@ -36,6 +36,7 @@ namespace AIGC
         private GUIStyle style;
 
         private bool benchmark;
+        private bool benchmarkForest;
         private float warmup = 5f;
         private float duration = 20f;
         private string output;
@@ -55,7 +56,7 @@ namespace AIGC
                 switch (args[i])
                 {
                     case "-benchmark": benchmark = true; break;
-                    case "-benchmark-forest": benchmark = true; benchmarkScene = "ForestAstra"; break;
+                    case "-benchmark-forest": benchmark = true; benchmarkForest = true; benchmarkScene = "ForestAstra"; break;
                     case "-benchmark-warmup": warmup = ParseSeconds(args, ++i, warmup); break;
                     case "-benchmark-seconds": duration = ParseSeconds(args, ++i, duration); break;
                     case "-benchmark-out": if (i + 1 < args.Length) output = args[++i]; break;
@@ -70,6 +71,15 @@ namespace AIGC
 
         private void BeginBenchmark(Scene scene, LoadSceneMode mode)
         {
+            if (benchmarkForest)
+            {
+                if (scene.name == "ForestHeroine" || scene.name == "ForestAstra")
+                    benchmarkScene = scene.name;
+                else if (Application.CanStreamedLevelBeLoaded("ForestHeroine"))
+                    benchmarkScene = "ForestHeroine";
+                else if (Application.CanStreamedLevelBeLoaded("ForestAstra"))
+                    benchmarkScene = "ForestAstra";
+            }
             if (scene.name != benchmarkScene && Application.CanStreamedLevelBeLoaded(benchmarkScene))
             {
                 // Another room starts the player. Switch to the benchmark arena and begin when it has loaded.
