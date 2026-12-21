@@ -1,5 +1,11 @@
 # Development handoff
 
+## Active · Phase 3D playable heroine for Antigravity
+
+**[Read the implementation handover](../art/concepts/royal-incognito/ANTIGRAVITY.md) and open [plate C](../art/concepts/royal-incognito/c-first-rustle.png).** The right-hand woman is the sole protagonist. Her boyish traveling clothes and court fencing make it plausible that people know the princess by title without recognizing her. This selection supersedes the earlier alternatives below.
+
+Antigravity drafts copy-ready prompts. The user generates and downloads all new images manually through Gemini Web. Antigravity inspects the originals, builds the textured character, integrates her into the forest and delivers a tested Windows player. Start with H01 and the texture requests. Work on `main` in separate folders. Codex prepared the brief only and holds no Unity ownership. Modeling, texturing, integration and player verification remain open.
+
 ## Royal protagonist in disguise
 
 [Three concept plates and prompts](../art/concepts/royal-incognito/README.md) explore the prince or princess who is publicly outside the succession and sees the invitation as a way out of court life. This premise supersedes the open backstory below. The paired designs represent alternatives for the same role. A shows court tailoring, B the excitement of leaving and C the first danger in the forest. The case and seal from the earlier study remain optional.
