@@ -1,0 +1,253 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1520" height="896" viewBox="0 0 1520 896" role="img" aria-labelledby="title desc">
+<title id="title">The invitation • two readings of a hunter</title>
+<desc id="desc">Eight original side-view pose studies. The knight guards a sealed case and checks it after combat. The duelist keeps the point forward and holds the unfolded letter against the light. Both finish with the same saber reach.</desc>
+<style>
+  text {font-family:'Segoe UI',Arial,sans-serif;fill:#21323a}
+  .tag {font: bold 13px 'Segoe UI',Arial,sans-serif;letter-spacing:2.2px}
+  .serif {font-family:Georgia,serif}
+  .small {font-size:16px}
+  .red {fill:#a33c30}
+  .ink {fill:#152531}
+  .far {fill:none;stroke:#243341;stroke-width:12;stroke-linejoin:round;stroke-linecap:round}
+  .arm {fill:none;stroke:#304556;stroke-width:17;stroke-linecap:round;stroke-linejoin:round}
+  .metal {fill:none;stroke:#879da1;stroke-width:10;stroke-linecap:round}
+  .light {fill:none;stroke:#fff0c7;stroke-width:12;stroke-linecap:round;stroke-linejoin:round}
+  .leg {fill:none;stroke:#192933;stroke-width:19;stroke-linecap:round;stroke-linejoin:round}
+  .knee {fill:none;stroke:#465966;stroke-width:16;stroke-linecap:round}
+</style>
+<defs>
+  <linearGradient id="fog" x2="0" y2="1">
+    <stop stop-color="#78959d"/><stop offset=".78" stop-color="#c2cfbf"/><stop offset="1" stop-color="#93aaa3"/>
+  </linearGradient>
+  <linearGradient id="steel" x2=".95" y2=".24">
+    <stop stop-color="#344b5a"/><stop offset=".52" stop-color="#80979a"/><stop offset="1" stop-color="#e0ddbd"/>
+  </linearGradient>
+  <g id="stage">
+    <rect x="228" width="1256" height="244" fill="url(#fog)"/>
+    <path fill="#53777c" opacity=".22" d="M228 131l105 -39 81 12 134 -64 102 65 88 -13 110 28 76 -65 153 46 66 -10 72 16 142 -68 127 75v130H228Z"/>
+    <path fill="#e8eee0" opacity=".24" d="M228 151l146 -32 183 26 231 -46 257 47 132 -27 91 24 216 -32v65H228Z"/>
+    <path fill="#425e62" d="M228 221H1484V244H228Z"/>
+    <path stroke="#f5e9cc" d="M228 221H1484"/>
+    <path stroke="#f5eedc" stroke-width="4" d="M542 0v244M856 0v244M1170 0v244"/>
+    <path stroke="#f8ebcc" stroke-dasharray="3 5" opacity=".8" d="M1141 40V220"/>
+    <g fill="#203e42" opacity=".7">
+      <ellipse cx="355" cy="223" rx="72" ry="4"/>
+      <ellipse cx="655" cy="223" rx="75" ry="4"/>
+      <ellipse cx="972" cy="223" rx="96" ry="4"/>
+      <ellipse cx="1288" cy="223" rx="62" ry="4"/>
+    </g>
+  </g>
+  <!-- All poses face right. The saber rotates around the grip. -->
+  <g id="saber">
+    <path fill="#394e5c" d="M7 -3Q60 0 100 -6Q90 3 7 5Z"/>
+    <path fill="#fffbe2" d="M8 -2Q62 1 100 -6Q82 2 8 3Z"/>
+    <path stroke="#885324" stroke-width="5" d="M-12 0H10"/>
+    <path stroke="#f0b65b" stroke-width="3" fill="none" d="M8 -10V7Q0 17 -12 3"/>
+    <circle cx="-12" r="3" fill="#bd813c"/>
+    <path class="ink" d="M-7 -5L3 -7 6 -2 4 6 -6 6Z"/>
+  </g>
+  <g id="boot">
+    <path class="ink" d="M-9 -13H7L9 -4 20 1 21 6H-10Z"/>
+    <path stroke="#936849" stroke-width="3" d="M-8 -9H7"/>
+  </g>
+  <g id="hand" fill="#162430">
+    <path d="M-6 -6L4 -5 14 -9 10 -5 16 -6 11 0 3 4 6 8 -2 5 -7 1Z"/>
+    <path d="M-8 -8L-5 -7 -3 6 -6 7Z" fill="#996340"/>
+  </g>
+  <g id="letter">
+    <path fill="#fff2c9" stroke="#674a37" d="M-2 3L-5 -26 10 -22 22 -26 33 -23 35 4 23 1 12 5Z"/>
+    <path fill="#dbbd88" d="M10 -22L22 -26 23 1 12 5Z"/>
+    <path stroke="#987447" fill="none" d="M-1 -10L6 -16 11 -11 19 -17 25 -12 31 -16M0 -5L8 -4"/>
+    <circle cx="28" cy="-4" r="3" fill="#ad3728"/>
+  </g>
+  <!-- Knight, hip at the origin. The letter case rides under the free arm. -->
+  <g id="plate">
+    <path class="ink" d="M-23 -62L14 -64 25 -48 13 -11 18 6 -19 10 -15 -18Z"/>
+    <path fill="url(#steel)" d="M-19 -57L13 -60 22 -47 12 -19 -4 -12 -16 -23Z"/>
+    <path fill="#e0d7ac" d="M18 -53L22 -48 12 -19 6 -17Z"/>
+    <path fill="#573c31" d="M-17 -14L16 -20 17 -12 -18 -6Z"/>
+    <path fill="#903f2f" stroke="#d7a14e" stroke-width="2" d="M-3 -32L20 -35 21 -10 -2 -8Z"/>
+    <path fill="none" stroke="#edc67d" d="M-2 -31L9 -19 20 -34"/>
+    <circle fill="#f25327" stroke="#ffce79" cx="9" cy="-18" r="4"/>
+    <path fill="#384552" d="M-20 -72L12 -72 20 -62 8 -52 -14 -42 -32 -48 -26 -52 -36 -54Z"/>
+    <path fill="#d7b580" d="M-26 -68L-9 -78 11 -72 20 -67 12 -56 8 -61 -5 -52 -4 -57 -23 -48 -21 -53 -38 -51 -31 -59 -39 -59Z"/>
+  </g>
+  <g id="helm">
+    <path fill="#893128" d="M3 -12Q-17 -42 -52 -8L-43 -9 -58 3Q-22 -13 -6 -3Z"/>
+    <path fill="#dc462c" d="M6 -13Q-8 -42 -51 -14L-39 -17 -54 -6Q-20 -22 -4 -6Z"/>
+    <path fill="url(#steel)" stroke="#233849" stroke-width="1.5" d="M-16 6Q-23 -19 1 -18L11 -14 17 -3 13 15 4 19 -13 13Z"/>
+    <path class="ink" d="M-7 -5L19 -4 18 0 9 2 8 13 4 12 2 1Z"/>
+    <path fill="#e5cf96" d="M-5 -6L10 -9 20 -5Z"/>
+    <path fill="#324957" d="M-15 -5L-6 2 -4 13 -16 9Z"/>
+  </g>
+  <g id="pauldron">
+    <path fill="#354759" stroke="#263644" d="M-19 8Q-16 -16 0 -15Q16 -14 18 4L13 17 -13 20Z"/>
+    <path fill="url(#steel)" d="M-18 4Q-13 -15 1 -13Q13 -12 17 3L-3 11Z"/>
+    <path fill="none" stroke="#dfb56a" stroke-width="2" d="M-18 5L-3 12 17 4"/>
+  </g>
+  <g id="skirt">
+    <path fill="#a83528" d="M-16 -8L14 -10 32 34 16 40 2 15 -15 43 -46 34Z"/>
+    <path fill="#233649" d="M-17 -9L14 -11 30 29 17 35 2 10 -19 38 -49 29Z"/>
+    <path fill="#405567" d="M-6 -8L1 6 -19 38 -30 34Z"/>
+  </g>
+  <g id="coat">
+    <path class="ink" d="M-17 -64L9 -65 20 -44 10 -18 15 6 -16 6 -12 -20Z"/>
+    <path fill="#f7e6ba" d="M-17 -63L8 -65 18 -44 7 -18 12 1 -14 1 -11 -20Z"/>
+    <path fill="#906047" d="M-14 -60L-6 -54 11 -12 4 -10Z"/>
+    <path fill="#6b4436" d="M-13 -13L10 -17 12 -10 -14 -6Z"/>
+    <path fill="#eabb6f" d="M3 -15L10 -16 11 -11 4 -10Z"/>
+    <path fill="#7a4436" d="M-16 -68L8 -69 17 -56 -3 -42 -39 -38 -27 -49Z"/>
+    <path fill="#ac6848" d="M-17 -65L4 -65 -16 -51 -38 -42Z"/>
+    <path fill="#f4e4bf" d="M-16 -74L10 -73 11 -65 -1 -59 -16 -63Z"/>
+    <path fill="#b5402c" d="M-12 -63L14 -69 10 -63 19 -51 9 -55 4 -61Z"/>
+  </g>
+  <g id="hat">
+    <path fill="#452f2a" d="M-8 -5Q-17 23 -53 19Q-27 33 -15 22L-23 29Q-4 24 -4 1Z"/>
+    <path fill="#7c4130" d="M-10 1Q-21 20 -58 13Q-20 29 -9 11Z"/>
+    <path fill="#d99770" d="M-9 -5L13 -4 12 3 16 6 13 7 10 15 -5 11Z"/>
+    <path fill="#ffdaab" d="M3 3L12 1 16 6 12 6 10 14 5 12Z"/>
+    <path fill="#412c2a" d="M-14 -5H6L-2 5 -1 14 -14 8Z"/>
+    <path class="ink" d="M6 1H12L9 3Z"/>
+    <path fill="#ffedc2" d="M-6 -6Q-21 -36 -50 -35L-37 -29 -42 -28 -28 -24 -34 -22Z"/>
+    <path class="ink" d="M-19 -6L-16 -22 9 -22 16 -5Q31 -6 41 -2Q24 1 0 0L-43 -3Q-40 -7 -19 -6Z"/>
+    <path fill="#a04330" d="M-19 -11H14L16 -7 -19 -8Z"/>
+    <path fill="#425667" d="M-15 -21L7 -21 12 -14Z"/>
+  </g>
+  <g id="tails">
+    <path fill="#976041" d="M-12 -7L11 -7 31 42 25 43 1 18 -11 40 -63 57Z"/>
+    <path fill="#fff0c9" d="M-13 -8L10 -7 29 38 24 39 0 12 -14 36 -65 52 -43 33Z"/>
+    <path fill="#d0b887" d="M-9 -4L-14 36 -65 52 -22 30Z"/>
+  </g>
+</defs>
+<rect width="1520" height="896" fill="#f5eedc"/>
+<text x="38" y="42" class="tag red">FOREST ROAD    /    HUNTER STUDY     01</text>
+<text x="35" y="103" class="serif" font-size="56">The invitation</text>
+<text x="1484" y="60" text-anchor="end" class="serif" font-size="26" font-style="italic">What does the hunter do with the letter?</text>
+<text x="1484" y="95" text-anchor="end" font-size="17">One saber, one reach. Read down each column to compare.</text>
+<path stroke="#ac9f87" d="M36 128H1484M36 804H1484"/>
+<g class="tag">
+  <text x="228" y="164">01   /   ROAD GUARD</text>
+  <text x="555" y="164">02   /   LOAD THE THRUST</text>
+  <text x="869" y="164">03   /   EXTENSION</text>
+  <text x="1183" y="164">04   /   ROAD CLEAR</text>
+</g>
+<use xlink:href="#stage" y="184"/>
+<use xlink:href="#stage" y="500"/>
+<text x="36" y="231" class="tag red">A   /   KNIGHT</text>
+<text x="36" y="279" class="serif" font-size="36">Protect</text>
+<text x="36" y="315" class="small"><tspan x="36">Keep the seal</tspan><tspan x="36" dy="23">intact for the</tspan><tspan x="36" dy="23">return journey.</tspan></text>
+<text x="36" y="547" class="tag red">B   /   DUELIST</text>
+<text x="36" y="595" class="serif" font-size="36">Inspect</text>
+<text x="36" y="631" class="small"><tspan x="36">Find out what</tspan><tspan x="36" dy="23">the sender left</tspan><tspan x="36" dy="23">off the page.</tspan></text>
+<!-- Knight -->
+<g transform="translate(348 399)">
+  <path class="leg" d="M-35 0L-13 -44 0 -83 39 -50 34 0"/>
+  <path class="knee" d="M0 -83L39 -50 35 -21"/>
+  <use xlink:href="#boot" x="-35"/><use xlink:href="#boot" x="34"/>
+  <use xlink:href="#skirt" y="-83"/>
+  <g transform="translate(0 -83) rotate(12)"><use xlink:href="#plate"/><use xlink:href="#helm" transform="translate(7 -81) rotate(-9)"/></g>
+  <path class="far" d="M26 -134L46 -112 24 -97"/>
+  <path class="arm" d="M2 -136L-9 -105 28 -81"/>
+  <path class="metal" d="M-6 -103L18 -87"/>
+  <use xlink:href="#pauldron" x="2" y="-136"/>
+  <use xlink:href="#saber" transform="translate(28 -81) rotate(36)"/>
+</g>
+<g transform="translate(647 399)">
+  <path class="leg" d="M-44 0L-29 -43 0 -72 48 -47 58 0"/>
+  <path class="knee" d="M0 -72L48 -47 56 -18"/>
+  <use xlink:href="#boot" x="-44"/><use xlink:href="#boot" x="58"/>
+  <use xlink:href="#skirt" transform="translate(0 -72) rotate(-14)"/>
+  <g transform="translate(0 -72) rotate(22)"><use xlink:href="#plate"/><use xlink:href="#helm" transform="translate(6 -81) rotate(-15)"/></g>
+  <path class="far" d="M37 -119L51 -93 27 -82"/>
+  <path class="arm" d="M11 -126L-24 -111 10 -99"/>
+  <path class="metal" d="M-22 -111L0 -103"/>
+  <use xlink:href="#pauldron" x="11" y="-126"/>
+  <use xlink:href="#saber" transform="translate(10 -99) rotate(-2)"/>
+</g>
+<g transform="translate(971 399)">
+  <path class="leg" d="M-73 0L-36 -33 0 -64 53 -45 63 0"/>
+  <path class="knee" d="M0 -64L53 -45 60 -17"/>
+  <use xlink:href="#boot" x="-73"/><use xlink:href="#boot" x="63"/>
+  <use xlink:href="#skirt" transform="translate(0 -64) rotate(11)"/>
+  <g transform="translate(0 -64) rotate(29)"><use xlink:href="#plate"/><use xlink:href="#helm" transform="translate(6 -81) rotate(-25)"/></g>
+  <path class="far" d="M42 -109L53 -76 26 -73"/>
+  <path class="arm" d="M9 -119L37 -110 70 -106"/>
+  <path class="metal" d="M40 -110L58 -107"/>
+  <use xlink:href="#pauldron" x="9" y="-119"/>
+  <use xlink:href="#saber" transform="translate(70 -106) rotate(3)"/>
+</g>
+<g transform="translate(1281 399)">
+  <path class="leg" d="M-19 0L-7 -44 0 -94 24 -51 26 0"/>
+  <path class="knee" d="M0 -94L24 -51 26 -17"/>
+  <use xlink:href="#boot" x="-19"/><use xlink:href="#boot" x="26"/>
+  <use xlink:href="#skirt" y="-94"/>
+  <g transform="translate(0 -94) rotate(6)"><use xlink:href="#plate"/><use xlink:href="#helm" transform="translate(9 -81) rotate(23)"/></g>
+  <path class="far" d="M21 -145L45 -124 15 -115"/>
+  <path class="arm" d="M-5 -147L-19 -112 -14 -81"/>
+  <path class="metal" d="M-19 -109L-16 -90"/>
+  <use xlink:href="#pauldron" x="-5" y="-147"/>
+  <use xlink:href="#saber" transform="translate(-14 -81) rotate(137)"/>
+</g>
+<!-- Duelist -->
+<g transform="translate(342 715)">
+  <path class="leg" d="M-21 0L-9 -48 0 -92 38 -54 52 0"/>
+  <path class="knee" d="M0 -92L38 -54"/>
+  <use xlink:href="#boot" x="-21"/><use xlink:href="#boot" x="52"/>
+  <path class="far" d="M-13 -147L-43 -126 -30 -103"/>
+  <use xlink:href="#hand" transform="translate(-30 -103) rotate(62)"/>
+  <use xlink:href="#tails" transform="translate(0 -92) rotate(-11)"/>
+  <g transform="translate(0 -92) rotate(-5)"><use xlink:href="#coat"/><use xlink:href="#hat" transform="translate(7 -79) rotate(4)"/></g>
+  <path class="arm" d="M3 -142L24 -116 60 -108"/>
+  <path class="light" d="M3 -142L23 -117 39 -113"/>
+  <use xlink:href="#saber" transform="translate(60 -108) rotate(-8)"/>
+</g>
+<g transform="translate(655 715)">
+  <path class="leg" d="M-40 0L-12 -44 0 -83 42 -48 58 0"/>
+  <path class="knee" d="M0 -83L42 -48"/>
+  <use xlink:href="#boot" x="-40"/><use xlink:href="#boot" x="58"/>
+  <path class="far" d="M-18 -137L-52 -126 -80 -149"/>
+  <use xlink:href="#hand" transform="translate(-80 -149) rotate(210)"/>
+  <use xlink:href="#tails" transform="translate(0 -83) rotate(8)"/>
+  <g transform="translate(0 -83) rotate(-10)"><use xlink:href="#coat"/><use xlink:href="#hat" transform="translate(8 -79) rotate(13)"/></g>
+  <path class="arm" d="M0 -138L6 -103 32 -128"/>
+  <path class="light" d="M0 -138L6 -103 17 -114"/>
+  <use xlink:href="#saber" transform="translate(32 -128) rotate(9)"/>
+</g>
+<g transform="translate(957 715)">
+  <path class="leg" d="M-65 0L-30 -35 0 -73 52 -50 69 0"/>
+  <path class="knee" d="M0 -73L52 -50"/>
+  <use xlink:href="#boot" x="-65"/><use xlink:href="#boot" x="69"/>
+  <path class="far" d="M4 -128L-29 -150 -57 -168"/>
+  <use xlink:href="#hand" transform="translate(-57 -168) rotate(215)"/>
+  <use xlink:href="#tails" transform="translate(0 -73) rotate(21)"/>
+  <g transform="translate(0 -73) rotate(13)"><use xlink:href="#coat"/><use xlink:href="#hat" transform="translate(9 -79) rotate(-12)"/></g>
+  <path class="arm" d="M18 -126L52 -116 84 -106"/>
+  <path class="light" d="M18 -126L52 -116 63 -113"/>
+  <use xlink:href="#saber" transform="translate(84 -106) rotate(3)"/>
+</g>
+<g transform="translate(1289 715)">
+  <path class="leg" d="M-17 0L-6 -44 0 -94 26 -49 32 0"/>
+  <path class="knee" d="M0 -94L26 -49"/>
+  <use xlink:href="#boot" x="-17"/><use xlink:href="#boot" x="32"/>
+  <path class="far" d="M13 -146L43 -132 73 -158"/>
+  <use xlink:href="#letter" transform="translate(73 -158) rotate(-12)"/>
+  <circle cx="73" cy="-158" r="7" class="ink"/>
+  <use xlink:href="#tails" transform="translate(0 -94) rotate(-14)"/>
+  <g transform="translate(0 -94)"><use xlink:href="#coat"/><use xlink:href="#hat" transform="translate(8 -79) rotate(-6)"/></g>
+  <path class="arm" d="M-5 -146L-22 -111 -25 -80"/>
+  <path class="light" d="M-5 -146L-22 -111 -23 -102"/>
+  <use xlink:href="#saber" transform="translate(-25 -80) rotate(138)"/>
+</g>
+<g class="small">
+  <text x="228" y="458">Cover the case. Keep the blade low.</text>
+  <text x="555" y="458">Sink behind the shoulder.</text>
+  <text x="869" y="458">Drive from the back leg.</text>
+  <text x="1183" y="458">Feel for the seal under the arm.</text>
+  <text x="228" y="775">Measure the gap with the tip.</text>
+  <text x="555" y="775">Draw the hilt up. Keep looking.</text>
+  <text x="869" y="775">Lead with the hand. Open the chest.</text>
+  <text x="1183" y="775">Hold the paper up to the light.</text>
+</g>
+<text x="36" y="851" font-size="20" class="serif" font-style="italic">The same invitation can be a promise to keep or a claim to test.</text>
+<text x="1484" y="850" class="tag" text-anchor="end">POSE EXPLORATION    /    DOTTED LINE = SHARED TIP TARGET</text>
+</svg>

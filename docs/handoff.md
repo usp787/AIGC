@@ -1,8 +1,14 @@
 # Development handoff
 
+## Hunter art and motion study
+
+The Astra scene is integrated on `main`. Use folders for new studies. The [hunter study](hunter-study/README.md) compares the two current looks, public developer interviews and [eight original poses](hunter-study/poses.svg). The invitation comes from [worldview.md](worldview.md). The case, seal and two attitudes are exploratory. No character history, casting or design is settled.
+
+Compared local Astra capture sheets 10, 20 and 51–53 with HunterPoser and the prefab timings. Rendered the SVG locally. No Unity assets changed or editor tests ran for this study. Next, use the story sketch to choose whether both outfits share one habit. Test a guard and a missed thrust on the same rig before detailing either outfit. No active scene ownership.
+
 ## Phase3C-Astra forest playtest
 
-Run `game/Builds/Phase3C-Astra/AIGC.exe` on Windows. The [play and rebuild guide](../game/README.md#play-phase3c-astra) covers both hunter looks, the Astra build menu and the optional test and benchmark flags. Builds and capture frames are local. The branch is `Phase3C-Astra` and the changes are uncommitted.
+Run `game/Builds/Phase3C-Astra/AIGC.exe` on Windows. The [play and rebuild guide](../game/README.md#play-phase3c-astra) covers both hunter looks, the Astra build menu and the optional test and benchmark flags. Builds and capture frames are local.
 
 - [ForestAstra](../game/Assets/_Project/Scenes/ForestAstra.unity) keeps the Neon backdrop, mist, camera and combat layout. The original ForestEncounter, shared prefabs and standard build list remain independent. [AstraForest](../game/Assets/_Project/Editor/AstraForest.cs) and AstraMesh generate the firs, ground, ledge, foliage, lantern hanger and five pools of moonlight. Keep authored edits outside `Scenery/Astra generated`.
 - [Astra Surface](../game/Assets/_Project/Forest/Astra/AstraSurface.shader) handles clustered lights, depth normals, ambient occlusion, leaf cutouts and painted shading. AstraGrounding supplies soft contact shadows for the current three bodies. The actors use scene material overrides on their existing models. [Four new texture sources](../art/concepts/phase3c/astra-prompts.md) are recorded in the [asset manifest](asset-manifest.md).
