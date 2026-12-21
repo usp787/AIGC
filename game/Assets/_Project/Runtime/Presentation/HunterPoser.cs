@@ -13,11 +13,21 @@ namespace AIGC
     [DefaultExecutionOrder(100)]
     public sealed class HunterPoser : BlockoutPoser
     {
+        public enum WeaponState { Sheathed, Drawn, Sheathing }
         private enum Action { None, Strike, Dodge, Hurt, Dead }
+
+        private const float SheatheDelay = 2.05f;
+        private const float FlourishDuration = 0.36f;
+        private const float AlignDuration = 0.20f;
+        private const float SlideDuration = 0.24f;
+        private const float SheatheDuration = FlourishDuration + AlignDuration + SlideDuration;
+        private const float StopFlickDuration = 0.48f;
+        private const float ScabbardAngleDeg = -148f;
 
         public BladeTrail Trail;
         [SerializeField] private Color strikeTrail = new(0.8f, 0.93f, 1f, 0.8f);
         [SerializeField] private Color finisherTrail = new(1f, 0.64f, 0.2f, 0.9f);
+        [SerializeField] private Color flourishTrail = new(0.86f, 0.95f, 1f, 0.30f);
 
         private PlayerMotor motor;
         private PlayerCombat combat;
@@ -28,12 +38,21 @@ namespace AIGC
         private float ponytailTipAngle, ponytailTipVelocity, mantleBackAngle, mantleBackVelocity, mantleTailAngle, mantleTailVelocity;
         private bool wasGrounded = true;
         private bool wasRunningFast;
+        private bool jumpedTakeoff;
         private float airTime, landTime = 1f, landImpact, fallSpeed, hurtTime, stopCatchTimer;
         private Action lastAction;
         private int lastStrike = -1;
         private float stance = 0.6f;
 
+        private Transform saber, scabbard, saberHolster, saberRestParent;
+        private Vector3 saberRestPos;
+        private Quaternion saberRestRot = Quaternion.identity;
+        private WeaponState weaponState = WeaponState.Drawn;
+        private float armedTimer, sheatheTime, idleYaw, idleYawVelocity;
+
+        public Transform Saber => saber;
         public Transform SaberTip { get; private set; }
+        public Transform Scabbard => scabbard;
         /// <summary>True while the right or left boot is in the stance part of a full-speed run cycle.</summary>
         public bool RightFootPlanted { get; private set; }
         public bool LeftFootPlanted { get; private set; }
@@ -46,6 +65,10 @@ namespace AIGC
         public Transform PonytailTip => ponytailTip.Transform;
         public bool IsHeroine => mantleBack.Exists;
         public bool CatchingMantle => stopCatchTimer > 0f;
+        public bool FlickingRightHand => stopCatchTimer > 0f;
+        public WeaponState HeroineWeaponState => IsHeroine ? weaponState : WeaponState.Drawn;
+        public bool IsWeaponDrawn => !IsHeroine || weaponState != WeaponState.Sheathed;
+        public bool IsSheathing => IsHeroine && weaponState == WeaponState.Sheathing;
 
         protected override string FootJoint => "Boot";
 
@@ -68,6 +91,13 @@ namespace AIGC
 
         protected override void Bind()
         {
+            if (saber != null && saberRestParent != null)
+            {
+                saber.SetParent(saberRestParent, false);
+                saber.localPosition = saberRestPos;
+                saber.localRotation = saberRestRot;
+                saber.localScale = Vector3.one;
+            }
             base.Bind();
             coatFront = Joint("CoatTail.Front");
             coatBack = Joint("CoatTail.Back");
@@ -85,12 +115,37 @@ namespace AIGC
             crestAngle = crestVelocity = featherAngle = featherVelocity = ponytailAngle = ponytailVelocity = 0f;
             ponytailTipAngle = ponytailTipVelocity = mantleBackAngle = mantleBackVelocity = mantleTailAngle = mantleTailVelocity = 0f;
             wasRunningFast = false;
+            jumpedTakeoff = false;
             stopCatchTimer = 0f;
+            saber = Find("Saber");
+            scabbard = Find("Scabbard");
+            saberHolster = Find("Saber.Holster");
             SaberTip = Find("Saber.Tip");
             Headwear = Find("Headwear");
+            if (saber != null)
+            {
+                saberRestParent = saber.parent;
+                saberRestPos = saber.localPosition;
+                saberRestRot = saber.localRotation;
+            }
+            else
+            {
+                saberRestParent = null;
+                saberRestPos = Vector3.zero;
+                saberRestRot = Quaternion.identity;
+            }
+
+            weaponState = (IsHeroine && saberHolster != null) ? WeaponState.Sheathed : WeaponState.Drawn;
+            armedTimer = 0f;
+            sheatheTime = 0f;
+            idleYaw = 0f;
+            idleYawVelocity = 0f;
+            if (weaponState == WeaponState.Sheathed)
+                AttachSaberToHolster(0f);
+
             if (Trail != null)
             {
-                Trail.Base = Find("Saber");
+                Trail.Base = saber;
                 Trail.Tip = SaberTip;
                 Trail.Pivot = upperR.Transform;
             }
@@ -99,7 +154,6 @@ namespace AIGC
         private void LateUpdate()
         {
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
-            ApplyFacing(motor.Facing);
             Vector2 velocity = body.linearVelocity;
             float forward = velocity.x * motor.Facing;
             float speed = Mathf.Abs(velocity.x);
@@ -111,9 +165,14 @@ namespace AIGC
                 landImpact = Mathf.Clamp01(fallSpeed / 14f);
             }
             if (grounded)
+            {
                 airTime = 0f;
+                jumpedTakeoff = false;
+            }
             else
             {
+                if (wasGrounded)
+                    jumpedTakeoff = velocity.y > 4.0f;
                 airTime += dt;
                 fallSpeed = Mathf.Max(0f, -velocity.y);
             }
@@ -121,11 +180,12 @@ namespace AIGC
             landTime += dt;
 
             var (action, time) = CurrentAction(dt);
-            // Heroine-only brief catch of the shoulder mantle on stopping from a run: completely interruptible
-            // whenever the player moves, jumps, attacks or dodges.
             if (IsHeroine)
             {
-                if (grounded && !motor.Dashing && action == Action.None)
+                UpdateHeroineWeapon(action, dt);
+                // Heroine-only brief catch of the shoulder mantle on stopping from a run: completely interruptible
+                // whenever the player moves, jumps, attacks, dodges or begins sheathing.
+                if (grounded && !motor.Dashing && action == Action.None && weaponState != WeaponState.Sheathing)
                 {
                     if (speed > 4.0f)
                     {
@@ -135,7 +195,7 @@ namespace AIGC
                     else if (wasRunningFast && speed < 1.2f)
                     {
                         wasRunningFast = false;
-                        stopCatchTimer = 0.44f;
+                        stopCatchTimer = StopFlickDuration;
                     }
                     else if (stopCatchTimer > 0f)
                     {
@@ -147,6 +207,26 @@ namespace AIGC
                     wasRunningFast = false;
                     stopCatchTimer = 0f;
                 }
+
+                // Bloodstained-style 3/4 turn toward the camera during unarmed idle, returning smoothly to the
+                // standard 18-deg run yaw as soon as she moves, jumps, attacks or dodges so planted feet stay exact.
+                bool unarmedIdle = weaponState == WeaponState.Sheathed && action == Action.None && grounded && !motor.Dashing
+                                && speed < 0.35f && stopCatchTimer <= 0f;
+                float wantYaw = unarmedIdle ? 28f : 0f;
+                if (speed > 1.0f || action != Action.None)
+                {
+                    idleYaw = Mathf.MoveTowards(idleYaw, 0f, 360f * dt);
+                    idleYawVelocity = 0f;
+                }
+                else
+                {
+                    RigMath.Spring(ref idleYaw, ref idleYawVelocity, wantYaw, 5.5f, dt);
+                }
+                ApplyFacing(motor.Facing, idleYaw);
+            }
+            else
+            {
+                ApplyFacing(motor.Facing);
             }
 
             var loco = Locomotion(grounded && !motor.Dashing, forward, speed, velocity.y, dt);
@@ -171,19 +251,151 @@ namespace AIGC
                 Action.Dodge => DodgePose(loco, time, grounded),
                 Action.Hurt => HurtPose(loco),
                 Action.Dead => DeadPose(loco),
-                _ => loco
+                _ => (IsHeroine && weaponState == WeaponState.Sheathing) ? SheathePose(loco, sheatheTime) : loco
             };
             var pose = Blend(target, dt);
             Apply(pose);
+            if (IsHeroine)
+                UpdateHeroineSaber(action);
             Secondary(pose, action, forward, speed, velocity.y, dt);
 
             if (Trail != null)
             {
-                var spec = combat.Chain.Current;
-                Trail.Emitting = action == Action.Strike && time >= spec.Startup - 0.02f && time <= spec.ActiveEnd + 0.04f;
-                Trail.Color = combat.Chain.IsFinisher ? finisherTrail : strikeTrail;
+                if (action == Action.Strike)
+                {
+                    var spec = combat.Chain.Current;
+                    Trail.Pivot = upperR.Transform;
+                    Trail.Emitting = time >= spec.Startup - 0.02f && time <= spec.ActiveEnd + 0.04f;
+                    Trail.Color = combat.Chain.IsFinisher ? finisherTrail : strikeTrail;
+                }
+                else if (IsHeroine && action == Action.None && weaponState == WeaponState.Sheathing)
+                {
+                    Trail.Pivot = handR.Transform;
+                    Trail.Emitting = sheatheTime >= 0.04f && sheatheTime <= FlourishDuration - 0.03f;
+                    Trail.Color = flourishTrail;
+                }
+                else
+                {
+                    Trail.Pivot = upperR.Transform;
+                    Trail.Emitting = false;
+                }
                 Trail.Sample();
             }
+        }
+
+        private void UpdateHeroineWeapon(Action action, float dt)
+        {
+            if (saberHolster == null)
+            {
+                weaponState = WeaponState.Drawn;
+                return;
+            }
+
+            if (action == Action.Strike)
+            {
+                // Pressing attack immediately snaps the saber into the right hand for the strike.
+                weaponState = WeaponState.Drawn;
+                armedTimer = 0f;
+                sheatheTime = 0f;
+                return;
+            }
+
+            if (weaponState == WeaponState.Drawn)
+            {
+                if (action == Action.None)
+                {
+                    armedTimer += dt;
+                    if (armedTimer >= SheatheDelay)
+                    {
+                        weaponState = WeaponState.Sheathing;
+                        sheatheTime = 0f;
+                        Retarget(0.08f);
+                    }
+                }
+            }
+            else if (weaponState == WeaponState.Sheathing)
+            {
+                if (action == Action.None)
+                {
+                    sheatheTime += dt;
+                    if (sheatheTime >= SheatheDuration)
+                    {
+                        weaponState = WeaponState.Sheathed;
+                        sheatheTime = 0f;
+                        armedTimer = 0f;
+                        Retarget(0.14f);
+                    }
+                }
+                else if (sheatheTime >= FlourishDuration + AlignDuration)
+                {
+                    // Blade is already sliding into the scabbard: complete sheathing cleanly.
+                    weaponState = WeaponState.Sheathed;
+                    sheatheTime = 0f;
+                    armedTimer = 0f;
+                }
+                else if (action != Action.Dead)
+                {
+                    // Interrupted mid-flourish by dodge or hurt: stay drawn and re-sheathe shortly after recovery.
+                    weaponState = WeaponState.Drawn;
+                    sheatheTime = 0f;
+                    armedTimer = 1.2f;
+                }
+            }
+        }
+
+        private void UpdateHeroineSaber(Action action)
+        {
+            if (saber == null || saberHolster == null)
+                return;
+            if (action == Action.Strike || weaponState == WeaponState.Drawn)
+            {
+                AttachSaberToHand(0f);
+                return;
+            }
+            if (weaponState == WeaponState.Sheathed)
+            {
+                AttachSaberToHolster(0f);
+                return;
+            }
+            // WeaponState.Sheathing: 360-deg flourish in hand -> align to scabbard mouth -> slide home into holster.
+            if (sheatheTime < FlourishDuration)
+            {
+                float spin = -360f * RigMath.Ease(sheatheTime / FlourishDuration);
+                AttachSaberToHand(spin);
+            }
+            else if (sheatheTime < FlourishDuration + AlignDuration)
+            {
+                AttachSaberToHand(0f);
+            }
+            else
+            {
+                float slide = RigMath.EaseOut((sheatheTime - FlourishDuration - AlignDuration) / SlideDuration);
+                AttachSaberToHolster(Mathf.Lerp(0.42f, 0f, slide));
+            }
+        }
+
+        private void AttachSaberToHand(float spinDegrees)
+        {
+            if (saber == null || saberRestParent == null)
+                return;
+            if (saber.parent != saberRestParent)
+                saber.SetParent(saberRestParent, false);
+            saber.localPosition = saberRestPos;
+            saber.localRotation = saberRestRot * Quaternion.Euler(0f, 0f, spinDegrees);
+            saber.localScale = Vector3.one;
+        }
+
+        private void AttachSaberToHolster(float pullOutDistance)
+        {
+            if (saber == null || saberHolster == null)
+                return;
+            if (saber.parent != saberHolster)
+                saber.SetParent(saberHolster, false);
+            float rad = ScabbardAngleDeg * Mathf.Deg2Rad;
+            Vector3 axis = new Vector3(Mathf.Cos(rad), Mathf.Sin(rad), 0f);
+            saber.localPosition = -axis * pullOutDistance;
+            saber.localRotation = Quaternion.Euler(0f, 0f, ScabbardAngleDeg);
+            saber.localScale = Vector3.one;
         }
 
         private (Action, float) CurrentAction(float dt)
@@ -207,21 +419,87 @@ namespace AIGC
             float breathe = Mathf.Sin(Time.time * 2.1f);
             if (IsHeroine)
             {
-                // Poised fencer guard with a curious slightly lifted chin and a brief, interruptible mantle-catch
-                // gesture right after stopping from a run.
-                float catchBlend = stopCatchTimer > 0f ? Mathf.Sin(Mathf.PI * (stopCatchTimer / 0.44f)) : 0f;
+                bool flicking = stopCatchTimer > 0f;
+                float flickP = flicking ? 1f - Mathf.Clamp01(stopCatchTimer / StopFlickDuration) : 0f;
+                if (weaponState == WeaponState.Sheathed)
+                {
+                    // Bloodstained-inspired unarmed idle: torso turned 3/4 toward the camera, gloved right arm
+                    // poised open away from the hip, bare left hand resting on the saber hilt at the left waist.
+                    float shR = -26f + breathe * 1.2f;
+                    float rollR = 28f;
+                    float elR = 12f - breathe * 0.8f;
+                    float wrR = -10f;
+                    float twist = 10f;
+                    if (flicking)
+                    {
+                        // Crisp right-hand flick after stopping from a run (left hand stays on waist hilt):
+                        // quick inertial wind-in -> brisk outward snap/flick -> smooth settle to open idle.
+                        if (flickP < 0.33f)
+                        {
+                            float u = RigMath.Ease(flickP / 0.33f);
+                            shR = Mathf.Lerp(-44f, 16f, u);
+                            rollR = Mathf.Lerp(26f, 16f, u);
+                            elR = Mathf.Lerp(16f, 48f, u);
+                            wrR = Mathf.Lerp(-12f, 24f, u);
+                            twist = Mathf.Lerp(8f, -6f, u);
+                        }
+                        else if (flickP < 0.71f)
+                        {
+                            float u = RigMath.EaseOut((flickP - 0.33f) / 0.38f);
+                            shR = Mathf.Lerp(16f, -40f, u);
+                            rollR = Mathf.Lerp(16f, 40f, u);
+                            elR = Mathf.Lerp(48f, 4f, u);
+                            wrR = Mathf.Lerp(24f, -36f, u);
+                            twist = Mathf.Lerp(-6f, 14f, u);
+                        }
+                        else
+                        {
+                            float u = RigMath.Ease((flickP - 0.71f) / 0.29f);
+                            shR = Mathf.Lerp(-40f, -26f, u);
+                            rollR = Mathf.Lerp(40f, 28f, u);
+                            elR = Mathf.Lerp(4f, 12f, u);
+                            wrR = Mathf.Lerp(-36f, -10f, u);
+                            twist = Mathf.Lerp(14f, 10f, u);
+                        }
+                    }
+
+                    return new BodyPose
+                    {
+                        Hip = new Vector2(0f, -0.024f + breathe * 0.004f),
+                        Spine = 2.0f + breathe * 0.7f,
+                        SpineTwist = twist,
+                        Head = 4.5f + breathe * 1.0f,
+                        HeadYaw = -idleYaw * 0.85f,
+                        ShoulderR = shR,
+                        ShoulderRollR = rollR,
+                        ElbowR = elR,
+                        WristR = wrR,
+                        ShoulderL = -18f,
+                        ShoulderRollL = -4f,
+                        ElbowL = 76f,
+                        WristL = -18f,
+                        FootR = new Vector2(0.14f, ankleHeight), FootL = new Vector2(-0.15f, ankleHeight)
+                    };
+                }
+
+                // Armed fencer ready guard during the post-attack window before flourishing & sheathing,
+                // with a light right-hand flick settle when stopping from a run.
+                float armedFlick = flicking ? Mathf.Sin(Mathf.PI * flickP) : 0f;
+                float flickSnap = flicking ? Mathf.Sin(2f * Mathf.PI * flickP) : 0f;
                 var hp = new BodyPose
                 {
-                    Hip = new Vector2(0f, -0.02f + breathe * 0.004f),
-                    Spine = 1.5f + breathe * 0.7f - 2f * catchBlend,
-                    SpineTwist = 5f + 6f * catchBlend,
-                    Head = 5.5f + breathe * 1.1f + 4.5f * catchBlend,
-                    ShoulderR = 22f, ElbowR = 36f,
-                    ShoulderL = Mathf.Lerp(10f, 62f, catchBlend),
-                    ElbowL = Mathf.Lerp(34f, 114f, catchBlend),
-                    FootR = new Vector2(0.13f, ankleHeight), FootL = new Vector2(-0.12f, ankleHeight)
+                    Hip = new Vector2(0f, -0.025f + breathe * 0.004f),
+                    Spine = -1.5f + breathe * 0.7f,
+                    SpineTwist = 6f + 6f * armedFlick,
+                    Head = 4.5f + breathe * 1.0f,
+                    ShoulderR = 16f + 10f * flickSnap,
+                    ShoulderRollR = 10f + 10f * armedFlick,
+                    ElbowR = 38f - 10f * armedFlick,
+                    ShoulderL = 12f,
+                    ElbowL = 40f,
+                    FootR = new Vector2(0.14f, ankleHeight), FootL = new Vector2(-0.13f, ankleHeight)
                 };
-                hp.AimRight(-28f);
+                hp.AimRight(-26f - 14f * armedFlick + 10f * flickSnap);
                 return hp;
             }
             var p = new BodyPose
@@ -259,16 +537,58 @@ namespace AIGC
 
                 float cycle = gaitPhase * 2f * Mathf.PI;
                 float bob = -Mathf.Cos(2f * cycle - stance * 2f * Mathf.PI) * 0.024f * k;
-                p.Hip = new Vector2(0.055f * k, Mathf.Lerp(p.Hip.y, -0.09f + bob, run));
-                p.HipBend = -8f * k;
-                p.Spine = Mathf.Lerp(p.Spine, -20f, run * k);
-                p.SpineTwist = Mathf.Lerp(p.SpineTwist, 5f * Mathf.Sin(cycle), run * k);
-                p.Head = Mathf.Lerp(p.Head, -4f, run * k);
-                p.ShoulderR = Mathf.Lerp(p.ShoulderR, -22f + 10f * Mathf.Cos(cycle), run * k);
-                p.ElbowR = Mathf.Lerp(p.ElbowR, 42f, run * k);
-                p.AimRight(Mathf.Lerp(-35f, -155f, run * k));
-                p.ShoulderL = Mathf.Lerp(p.ShoulderL, -4f + 26f * Mathf.Cos(cycle - Mathf.PI), run * k);
-                p.ElbowL = Mathf.Lerp(p.ElbowL, 74f + 12f * Mathf.Cos(cycle - Mathf.PI), run * k);
+                if (IsHeroine)
+                {
+                    p.Hip = new Vector2(0.055f * k, Mathf.Lerp(p.Hip.y, -0.085f + bob, run));
+                    p.HeadYaw = Mathf.Lerp(p.HeadYaw, 0f, run);
+                    if (weaponState == WeaponState.Sheathed)
+                    {
+                        // Unarmed run: left hand steadies the sheathed saber hilt at the left waist while the
+                        // right arm pumps naturally in anatomical opposition to the right leg.
+                        p.HipBend = -7.5f * k;
+                        p.Spine = Mathf.Lerp(p.Spine, -18f, run * k);
+                        p.SpineTwist = Mathf.Lerp(p.SpineTwist, -6f * Mathf.Cos(cycle), run * k);
+                        p.Head = Mathf.Lerp(p.Head, -2f, run * k);
+                        p.ShoulderR = Mathf.Lerp(p.ShoulderR, 4f + 36f * Mathf.Cos(cycle), run * k);
+                        p.ShoulderRollR = Mathf.Lerp(p.ShoulderRollR, 6f, run);
+                        p.ElbowR = Mathf.Lerp(p.ElbowR, 76f + 16f * Mathf.Cos(cycle), run * k);
+                        p.WristR = Mathf.Lerp(p.WristR, 4f, run * k);
+                        p.ShoulderL = Mathf.Lerp(p.ShoulderL, -34f + 4f * Mathf.Cos(cycle), run * k);
+                        p.ShoulderRollL = Mathf.Lerp(p.ShoulderRollL, -4f, run);
+                        p.ElbowL = Mathf.Lerp(p.ElbowL, 96f - 4f * Mathf.Cos(cycle), run * k);
+                        p.WristL = Mathf.Lerp(p.WristL, -22f, run * k);
+                    }
+                    else
+                    {
+                        // Fluid armed walk/run: poised low-forward fencing carry with natural stride rhythm,
+                        // keeping the saber clear of the legs and aligned with guard, strikes and dodge.
+                        p.HipBend = -7f * k;
+                        p.Spine = Mathf.Lerp(p.Spine, -17f, run * k);
+                        p.SpineTwist = Mathf.Lerp(p.SpineTwist, -6f - 6f * Mathf.Cos(cycle), run * k);
+                        p.Head = Mathf.Lerp(p.Head, -2f, run * k);
+                        p.ShoulderR = Mathf.Lerp(p.ShoulderR, -10f + 12f * Mathf.Cos(cycle), run * k);
+                        p.ShoulderRollR = Mathf.Lerp(p.ShoulderRollR, 12f, run);
+                        p.ElbowR = Mathf.Lerp(p.ElbowR, 46f + 8f * Mathf.Cos(cycle), run * k);
+                        p.AimRight(Mathf.Lerp(-26f, -28f + 6f * Mathf.Cos(cycle), run * k));
+                        p.ShoulderL = Mathf.Lerp(p.ShoulderL, 2f - 34f * Mathf.Cos(cycle), run * k);
+                        p.ShoulderRollL = Mathf.Lerp(p.ShoulderRollL, 0f, run);
+                        p.ElbowL = Mathf.Lerp(p.ElbowL, 72f - 14f * Mathf.Cos(cycle), run * k);
+                        p.WristL = 0f;
+                    }
+                }
+                else
+                {
+                    p.Hip = new Vector2(0.055f * k, Mathf.Lerp(p.Hip.y, -0.09f + bob, run));
+                    p.HipBend = -8f * k;
+                    p.Spine = Mathf.Lerp(p.Spine, -20f, run * k);
+                    p.SpineTwist = Mathf.Lerp(p.SpineTwist, 5f * Mathf.Sin(cycle), run * k);
+                    p.Head = Mathf.Lerp(p.Head, -4f, run * k);
+                    p.ShoulderR = Mathf.Lerp(p.ShoulderR, -22f + 10f * Mathf.Cos(cycle), run * k);
+                    p.ElbowR = Mathf.Lerp(p.ElbowR, 42f, run * k);
+                    p.AimRight(Mathf.Lerp(-35f, -155f, run * k));
+                    p.ShoulderL = Mathf.Lerp(p.ShoulderL, -4f + 26f * Mathf.Cos(cycle - Mathf.PI), run * k);
+                    p.ElbowL = Mathf.Lerp(p.ElbowL, 74f + 12f * Mathf.Cos(cycle - Mathf.PI), run * k);
+                }
             }
             else
             {
@@ -281,15 +601,145 @@ namespace AIGC
                 p.FootAngleR = Mathf.Lerp(-5f, 22f, rise);
                 p.FootAngleL = Mathf.Lerp(-18f, -40f, rise);
                 p.Spine = Mathf.Lerp(4f, -7f, rise);
-                p.ShoulderR = Mathf.Lerp(55f, -30f, rise);
-                p.ElbowR = Mathf.Lerp(25f, 45f, rise);
-                p.AimRight(Mathf.Lerp(-15f, -160f, rise));
-                p.ShoulderL = Mathf.Lerp(55f, 85f, rise);
-                p.ElbowL = Mathf.Lerp(25f, 50f, rise);
+                p.HeadYaw = 0f;
+                if (IsHeroine && weaponState == WeaponState.Sheathed)
+                {
+                    if (jumpedTakeoff && airTime < 0.34f)
+                    {
+                        // Unarmed jump takeoff: both arms quickly bend at the elbows (0 -> 0.09s) and then
+                        // drive crisply downward (0.09 -> 0.26s) before easing into airborne balance.
+                        if (airTime < 0.09f)
+                        {
+                            float u = RigMath.EaseOut(airTime / 0.09f);
+                            p.Spine = Mathf.Lerp(-8f, -12f, u);
+                            p.ShoulderR = Mathf.Lerp(28f, 64f, u);
+                            p.ShoulderRollR = Mathf.Lerp(10f, 16f, u);
+                            p.ElbowR = Mathf.Lerp(70f, 114f, u);
+                            p.WristR = 10f;
+                            p.ShoulderL = Mathf.Lerp(20f, 64f, u);
+                            p.ShoulderRollL = Mathf.Lerp(-8f, -16f, u);
+                            p.ElbowL = Mathf.Lerp(78f, 114f, u);
+                            p.WristL = 10f;
+                        }
+                        else if (airTime < 0.26f)
+                        {
+                            float u = RigMath.EaseOut((airTime - 0.09f) / 0.17f);
+                            p.Spine = Mathf.Lerp(-12f, -4f, u);
+                            p.ShoulderR = Mathf.Lerp(64f, -34f, u);
+                            p.ShoulderRollR = Mathf.Lerp(16f, 22f, u);
+                            p.ElbowR = Mathf.Lerp(114f, 14f, u);
+                            p.WristR = Mathf.Lerp(10f, -18f, u);
+                            p.ShoulderL = Mathf.Lerp(64f, -34f, u);
+                            p.ShoulderRollL = Mathf.Lerp(-16f, -16f, u);
+                            p.ElbowL = Mathf.Lerp(114f, 14f, u);
+                            p.WristL = Mathf.Lerp(10f, -18f, u);
+                        }
+                        else
+                        {
+                            float u = RigMath.Ease((airTime - 0.26f) / 0.08f);
+                            p.ShoulderR = Mathf.Lerp(-34f, -18f, u);
+                            p.ShoulderRollR = Mathf.Lerp(22f, 12f, u);
+                            p.ElbowR = Mathf.Lerp(14f, 34f, u);
+                            p.WristR = Mathf.Lerp(-18f, 0f, u);
+                            p.ShoulderL = Mathf.Lerp(-34f, -14f, u);
+                            p.ShoulderRollL = Mathf.Lerp(-16f, -8f, u);
+                            p.ElbowL = Mathf.Lerp(14f, 36f, u);
+                            p.WristL = Mathf.Lerp(-18f, 0f, u);
+                        }
+                    }
+                    else
+                    {
+                        float fall = Mathf.Clamp01((-vy + 1f) / 10f);
+                        p.ShoulderR = Mathf.Lerp(-18f, 32f, fall);
+                        p.ShoulderRollR = Mathf.Lerp(12f, 16f, fall);
+                        p.ElbowR = Mathf.Lerp(34f, 44f, fall);
+                        p.WristR = 0f;
+                        p.ShoulderL = Mathf.Lerp(-14f, 38f, fall);
+                        p.ShoulderRollL = Mathf.Lerp(-8f, -12f, fall);
+                        p.ElbowL = Mathf.Lerp(36f, 44f, fall);
+                        p.WristL = 0f;
+                    }
+                }
+                else if (IsHeroine)
+                {
+                    p.ShoulderR = Mathf.Lerp(34f, -12f, rise);
+                    p.ShoulderRollR = 10f;
+                    p.ElbowR = Mathf.Lerp(36f, 44f, rise);
+                    p.AimRight(Mathf.Lerp(-12f, -38f, rise));
+                    p.ShoulderL = Mathf.Lerp(48f, 76f, rise);
+                    p.ShoulderRollL = 0f;
+                    p.ElbowL = Mathf.Lerp(28f, 52f, rise);
+                    p.WristL = 0f;
+                }
+                else
+                {
+                    p.ShoulderR = Mathf.Lerp(55f, -30f, rise);
+                    p.ElbowR = Mathf.Lerp(25f, 45f, rise);
+                    p.AimRight(Mathf.Lerp(-15f, -160f, rise));
+                    p.ShoulderL = Mathf.Lerp(55f, 85f, rise);
+                    p.ElbowL = Mathf.Lerp(25f, 50f, rise);
+                }
             }
 
             if (landTime < 0.16f)
                 p.Hip.y -= 0.11f * landImpact * Mathf.Sin(Mathf.PI * landTime / 0.16f);
+            return p;
+        }
+
+        private BodyPose SheathePose(in BodyPose loco, float t)
+        {
+            // Upper-body flourish & sheathe overlay so it works smoothly both standing and on the move:
+            //   1) Flourish: lift right hand and spin saber 360 deg around the wrist while left hand braces scabbard.
+            //   2) Align:    sweep right arm across waist toward left hip, aligning blade with scabbard mouth.
+            //   3) Slide:    guide hilt home into the left-waist scabbard, then relax right arm outward.
+            var p = loco;
+            p.HeadYaw = 0f;
+            if (t < FlourishDuration)
+            {
+                float e = RigMath.Ease(t / FlourishDuration);
+                float lift = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / FlourishDuration));
+                p.SpineTwist = Mathf.Lerp(loco.SpineTwist, 6f, e);
+                p.Head = Mathf.Lerp(loco.Head, 3f, e);
+                p.ShoulderR = Mathf.Lerp(loco.ShoulderR, 38f + 6f * lift, e);
+                p.ShoulderRollR = Mathf.Lerp(loco.ShoulderRollR, 14f, e);
+                p.ElbowR = Mathf.Lerp(loco.ElbowR, 54f, e);
+                p.WristR = -12f;
+                p.ShoulderL = Mathf.Lerp(loco.ShoulderL, -12f, e);
+                p.ShoulderRollL = -4f;
+                p.ElbowL = Mathf.Lerp(loco.ElbowL, 84f, e);
+                p.WristL = -24f;
+                return p;
+            }
+
+            if (t < FlourishDuration + AlignDuration)
+            {
+                float e = RigMath.Ease((t - FlourishDuration) / AlignDuration);
+                p.SpineTwist = Mathf.Lerp(6f, -16f, e);
+                p.Head = Mathf.Lerp(3f, -5f, e);
+                p.ShoulderR = Mathf.Lerp(38f, 28f, e);
+                p.ShoulderRollR = Mathf.Lerp(14f, -28f, e);
+                p.ElbowR = Mathf.Lerp(54f, 82f, e);
+                p.AimRight(Mathf.Lerp(-20f, ScabbardAngleDeg, e));
+                p.ShoulderL = -18f;
+                p.ShoulderRollL = -4f;
+                p.ElbowL = 76f;
+                p.WristL = -18f;
+                return p;
+            }
+
+            float u = Mathf.Clamp01((t - FlourishDuration - AlignDuration) / SlideDuration);
+            float push = RigMath.EaseOut(Mathf.Clamp01(u / 0.72f));
+            float release = RigMath.Ease((u - 0.68f) / 0.32f);
+            p.SpineTwist = Mathf.Lerp(-16f, 4f, RigMath.EaseOut(u));
+            p.Head = Mathf.Lerp(-5f, 3f, release);
+            p.ShoulderR = Mathf.Lerp(Mathf.Lerp(28f, 14f, push), -14f, release);
+            p.ShoulderRollR = Mathf.Lerp(Mathf.Lerp(-28f, -18f, push), 16f, release);
+            p.ElbowR = Mathf.Lerp(Mathf.Lerp(82f, 64f, push), 24f, release);
+            p.WristR = Mathf.Lerp(-40f, -10f, release);
+            p.ShoulderL = -18f;
+            p.ShoulderRollL = -4f;
+            p.ElbowL = 76f;
+            p.WristL = -18f;
             return p;
         }
 
@@ -300,10 +750,13 @@ namespace AIGC
             p.Spine = spine;
             p.SpineTwist = twist;
             p.Head = head;
+            p.HeadYaw = 0f;
             p.ShoulderR = shR;
+            p.ShoulderRollR = 0f;
             p.ElbowR = elR;
             p.AimRight(dirR);
             p.ShoulderL = shL;
+            p.ShoulderRollL = 0f;
             p.ElbowL = elL;
             p.WristL = 0f;
             p.Hip.y += hipY;
@@ -372,13 +825,72 @@ namespace AIGC
         private BodyPose DodgePose(in BodyPose loco, float t, bool grounded)
         {
             var spec = combat.Dodge.Spec;
-            var p = Upper(loco, -32f, 0f, 18f, -40f, 20f, 180f, -50f, 30f);
-            if (grounded)
+            BodyPose p;
+            if (IsHeroine)
             {
-                p.Hip = new Vector2(0.04f, -0.2f);
-                p.FootR = new Vector2(0.32f, ankleHeight);
-                p.FootL = new Vector2(-0.46f, ankleHeight + 0.03f);
-                p.FootAngleL = -30f;
+                float d = Mathf.Clamp01(t / Mathf.Max(spec.Duration, 0.01f));
+                float stepIn = RigMath.EaseOut(Mathf.Clamp01(d / 0.45f));
+                float extend = RigMath.EaseOut(Mathf.Clamp01(d / 0.55f));
+                float kickLift = Mathf.Sin(Mathf.PI * Mathf.Clamp01(d / 0.88f));
+
+                if (weaponState == WeaponState.Sheathed)
+                {
+                    // Unarmed forward-leaning dash: torso and head pitch downward together in one aerodynamic line,
+                    // left hand steadying waist hilt, right arm swept cleanly open-and-back.
+                    p = loco;
+                    p.HipBend = -12f;
+                    p.Spine = -38f;
+                    p.SpineTwist = 8f;
+                    p.Head = -46f;
+                    p.HeadYaw = 0f;
+                    p.ShoulderR = -58f;
+                    p.ShoulderRollR = 26f;
+                    p.ElbowR = 16f;
+                    p.WristR = -12f;
+                    p.ShoulderL = -30f;
+                    p.ShoulderRollL = -4f;
+                    p.ElbowL = 94f;
+                    p.WristL = -22f;
+                }
+                else
+                {
+                    // Armed forward-leaning dash without reversing the saber: blade stays angled forward-low
+                    // in a natural fencing grip while both torso and head pitch downward together.
+                    p = Upper(loco, -38f, -10f, -46f, -26f, 46f, -22f, -60f, 22f);
+                    p.HipBend = -12f;
+                    p.ShoulderRollR = 10f;
+                }
+
+                // Both armed and unarmed dodges step the left foot boldly forward while kicking the right foot
+                // explosively backward off the ground.
+                if (grounded)
+                {
+                    p.Hip = new Vector2(0.08f, -0.20f);
+                    p.FootL = new Vector2(Mathf.Lerp(0.24f, 0.44f, stepIn), ankleHeight + 0.03f * Mathf.Sin(Mathf.PI * stepIn));
+                    p.FootAngleL = Mathf.Lerp(10f, 0f, stepIn);
+                    p.FootR = new Vector2(Mathf.Lerp(-0.24f, -0.56f, extend), ankleHeight + 0.12f * kickLift);
+                    p.FootAngleR = Mathf.Lerp(-22f, -48f, extend);
+                }
+                else
+                {
+                    Vector2 hip = hipsRest + new Vector2(0.06f, -0.05f);
+                    p.Hip = new Vector2(0.06f, -0.05f);
+                    p.FootL = hip + new Vector2(0.36f, -0.56f);
+                    p.FootAngleL = 12f;
+                    p.FootR = hip + new Vector2(-0.44f, -0.60f + 0.08f * kickLift);
+                    p.FootAngleR = -44f;
+                }
+            }
+            else
+            {
+                p = Upper(loco, -32f, 0f, 18f, -40f, 20f, 180f, -50f, 30f);
+                if (grounded)
+                {
+                    p.Hip = new Vector2(0.04f, -0.2f);
+                    p.FootR = new Vector2(0.32f, ankleHeight);
+                    p.FootL = new Vector2(-0.46f, ankleHeight + 0.03f);
+                    p.FootAngleL = -30f;
+                }
             }
             float recover = (t - spec.Duration) / Mathf.Max(spec.Recovery, 0.01f);
             return recover <= 0f ? p : BodyPose.Lerp(p, loco, RigMath.Ease(recover));
@@ -459,7 +971,7 @@ namespace AIGC
                     hair = -48f - pose.Head;
             }
             if (action == Action.Dodge)
-                hair = -44f;
+                hair = IsHeroine ? -10f : -44f;
             RigMath.Spring(ref ponytailAngle, ref ponytailVelocity, hair, IsHeroine ? 4.2f : 4.5f, dt);
             ponytail.Pose(ponytailAngle);
 
@@ -469,7 +981,7 @@ namespace AIGC
                 if (isLunge)
                     hairTip = -28f;
                 else if (action == Action.Dodge)
-                    hairTip = -26f;
+                    hairTip = -12f;
                 RigMath.Spring(ref ponytailTipAngle, ref ponytailTipVelocity, hairTip, 2.9f, dt);
                 ponytailTip.Pose(ponytailTipAngle);
             }
@@ -478,9 +990,9 @@ namespace AIGC
             {
                 // Russet shoulder mantle billows backward and up (negative Z bend) on runs, jumps, dodges and the
                 // Plate C lunge, revealing the muted striped inner lining while clamping clear of the back & hips.
-                float catchSettle = stopCatchTimer > 0f ? 5f * Mathf.Sin(Mathf.PI * (stopCatchTimer / 0.44f)) : 0f;
+                float flickSettle = stopCatchTimer > 0f ? 4f * Mathf.Sin(Mathf.PI * (stopCatchTimer / StopFlickDuration)) : 0f;
                 float mantle = -34f * k * backDrag - 44f * fall + 10f * rise + 5f * k * Mathf.Sin(Time.time * 14f)
-                             + 1.5f * Mathf.Sin(Time.time * 2.1f) + catchSettle;
+                             + 1.5f * Mathf.Sin(Time.time * 2.1f) + flickSettle;
                 if (isLunge)
                     mantle = -52f;
                 else if (action == Action.Strike)

@@ -10,8 +10,8 @@ namespace AIGC
     public struct BodyPose
     {
         public Vector2 Hip;
-        public float HipBend, Spine, SpineTwist, Head;
-        public float ShoulderR, ElbowR, WristR, ShoulderL, ElbowL, WristL;
+        public float HipBend, Spine, SpineTwist, Head, HeadYaw;
+        public float ShoulderR, ShoulderRollR, ElbowR, WristR, ShoulderL, ShoulderRollL, ElbowL, WristL;
         public Vector2 FootR, FootL;
         public float FootAngleR, FootAngleL;
 
@@ -25,10 +25,13 @@ namespace AIGC
             Spine = Mathf.LerpUnclamped(a.Spine, b.Spine, t),
             SpineTwist = Mathf.LerpUnclamped(a.SpineTwist, b.SpineTwist, t),
             Head = Mathf.LerpUnclamped(a.Head, b.Head, t),
+            HeadYaw = Mathf.LerpUnclamped(a.HeadYaw, b.HeadYaw, t),
             ShoulderR = Mathf.LerpUnclamped(a.ShoulderR, b.ShoulderR, t),
+            ShoulderRollR = Mathf.LerpUnclamped(a.ShoulderRollR, b.ShoulderRollR, t),
             ElbowR = Mathf.LerpUnclamped(a.ElbowR, b.ElbowR, t),
             WristR = Mathf.LerpUnclamped(a.WristR, b.WristR, t),
             ShoulderL = Mathf.LerpUnclamped(a.ShoulderL, b.ShoulderL, t),
+            ShoulderRollL = Mathf.LerpUnclamped(a.ShoulderRollL, b.ShoulderRollL, t),
             ElbowL = Mathf.LerpUnclamped(a.ElbowL, b.ElbowL, t),
             WristL = Mathf.LerpUnclamped(a.WristL, b.WristL, t),
             FootR = Vector2.LerpUnclamped(a.FootR, b.FootR, t),
@@ -57,6 +60,7 @@ namespace AIGC
         protected Vector2 hipsRest, thighOffsetR, thighOffsetL;
         protected float thighLength, shinLength, ankleHeight;
         protected float gaitPhase;
+        protected float activeYaw;
 
         private readonly List<RigJoint> bound = new();
         private RigJoint flapFront, flapBack;
@@ -113,6 +117,7 @@ namespace AIGC
             flapFront = OptionalJoint("Loincloth.Front");
             flapBack = OptionalJoint("Loincloth.Back");
             flapFrontAngle = flapFrontVelocity = flapBackAngle = flapBackVelocity = 0f;
+            activeYaw = yaw;
 
             // Measure the rest skeleton in model space before any posing or mirroring.
             hipsRest = ModelPoint(hips.Transform);
@@ -166,10 +171,11 @@ namespace AIGC
         /// Turns the model toward the camera and mirrors it when facing left, so the right side (weapon hand)
         /// stays nearest the camera. The parent visual already turns 180 degrees for left facing.
         /// </summary>
-        protected void ApplyFacing(int facing)
+        protected void ApplyFacing(int facing, float extraYaw = 0f)
         {
             bool right = facing >= 0;
-            Model.localRotation = Quaternion.Euler(0f, right ? yaw : -yaw, 0f);
+            activeYaw = yaw + extraYaw;
+            Model.localRotation = Quaternion.Euler(0f, right ? activeYaw : -activeYaw, 0f);
             Model.localScale = new Vector3(1f, 1f, right ? 1f : -1f);
         }
 
@@ -197,7 +203,7 @@ namespace AIGC
         /// </summary>
         protected void AdvanceGait(float speed, float halfStep, float stance, float deltaTime)
         {
-            float modelSpeed = speed / Mathf.Cos(yaw * Mathf.Deg2Rad);
+            float modelSpeed = speed / Mathf.Cos(activeYaw * Mathf.Deg2Rad);
             if (speed > 0.02f)
                 gaitPhase = Mathf.Repeat(gaitPhase + modelSpeed * deltaTime * stance / (2f * halfStep), 1f);
         }
@@ -235,12 +241,12 @@ namespace AIGC
             spine.Pose(pose.Spine, pose.SpineTwist);
             float spineAbs = pose.HipBend + pose.Spine;
             float headRel = pose.Head - spineAbs;
-            neck.Pose(headRel * 0.4f);
-            head.Pose(headRel * 0.6f);
-            upperR.Pose(pose.ShoulderR - spineAbs);
+            neck.Pose(headRel * 0.4f, pose.HeadYaw * 0.35f);
+            head.Pose(headRel * 0.6f, pose.HeadYaw * 0.65f);
+            upperR.Pose(pose.ShoulderR - spineAbs, 0f, default, pose.ShoulderRollR);
             foreR.Pose(pose.ElbowR);
             handR.Pose(pose.WristR);
-            upperL.Pose(pose.ShoulderL - spineAbs);
+            upperL.Pose(pose.ShoulderL - spineAbs, 0f, default, pose.ShoulderRollL);
             foreL.Pose(pose.ElbowL);
             handL.Pose(pose.WristL);
         }

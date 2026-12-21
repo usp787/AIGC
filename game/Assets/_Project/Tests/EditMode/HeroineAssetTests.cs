@@ -41,7 +41,7 @@ namespace AIGC.Tests
                          "Hips", "Spine", "Neck", "Head", "Headwear",
                          "UpperArm.R", "Forearm.R", "Hand.R", "UpperArm.L", "Forearm.L", "Hand.L",
                          "Thigh.R", "Shin.R", "Boot.R", "Thigh.L", "Shin.L", "Boot.L",
-                         "CoatTail.Front", "CoatTail.Back", "Saber", "Saber.Tip",
+                         "CoatTail.Front", "CoatTail.Back", "Scabbard", "Saber.Holster", "Saber", "Saber.Tip",
                          "Mantle.Back", "Mantle.Tail", "Ponytail", "Ponytail.Tip"
                      })
                 Assert.IsTrue(heroine.ContainsKey(joint), $"Missing joint {joint}");
@@ -71,6 +71,9 @@ namespace AIGC.Tests
             Assert.AreEqual("Head", heroine["Ponytail"].parent.name);
             Assert.AreEqual("Ponytail", heroine["Ponytail.Tip"].parent.name);
             Assert.Greater(At(heroine, "Ponytail").y, At(heroine, "Head").y + 0.08f, "High ponytail attaches at upper-back crown");
+            Assert.AreEqual("Hips", heroine["Scabbard"].parent.name);
+            Assert.AreEqual("Scabbard", heroine["Saber.Holster"].parent.name);
+            Assert.Greater(At(heroine, "Scabbard").z, 0.12f, "Scabbard hangs on the left waist belt (+Z)");
         }
 
         [Test]

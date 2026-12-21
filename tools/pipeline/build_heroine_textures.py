@@ -293,116 +293,24 @@ def build_mantle(t02, t03):
 
 
 # --------------------------------------------------------------------------------------------------------------
-# 3. HeroineHeadHair: Painted face/neck/bare-hand (left half) + rich auburn-copper hair & leather tie (right half)
+# 3. HeroineHeadHair: Clean featureless sculpted face/neck/bare-hand (left half) + auburn hair & tie (right half)
 
 def build_head_hair():
     u, v = make_uv_grids()
 
-    # --- Left half: Face (V in [0.32, 1.00]) + Neck/Hand (V in [0.00, 0.30]) ---
+    # --- Left half: Clean blank/sculpted face (V in [0.30, 1.00]) + Neck/Hand (V in [0.00, 0.30]) ---
+    # Face texture features (eyes, brows, lashes, lips, freckles, blush) are intentionally omitted so the
+    # sculpted head reads as a clean uniform mannequin/blank skin finish matching the neck.
     skin_mid = col("#E2B99B")
-    skin_hi = col("#F3D3BA")
     skin_sh = col("#B98467")
     blush_col = col("#D48573")
 
     grain = fbm(u, v, 14, 14, 4, seed=41)
-    skin = skin_mid * (0.94 + 0.11 * grain)[..., None]
-
-    # Face coordinates: center nose at u0=0.24, eye level v=0.66
-    du = (u - 0.24) / 0.24  # -1 (back-right) .. 0 (nose front) .. +1 (back-left)
-    dv = (v - 0.62) / 0.34  # -1 (chin/jaw) .. 0 (mid-cheek) .. +1 (forehead)
-
-    # Soft painterly facial sculpting: forehead/cheekbone light, jaw/under-chin/temple shadow
-    cheek_l = np.exp(-(((np.abs(du) - 0.26) / 0.16) ** 2 + ((v - 0.575) / 0.055) ** 2))
-    skin = skin * (1.0 - 0.24 * cheek_l[..., None]) + blush_col * (0.24 * cheek_l[..., None])
-
-    forehead_hi = np.exp(-((du / 0.28) ** 2 + ((v - 0.80) / 0.085) ** 2))
-    nose_hi = np.exp(-((du / 0.045) ** 2 + ((v - 0.605) / 0.065) ** 2))
-    chin_hi = np.exp(-((du / 0.10) ** 2 + ((v - 0.405) / 0.032) ** 2))
-    hi_mask = np.clip(0.32 * forehead_hi + 0.42 * nose_hi + 0.28 * chin_hi, 0.0, 0.5)
-    skin = skin * (1.0 - hi_mask[..., None]) + skin_hi * hi_mask[..., None]
-
-    # Jaw/under-chin and eye socket depth
-    jaw_sh = smoothstep(0.42, 0.33, v) * 0.34
-    side_sh = smoothstep(0.40, 0.88, np.abs(du)) * 0.24
-    socket = np.exp(-(((np.abs(du) - 0.19) / 0.10) ** 2 + ((v - 0.675) / 0.042) ** 2)) * 0.22
-    under_nose = np.exp(-((du / 0.065) ** 2 + ((v - 0.542) / 0.016) ** 2)) * 0.30
-    sh_mask = np.clip(jaw_sh + side_sh + socket + under_nose, 0.0, 0.55)
-    skin = skin * (1.0 - sh_mask[..., None]) + skin_sh * sh_mask[..., None]
-
-    # Subtle freckles across nose bridge and cheeks (like H02!)
-    freckle_n = value_noise(u, v, 96, 96, seed=47)
-    freckle_zone = np.exp(-((du / 0.34) ** 2 + ((v - 0.585) / 0.048) ** 2))
-    freckles = smoothstep(0.76, 0.93, freckle_n) * freckle_zone * 0.28
-    skin = skin * (1.0 - freckles[..., None]) + col("#9E6448") * freckles[..., None]
-
-    # Sculpted ears at du = +/- 0.62, v = 0.60
-    ear_outer = np.exp(-(((np.abs(du) - 0.62) / 0.08) ** 2 + ((v - 0.60) / 0.065) ** 2))
-    ear_inner = np.exp(-(((np.abs(du) - 0.61) / 0.04) ** 2 + ((v - 0.60) / 0.04) ** 2))
-    skin = skin * (1.0 - 0.32 * ear_inner[..., None]) + skin_sh * (0.32 * ear_inner[..., None])
-
-    # Eyes (symmetrical, confident almond shape, grey-green irises, decisive dark auburn lashes matching H02)
-    eye_du = np.abs(du) - 0.195
-    eye_dv = v - 0.654
-    # Sleek almond eye opening (slightly wider, calmer upper lid)
-    almond = (eye_du / 0.082) ** 2 + (eye_dv / (0.0175 * (1.0 - 0.30 * (eye_du / 0.082) ** 2))) ** 2
-    sclera_mask = smoothstep(1.12, 0.72, almond)
-    skin = skin * (1.0 - sclera_mask[..., None]) + col("#E9E1D6") * sclera_mask[..., None]
-
-    # Iris (grey-green #527462 with dark limbal ring and dark pupil, slightly tucked under upper lid)
-    iris_r = np.sqrt((eye_du / 0.036) ** 2 + ((eye_dv - 0.002) / 0.019) ** 2)
-    iris_mask = smoothstep(1.06, 0.76, iris_r) * sclera_mask
-    limbal = smoothstep(0.66, 0.95, iris_r) * iris_mask
-    pupil = smoothstep(0.45, 0.26, iris_r) * iris_mask
-    iris_col = col("#537664") * (0.86 + 0.28 * smoothstep(-0.015, 0.015, -eye_dv))[..., None]
-    iris_col = iris_col * (1.0 - 0.55 * limbal[..., None]) + col("#24322B") * (0.55 * limbal[..., None])
-    iris_col = iris_col * (1.0 - pupil[..., None]) + col("#161918") * pupil[..., None]
-    skin = skin * (1.0 - iris_mask[..., None]) + iris_col * iris_mask[..., None]
-
-    # Crisp eye catchlight
-    catch_r = np.sqrt(((eye_du - 0.009) / 0.009) ** 2 + ((eye_dv - 0.005) / 0.0055) ** 2)
-    catch = smoothstep(1.0, 0.35, catch_r) * sclera_mask
-    skin = skin * (1.0 - catch[..., None]) + col("#FFFDF8") * catch[..., None]
-
-    # Crisp dark auburn upper lash line, gentle wing at outer corner, and soft lower lash shadow
-    upper_lash_v = 0.654 + 0.0165 * np.clip(1.0 - (eye_du / 0.088) ** 2, 0.0, 1.0)
-    upper_lash = np.exp(-((v - upper_lash_v) / 0.0048) ** 2) * smoothstep(0.098, 0.062, np.abs(eye_du))
-    lower_lash_v = 0.654 - 0.0155 * np.clip(1.0 - (eye_du / 0.075) ** 2, 0.0, 1.0)
-    lower_lash = np.exp(-((v - lower_lash_v) / 0.0038) ** 2) * smoothstep(0.078, 0.045, np.abs(eye_du)) * 0.42
-    lid_crease_v = upper_lash_v + 0.015
-    lid_crease = np.exp(-((v - lid_crease_v) / 0.0042) ** 2) * smoothstep(0.085, 0.045, np.abs(eye_du)) * 0.42
-    skin = skin * (1.0 - upper_lash[..., None]) + col("#2B1610") * upper_lash[..., None]
-    skin = skin * (1.0 - lower_lash[..., None]) + col("#6B4234") * lower_lash[..., None]
-    skin = skin * (1.0 - lid_crease[..., None]) + skin_sh * lid_crease[..., None]
-
-    # Decisive continuous sculpted dark auburn eyebrows (lower, determined, slightly angled like H02)
-    brow_x = (np.abs(du) - 0.195) / 0.118
-    brow_arch = 0.696 + 0.0085 * np.clip(1.0 - (brow_x - 0.18) ** 2, -0.5, 1.0) + 0.004 * brow_x
-    brow_thick = 0.0082 * np.clip(1.05 - 0.55 * np.maximum(0.0, brow_x - 0.15) - 0.25 * np.maximum(0.0, -brow_x - 0.5), 0.25, 1.0)
-    brow = np.exp(-((v - brow_arch) / brow_thick) ** 2) * smoothstep(1.05, 0.72, np.abs(brow_x))
-    brow_grain = 0.88 + 0.12 * fbm(u, v, 48, 24, 2, seed=53)
-    brow_mask = np.clip(brow * brow_grain, 0.0, 0.94)
-    skin = skin * (1.0 - brow_mask[..., None]) + col("#482417") * brow_mask[..., None]
-
-    # Lips: refined muted natural rose-terracotta with subtle Cupid's bow
-    lip_x = du / 0.122
-    lip_env = np.clip(1.0 - lip_x * lip_x, 0.0, 1.0)
-    cupid = 0.003 * np.exp(-((np.abs(lip_x) - 0.28) / 0.22) ** 2)
-    lip_line_v = 0.474 + 0.002 * lip_env
-    upper_lip = smoothstep(0.0, 1.0, 1.0 - np.abs(v - (lip_line_v + 0.0085 * lip_env + cupid)) / (0.010 * lip_env + 0.002)) * smoothstep(1.05, 0.65, np.abs(lip_x))
-    lower_lip = smoothstep(0.0, 1.0, 1.0 - np.abs(v - (lip_line_v - 0.0105 * lip_env)) / (0.0125 * lip_env + 0.002)) * smoothstep(0.95, 0.55, np.abs(lip_x))
-    lip_part = np.exp(-((v - lip_line_v) / 0.0028) ** 2) * smoothstep(1.04, 0.65, np.abs(lip_x))
-    skin = skin * (1.0 - 0.72 * upper_lip[..., None]) + col("#B4695C") * (0.72 * upper_lip[..., None])
-    skin = skin * (1.0 - 0.68 * lower_lip[..., None]) + col("#CF8676") * (0.68 * lower_lip[..., None])
-    skin = skin * (1.0 - 0.62 * lip_part[..., None]) + col("#6F382F") * (0.62 * lip_part[..., None])
-
-    # Subtle hairline & back-of-head auburn tint at upper/outer edges of face UV so hair cap blends seamlessly
-    hairline = smoothstep(0.87, 0.95, v) + smoothstep(0.76, 0.92, np.abs(du)) * smoothstep(0.42, 0.62, v)
-    hairline = np.clip(hairline, 0.0, 1.0)
-    skin = skin * (1.0 - hairline[..., None]) + col("#5A2D1C") * hairline[..., None]
+    skin = np.broadcast_to(skin_mid, (u.shape[0], u.shape[1], 3)).copy()
 
     # --- Lower-left region (V < 0.30): Neck (U < 0.24) & Bare Left Hand (U in [0.24, 0.48]) ---
-    neck_grad = smoothstep(0.18, 0.30, v) * 0.28  # soft chin shadow at top of neck
-    neck_rgb = skin_mid * (0.94 + 0.09 * grain - neck_grad)[..., None]
+    neck_grad = smoothstep(0.18, 0.30, v) * 0.10  # subtle chin shadow at top of neck
+    neck_rgb = skin_mid * (1.0 - neck_grad)[..., None]
 
     # Bare hand with knuckle warmth & finger crease lines
     hand_u = (u - 0.24) / 0.24
@@ -415,8 +323,7 @@ def build_head_hair():
     hand_rgb = hand_rgb * (1.0 - finger_lines[..., None]) + skin_sh * finger_lines[..., None]
 
     left_rgb = np.where((v >= 0.30)[..., None], skin, np.where((u < 0.24)[..., None], neck_rgb, hand_rgb))
-    left_h = np.where(v >= 0.30, 0.5 + 0.16 * brow_mask + 0.10 * (upper_lip + lower_lip) - 0.12 * ear_inner - 0.08 * lip_part,
-                      0.5 - 0.08 * finger_lines + 0.04 * grain)
+    left_h = np.where(v >= 0.30, 0.5, 0.5 - 0.08 * finger_lines + 0.04 * grain)
 
     # --- Right half (U in [0.50, 1.00]): Rich dark auburn hair with sunlit copper streaks + leather tie ---
     hu = np.clip((u - 0.52) / 0.48, 0.0, 1.0)

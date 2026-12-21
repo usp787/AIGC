@@ -198,6 +198,10 @@ namespace AIGC.Tests
             blade.Health.TryDamage(new HitInfo(blade.Health.Max, Vector2.zero));
             archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
 
+            // Starts unarmed with saber seated cleanly in the left-waist scabbard.
+            Assert.AreEqual(HunterPoser.WeaponState.Sheathed, poser.HeroineWeaponState, "Heroine starts unarmed with saber sheathed");
+            Assert.IsFalse(poser.IsWeaponDrawn);
+
             float mantleRest = Mathf.DeltaAngle(0f, poser.MantleBack.localEulerAngles.z);
             float tailRest = Mathf.DeltaAngle(0f, poser.Ponytail.localEulerAngles.z);
 
@@ -206,7 +210,8 @@ namespace AIGC.Tests
             bool plantedR = false, plantedL = false;
             float maxZ = 0f;
 
-            // Run right at full speed.
+            float minShoulderR = float.PositiveInfinity, maxShoulderR = float.NegativeInfinity;
+            // Unarmed run right at full speed.
             Send(null, 1);
             yield return ForestRig.Until(() => Mathf.Abs(body.linearVelocity.x) >= motor.RunSpeed - 0.01f, 0.5f, "No full speed");
             for (int f = 0; f < 50; f++)
@@ -222,10 +227,15 @@ namespace AIGC.Tests
                 lastR = r;
                 lastL = l;
                 maxZ = Mathf.Max(maxZ, Mathf.Abs(poser.Model.position.z));
+                minShoulderR = Mathf.Min(minShoulderR, poser.Displayed.ShoulderR);
+                maxShoulderR = Mathf.Max(maxShoulderR, poser.Displayed.ShoulderR);
             }
             float mantleRun = Mathf.DeltaAngle(0f, poser.MantleBack.localEulerAngles.z);
             float tailRun = Mathf.DeltaAngle(0f, poser.Ponytail.localEulerAngles.z);
 
+            Assert.AreEqual(HunterPoser.WeaponState.Sheathed, poser.HeroineWeaponState, "Unarmed run keeps saber sheathed");
+            Assert.Greater(maxShoulderR - minShoulderR, 40f, "Unarmed run pumps right arm through a full running swing");
+            Assert.Greater(poser.Displayed.ElbowL, 70f, "Unarmed run keeps left hand on left-waist hilt");
             Assert.Greater(drifts.Count, 12, "Planted frames recorded");
             Assert.Less(drifts.Max(), 0.02f, "Stance boot stays planted");
             Assert.Less(drifts.Average(), 0.006f, "Mean stance boot slide");
@@ -233,22 +243,40 @@ namespace AIGC.Tests
             Assert.Less(mantleRun, mantleRest - 18f, $"Mantle billows back while running (rest {mantleRest:0.0}, run {mantleRun:0.0})");
             Assert.Less(tailRun, tailRest - 18f, $"High ponytail streams back while running (rest {tailRest:0.0}, run {tailRun:0.0})");
 
-            // Stop suddenly: heroine briefly catches her mantle, and it is cleanly interruptible.
+            // Stop suddenly: heroine briefly catches her mantle, and pressing attack immediately cancels it
+            // and snaps the saber straight into her right hand.
             Send(null);
             yield return ForestRig.Until(() => poser.CatchingMantle, 0.5f, "Heroine should trigger brief stop mantle-catch");
-            // Interruptible check: tapping attack immediately cancels stop-catch without lag.
             yield return Tap(Press.Attack);
+            yield return ForestRig.Until(() => !player.Chain.Idle, 0.25f, "Attack did not start");
             yield return null;
             Assert.IsFalse(poser.CatchingMantle, "Stop mantle-catch is immediately interruptible by attack");
+            Assert.AreEqual(HunterPoser.WeaponState.Drawn, poser.HeroineWeaponState, "Attack immediately draws saber into right hand");
             yield return ForestRig.Until(() => player.Chain.Idle, 1.0f, "Whiff attack finishes cleanly");
+            float attackEndTime = Time.time;
 
-            // Move left and verify facing & saber stay on camera side (-Z).
+            // Armed run left: saber remains drawn on camera side and points forward (never reversed behind legs).
             Send(null, -1);
             yield return new WaitForSeconds(0.45f);
+            Assert.AreEqual(HunterPoser.WeaponState.Drawn, poser.HeroineWeaponState, "Saber stays drawn during armed run");
+            Assert.Greater((poser.SaberTip.position.x - poser.Saber.position.x) * motor.Facing, 0.25f, "Armed run keeps saber angled forward-low");
             Send(null);
-            yield return new WaitForSeconds(1.2f);
+            yield return new WaitForSeconds(0.5f);
             Assert.AreEqual(-1, motor.Facing);
-            Assert.Less(poser.SaberTip.position.z, poser.Model.position.z + 0.05f, "Saber stays on camera side");
+            Assert.Less(poser.SaberTip.position.z, poser.Model.position.z + 0.05f, "Drawn saber stays on camera side");
+
+            // Within 3 seconds after the attack ends, she flourishes and sheathes back to the left waist.
+            bool sawSheathing = false;
+            while (Time.time - attackEndTime < 3.0f && poser.HeroineWeaponState != HunterPoser.WeaponState.Sheathed)
+            {
+                if (poser.IsSheathing)
+                    sawSheathing = true;
+                yield return null;
+            }
+            Assert.IsTrue(sawSheathing, "Heroine performs flourish and sheathe sequence after attack");
+            Assert.AreEqual(HunterPoser.WeaponState.Sheathed, poser.HeroineWeaponState, "Saber finishes sheathing within 3 seconds of attack end");
+
+            yield return new WaitForSeconds(0.6f);
             float mantleSettled = Mathf.DeltaAngle(0f, poser.MantleBack.localEulerAngles.z);
             float tailSettled = Mathf.DeltaAngle(0f, poser.Ponytail.localEulerAngles.z);
             Assert.AreEqual(mantleRest, mantleSettled, 6f, "Mantle settles after stopping");
@@ -298,6 +326,69 @@ namespace AIGC.Tests
             yield return ForestRig.Until(() => motor.Grounded && body.position.y > LedgeTop, 1.5f, "Did not land on ledge");
             Send(null);
             Assert.AreEqual(LedgeTop + 0.82f, body.position.y, 0.05f);
+        }
+
+        [UnityTest]
+        public IEnumerator UnarmedAndArmedDodgeLeanForwardWithoutBladeReversalAndSheatheInterrupts()
+        {
+            blade.Health.TryDamage(new HitInfo(blade.Health.Max, Vector2.zero));
+            archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
+            yield return StandAt(10f, 1, 0.25f);
+
+            // 1. Unarmed dodge: torso and head pitch downward together, left foot steps forward, right foot kicks back.
+            Assert.AreEqual(HunterPoser.WeaponState.Sheathed, poser.HeroineWeaponState);
+            yield return Tap(Press.Dodge, 1);
+            yield return ForestRig.Until(() => player.Dodge.Busy, 0.2f, "Unarmed dodge did not start");
+            yield return new WaitForSeconds(0.10f);
+            Assert.Less(poser.Displayed.Spine, -20f, "Unarmed dodge leans torso forward");
+            Assert.Less(poser.Displayed.Head, -30f, "Unarmed dodge tilts head downward with upper body");
+            Assert.AreEqual(HunterPoser.WeaponState.Sheathed, poser.HeroineWeaponState, "Unarmed dodge keeps saber sheathed");
+            Assert.Greater((poser.LeftBoot.position.x - poser.RightBoot.position.x) * motor.Facing, 0.45f, "Unarmed dodge steps left foot forward ahead of right foot");
+            Assert.Less((poser.RightBoot.position.x - body.position.x) * motor.Facing, -0.20f, "Unarmed dodge kicks right foot backward");
+            yield return ForestRig.Until(() => !player.Dodge.Busy, 0.8f, "Unarmed dodge stuck");
+
+            // 1b. Unarmed jump takeoff: both elbows bend up first, then drive downward.
+            yield return StandAt(14f, 1, 0.2f);
+            Assert.AreEqual(HunterPoser.WeaponState.Sheathed, poser.HeroineWeaponState);
+            bool sawBentElbows = false, sawDownDrive = false;
+            Send(Press.Jump, 0);
+            yield return ForestRig.Until(() => !motor.Grounded, 0.25f, "Unarmed jump did not leave ground");
+            Send(null);
+            for (int f = 0; f < 22; f++)
+            {
+                yield return null;
+                var d = poser.Displayed;
+                if (d.ElbowR > 85f && d.ElbowL > 85f)
+                    sawBentElbows = true;
+                if (sawBentElbows && d.ShoulderR < -15f && d.ShoulderL < -15f && d.ElbowR < 35f && d.ElbowL < 35f)
+                    sawDownDrive = true;
+            }
+            Assert.IsTrue(sawBentElbows, "Unarmed jump bends both elbows on takeoff");
+            Assert.IsTrue(sawDownDrive, "Unarmed jump drives both arms downward after bending elbows");
+            yield return ForestRig.Until(() => motor.Grounded, 1.2f, "Unarmed jump did not land");
+
+            // 2. Draw via attack, then perform armed dodge: torso & head pitch down, left foot forward / right foot back, no blade reversal.
+            yield return Tap(Press.Attack);
+            yield return ForestRig.Until(() => player.Chain.Idle, 1.0f, "Attack did not finish");
+            Assert.AreEqual(HunterPoser.WeaponState.Drawn, poser.HeroineWeaponState);
+            yield return Tap(Press.Dodge, 1);
+            yield return ForestRig.Until(() => player.Dodge.Busy, 0.2f, "Armed dodge did not start");
+            yield return new WaitForSeconds(0.10f);
+            Assert.Less(poser.Displayed.Spine, -20f, "Armed dodge leans torso forward");
+            Assert.Less(poser.Displayed.Head, -30f, "Armed dodge tilts head downward with upper body");
+            Assert.Greater((poser.LeftBoot.position.x - poser.RightBoot.position.x) * motor.Facing, 0.45f, "Armed dodge steps left foot forward ahead of right foot");
+            Assert.Less((poser.RightBoot.position.x - body.position.x) * motor.Facing, -0.20f, "Armed dodge kicks right foot backward");
+            float saberForward = (poser.SaberTip.position.x - poser.Saber.position.x) * motor.Facing;
+            Assert.Greater(saberForward, 0.35f, $"Armed dodge must not reverse the saber (forward delta {saberForward:0.00})");
+            yield return ForestRig.Until(() => !player.Dodge.Busy, 0.8f, "Armed dodge stuck");
+
+            // 3. Wait for flourish/sheathe to start, then verify attack interrupts it immediately.
+            yield return ForestRig.Until(() => poser.IsSheathing, 2.8f, "Flourish/sheathe did not begin within 3 seconds");
+            yield return Tap(Press.Attack);
+            yield return ForestRig.Until(() => !player.Chain.Idle, 0.25f, "Interrupting strike did not start");
+            yield return null;
+            Assert.AreEqual(HunterPoser.WeaponState.Drawn, poser.HeroineWeaponState, "Attack interrupts sheathing immediately");
+            yield return ForestRig.Until(() => player.Chain.Idle, 1.0f, "Interrupting strike finished cleanly");
         }
 
         [UnityTest]

@@ -1110,6 +1110,96 @@ def build_saber(hand_obj):
 # --------------------------------------------------------------------------------------------------------------
 # Assemble full Heroine hierarchy
 
+# Left-waist scabbard hang angle (blade extends backward & downward at -148 deg from +X)
+SCABBARD_ANGLE_DEG = -148.0
+SCABBARD_OFFSET = (0.115, 0.045, 0.205)
+
+
+def build_scabbard():
+    """Tailored worn dark leather saber scabbard with antique brass locket (mouth), middle suspension band,
+    pointed brass chape (tip) and two short leather belt hanger straps. Built in Scabbard local space with
+    identity rest rotation along SCABBARD_ANGLE_DEG so Saber placed at child Saber.Holster with Z=-148 deg
+    seats cleanly inside while its brass D-guard and ribbed grip protrude forward-up at the left waist."""
+    scab = UVPart()
+    ang = math.radians(SCABBARD_ANGLE_DEG)
+    r_scab = rot(z=SCABBARD_ANGLE_DEG)
+
+    # Curved scabbard profile matching build_saber (blade x in [0.074, 0.874], y = 0.082 * t^2)
+    # with generous clearance so the steel blade never clips through the leather walls.
+    n = 16
+    length = 0.825
+    start_x = 0.068
+
+    def add_sheath_segment(k_start, k_end, half_w_scale, half_t, mat, uv_rect, cap_start=False, cap_end=False):
+        verts, faces, face_uvs = [], [], []
+        seg_ring = 8
+        count = k_end - k_start + 1
+        for idx in range(count):
+            k = k_start + idx
+            t = k / n
+            x = start_x + length * t
+            y = 0.082 * (min(t, 1.0) ** 2)
+            dx = length
+            dy = 0.164 * min(t, 1.0)
+            mag = math.hypot(dx, dy)
+            nx, ny = -dy / mag, dx / mag
+            # Taper softly toward the tip chape
+            w = (0.046 - 0.016 * t) * half_w_scale
+            th = half_t * (1.0 - 0.22 * t)
+            if k == n:
+                w *= 0.35
+                th *= 0.45
+            center = Vector((x, y, 0.0))
+            nv = Vector((nx, ny, 0.0))
+            for s in range(seg_ring):
+                a = 2.0 * math.pi * s / seg_ring
+                # Oval cross-section in (nv, Z)
+                p = center + nv * (math.cos(a) * w * 0.5) + Vector((0.0, 0.0, math.sin(a) * th * 0.5))
+                verts.append(tuple(p))
+        for idx in range(count - 1):
+            v0 = idx / max(count - 1, 1)
+            v1 = (idx + 1) / max(count - 1, 1)
+            r0 = idx * seg_ring
+            r1 = (idx + 1) * seg_ring
+            for s in range(seg_ring):
+                s1 = (s + 1) % seg_ring
+                u0, u1 = s / seg_ring, (s + 1) / seg_ring
+                faces.append([r0 + s, r0 + s1, r1 + s1, r1 + s])
+                face_uvs.append([map_uv(u0, v0, uv_rect), map_uv(u1, v0, uv_rect),
+                                 map_uv(u1, v1, uv_rect), map_uv(u0, v1, uv_rect)])
+        if cap_start:
+            cap = list(reversed(range(seg_ring)))
+            faces.append(cap)
+            face_uvs.append([map_uv(0.5 + 0.3 * math.cos(2 * math.pi * s / seg_ring),
+                                    0.06, uv_rect) for s in range(seg_ring)])
+        if cap_end:
+            r_last = (count - 1) * seg_ring
+            cap = [r_last + s for s in range(seg_ring)]
+            faces.append(cap)
+            face_uvs.append([map_uv(0.5 + 0.3 * math.cos(2 * math.pi * s / seg_ring),
+                                    0.94, uv_rect) for s in range(seg_ring)])
+        scab.add_uv(verts, faces, face_uvs, mat, r=r_scab, smooth=True)
+
+    # Main dark worn leather scabbard body
+    add_sheath_segment(0, n, 1.0, 0.022, "HeroineClothLeather", UV_BOOT, cap_start=True, cap_end=True)
+    # Antique brass locket collar at the mouth (k=0..2)
+    add_sheath_segment(0, 2, 1.16, 0.027, "HeroineMetal", UV_BRASS, cap_start=True, cap_end=False)
+    # Antique brass middle suspension band (k=5..6)
+    add_sheath_segment(5, 6, 1.15, 0.026, "HeroineMetal", UV_BRASS)
+    # Antique brass chape tip protector (k=13..16)
+    add_sheath_segment(13, n, 1.14, 0.025, "HeroineMetal", UV_BRASS, cap_start=False, cap_end=True)
+
+    # Two short worn brown leather hanger straps connecting the scabbard up to her left waist belt
+    # Mouth strap (near x_local = -0.07, y_local = -0.04) up to belt (x = -0.04, y = +0.065, z = -0.055)
+    mouth_pt = tuple(r_scab @ Vector((0.12, 0.005, 0.0)))
+    mid_pt = tuple(r_scab @ Vector((0.35, 0.015, 0.0)))
+    scab.add_uv(*uv_tube([mouth_pt, (-0.06, 0.015, -0.025), (-0.045, 0.065, -0.058)],
+                         0.0085, UV_GLOVE_BELT, 6), "HeroineClothLeather", smooth=False)
+    scab.add_uv(*uv_tube([mid_pt, (-0.23, -0.045, -0.025), (-0.17, 0.065, -0.062)],
+                         0.0085, UV_GLOVE_BELT, 6), "HeroineClothLeather", smooth=False)
+    return scab
+
+
 def build_heroine():
     kit.reset()
     joints = {}
@@ -1120,6 +1210,8 @@ def build_heroine():
 
     root = add("Heroine", None, (0.0, 0.0, 0.0))
     hips = add("Hips", root, (0.0, HIPS_Y, 0.0), build_hips())
+    scabbard = add("Scabbard", hips, SCABBARD_OFFSET, build_scabbard())
+    add("Saber.Holster", scabbard, (0.0, 0.0, 0.0))
     for side, z in (("L", THIGH_Z), ("R", -THIGH_Z)):
         sign = 1.0 if side == "L" else -1.0
         thigh = add(f"Thigh.{side}", hips, (0.0, -THIGH_DROP, z), build_thigh(sign))

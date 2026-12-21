@@ -88,12 +88,12 @@ namespace AIGC
         public bool Exists => Transform != null;
         public Vector3 RestPosition => restPosition;
 
-        /// <summary>Sets the local bend about Z, an optional twist about Y and an offset from the rest position.</summary>
-        public void Pose(float bend, float twist = 0f, Vector3 offset = default)
+        /// <summary>Sets the local bend about Z, an optional twist about Y, an offset from the rest position and an optional roll about X.</summary>
+        public void Pose(float bend, float twist = 0f, Vector3 offset = default, float roll = 0f)
         {
             if (Transform == null)
                 return;
-            Transform.localRotation = restRotation * Quaternion.Euler(0f, twist, bend);
+            Transform.localRotation = restRotation * Quaternion.Euler(roll, twist, bend);
             Transform.localPosition = restPosition + offset;
         }
     }

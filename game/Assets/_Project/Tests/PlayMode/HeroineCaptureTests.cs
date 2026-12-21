@@ -227,23 +227,24 @@ namespace AIGC.Tests
             archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
             motor.Warp(new Vector2(13.5f, body.position.y));
             motor.Face(1);
-            yield return new WaitForSeconds(0.5f);
-            Save(Grab(), "02_guard_midroad_1080p");
+            yield return new WaitForSeconds(0.65f);
+            Save(Grab(), "02_unarmed_idle_bloodstained_1080p");
 
-            // Dedicated close-up camera verifying RGB face, hair, ivory diamond quilt, toggles, belt pouch & russet/striped mantle.
+            // Dedicated close-up camera verifying clean blank face, hair, Bloodstained unarmed stance,
+            // left-waist scabbard with left hand resting on hilt, ivory diamond quilt & russet/striped mantle.
             var closeGo = new GameObject("HeroineCloseCam");
             var closeCam = closeGo.AddComponent<Camera>();
             closeCam.CopyFrom(cam);
             closeCam.fieldOfView = 24f;
-            Vector3 targetPos = new(body.position.x + 0.02f, body.position.y + 0.34f, 0f);
-            closeGo.transform.position = targetPos + new Vector3(1.25f, 0.16f, -2.85f);
+            Vector3 targetPos = new(body.position.x + 0.02f, body.position.y + 0.28f, 0f);
+            closeGo.transform.position = targetPos + new Vector3(0.65f, 0.14f, -3.25f);
             closeGo.transform.LookAt(targetPos);
             Attach(closeCam, target, Width, Height);
             Save(Grab(closeCam), "00_closeup_textures");
             Object.Destroy(closeGo);
             Attach(cam, target, Width, Height);
 
-            // Run then stop to capture the brief mantle-catch gesture + run contact sheet.
+            // Unarmed natural run sheet + stop mantle-catch.
             var runSheet = new Sheet(4, 2, 480, 400);
             Send(null, 1);
             for (int i = 0; i < 46 && !runSheet.Full; i++)
@@ -255,9 +256,94 @@ namespace AIGC.Tests
             Save(runSheet.Finish(), "03_run_sheet");
 
             Send(null);
-            yield return ForestRig.Until(() => poser.CatchingMantle, 0.5f, "Stop mantle-catch did not trigger");
-            yield return new WaitForSeconds(0.14f);
-            Save(Grab(), "02b_stop_mantle_catch");
+            yield return ForestRig.Until(() => poser.FlickingRightHand, 0.5f, "Stop right-hand flick did not trigger");
+            var flickSheet = new Sheet(4, 1, 480, 400);
+            for (int i = 0; i < 30 && !flickSheet.Full; i++)
+            {
+                if (i == 2 || i == 9 || i == 17 || i == 25)
+                    flickSheet.Add(Grab(), HeroineCenter());
+                yield return null;
+            }
+            Save(flickSheet.Finish(), "02b_stop_right_hand_flick_sheet");
+            yield return new WaitForSeconds(0.25f);
+
+            // Unarmed jump sheet: elbow-bend cock -> dual-arm downward drive -> airborne balance.
+            motor.Warp(new Vector2(14.0f, body.position.y));
+            motor.Face(1);
+            yield return new WaitForSeconds(0.25f);
+            var jumpSheet = new Sheet(4, 2, 480, 400);
+            Send(Press.Jump, 1);
+            yield return ForestRig.Until(() => !motor.Grounded, 0.25f, "Jump takeoff");
+            Send(null, 1);
+            for (int i = 0; i < 32 && !jumpSheet.Full; i++)
+            {
+                if (i == 1 || i == 3 || i == 5 || i == 8 || i == 11 || i == 15 || i == 20 || i == 26)
+                    jumpSheet.Add(Grab(), HeroineCenter(0.45f));
+                yield return null;
+            }
+            Send(null);
+            Save(jumpSheet.Finish(), "03c_unarmed_jump_sheet");
+            yield return ForestRig.Until(() => motor.Grounded, 1.2f, "Jump landing");
+
+            // Dodge comparison sheet: top row = unarmed forward-leaning dash, bottom row = armed forward-leaning dash (no blade flip).
+            var dodgeSheet = new Sheet(4, 2, 480, 400);
+            motor.Warp(new Vector2(11.0f, body.position.y));
+            motor.Face(1);
+            yield return new WaitForSeconds(0.35f);
+            yield return Tap(Press.Dodge, 1);
+            for (int i = 0; i < 16; i++)
+            {
+                yield return null;
+                if (i == 2 || i == 5 || i == 8 || i == 12)
+                    dodgeSheet.Add(Grab(), HeroineCenter());
+            }
+            yield return ForestRig.Until(() => !player.Dodge.Busy, 0.8f, "Unarmed dodge finish");
+
+            // Draw via attack, capture armed run sheet, then armed dodge, then flourish & sheathe sheet!
+            motor.Warp(new Vector2(10.0f, body.position.y));
+            motor.Face(1);
+            yield return Tap(Press.Attack);
+            yield return ForestRig.Until(() => player.Chain.Idle, 1.0f, "Draw strike");
+
+            var armedRun = new Sheet(4, 2, 480, 400);
+            Send(null, 1);
+            for (int i = 0; i < 44 && !armedRun.Full; i++)
+            {
+                yield return null;
+                if (i >= 14 && i % 4 == 0)
+                    armedRun.Add(Grab(), HeroineCenter());
+            }
+            Send(null);
+            Save(armedRun.Finish(), "03b_armed_run_sheet");
+
+            motor.Warp(new Vector2(11.5f, body.position.y));
+            motor.Face(1);
+            yield return Tap(Press.Attack);
+            yield return ForestRig.Until(() => player.Chain.Idle, 1.0f, "Re-draw before armed dodge");
+            yield return Tap(Press.Dodge, 1);
+            for (int i = 0; i < 16; i++)
+            {
+                yield return null;
+                if (i == 2 || i == 5 || i == 8 || i == 12)
+                    dodgeSheet.Add(Grab(), HeroineCenter());
+            }
+            Save(dodgeSheet.Finish(), "05b_dodge_unarmed_armed_sheet");
+            yield return ForestRig.Until(() => !player.Dodge.Busy, 0.8f, "Armed dodge finish");
+
+            // Capture flourish & sheathe sequence (360-deg spin -> sweep to left waist -> slide into scabbard -> unarmed idle).
+            motor.Warp(new Vector2(14.0f, body.position.y));
+            motor.Face(1);
+            yield return Tap(Press.Attack);
+            yield return ForestRig.Until(() => player.Chain.Idle, 1.0f, "Attack before flourish");
+            yield return ForestRig.Until(() => poser.IsSheathing, 2.6f, "Flourish did not start");
+            var sheatheSheet = new Sheet(4, 2, 480, 400);
+            for (int i = 0; i < 64 && !sheatheSheet.Full; i++)
+            {
+                if (i % 7 == 0)
+                    sheatheSheet.Add(Grab(), HeroineCenter());
+                yield return null;
+            }
+            Save(sheatheSheet.Finish(), "05_flourish_sheathe_sheet");
         }
 
         [UnityTest]
