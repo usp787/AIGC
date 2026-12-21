@@ -5,21 +5,27 @@ using System.IO;
 using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Layouts;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 
 namespace AIGC
 {
+    // Allow only this simulated device to keep feeding the benchmark without window focus.
+    [InputControlLayout(stateType = typeof(GamepadState), canRunInBackground = true)]
+    internal sealed class BenchmarkGamepad : Gamepad { }
+
     /// <summary>
     /// Frame-time diagnostics. F3 toggles an overlay of recent frames. With -benchmark on the command line the
     /// player runs the combat benchmark: it loads CombatRoom whatever the startup scene is, drives a virtual gamepad
     /// in the last arena, records unscaled frame times after a warm-up, writes a report and quits. Optional:
-    /// -benchmark-warmup, -benchmark-seconds and -benchmark-out.
+    /// -benchmark-warmup, -benchmark-seconds and -benchmark-out. Use -benchmark-forest for ForestAstra.
     /// </summary>
     public sealed class FramePacingProbe : MonoBehaviour
     {
         private const int OverlayFrames = 300;
         public const string BenchmarkScene = "CombatRoom";
+        private string benchmarkScene = BenchmarkScene;
         private readonly float[] recent = new float[OverlayFrames];
         private readonly List<float> samples = new();
         private int recentCount;
@@ -49,6 +55,7 @@ namespace AIGC
                 switch (args[i])
                 {
                     case "-benchmark": benchmark = true; break;
+                    case "-benchmark-forest": benchmark = true; benchmarkScene = "ForestAstra"; break;
                     case "-benchmark-warmup": warmup = ParseSeconds(args, ++i, warmup); break;
                     case "-benchmark-seconds": duration = ParseSeconds(args, ++i, duration); break;
                     case "-benchmark-out": if (i + 1 < args.Length) output = args[++i]; break;
@@ -63,17 +70,17 @@ namespace AIGC
 
         private void BeginBenchmark(Scene scene, LoadSceneMode mode)
         {
-            if (scene.name != BenchmarkScene && Application.CanStreamedLevelBeLoaded(BenchmarkScene))
+            if (scene.name != benchmarkScene && Application.CanStreamedLevelBeLoaded(benchmarkScene))
             {
                 // Another room starts the player. Switch to the benchmark arena and begin when it has loaded.
-                SceneManager.LoadScene(BenchmarkScene);
+                SceneManager.LoadScene(benchmarkScene);
                 return;
             }
             SceneManager.sceneLoaded -= BeginBenchmark;
-            room = scene.name == BenchmarkScene ? FindAnyObjectByType<CombatRoom>() : null;
+            room = scene.name == benchmarkScene ? FindAnyObjectByType<CombatRoom>() : null;
             if (room == null)
             {
-                Debug.LogError($"[AIGC] The benchmark needs {BenchmarkScene} in the build list.");
+                Debug.LogError($"[AIGC] The benchmark needs {benchmarkScene} in the build list.");
                 Application.Quit(1);
                 return;
             }
@@ -89,7 +96,8 @@ namespace AIGC
             }
             // Keep running if the window loses focus, so the run cannot stall. The report records focus.
             Application.runInBackground = true;
-            pad = InputSystem.AddDevice<Gamepad>("BenchmarkPad");
+            InputSystem.RegisterLayout<BenchmarkGamepad>();
+            pad = InputSystem.AddDevice<BenchmarkGamepad>("BenchmarkPad");
             started = Time.unscaledTime;
         }
 
@@ -158,7 +166,7 @@ namespace AIGC
             var text = new StringBuilder()
                 .AppendLine("AIGC frame pacing benchmark")
                 .AppendLine($"utc={DateTime.UtcNow:O} unity={Application.unityVersion} development={Debug.isDebugBuild}")
-                .AppendLine($"scenario={SceneManager.GetActiveScene().name}, last arena, both enemies active, immortal player and enemies, virtual gamepad")
+                .AppendLine($"scenario={SceneManager.GetActiveScene().name}, last arena, immortal player and enemies, virtual gamepad enabled={pad.enabled}")
                 .AppendLine($"render={Screen.width}x{Screen.height} mode={Screen.fullScreenMode} display={display.width}x{display.height}@{display.refreshRateRatio.value:0.##}Hz")
                 .AppendLine($"gpu={SystemInfo.graphicsDeviceName} api={SystemInfo.graphicsDeviceType}")
                 .AppendLine($"quality={QualitySettings.names[QualitySettings.GetQualityLevel()]} vsync={QualitySettings.vSyncCount} " +

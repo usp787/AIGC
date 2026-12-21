@@ -17,9 +17,14 @@ namespace AIGC.Editor
             string[] args = Environment.GetCommandLineArgs();
             int index = Array.IndexOf(args, "-buildPath");
             string path = index >= 0 && index + 1 < args.Length ? args[index + 1] : DefaultPath;
+            BuildScenes(EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray(), path);
+        }
+
+        internal static void BuildScenes(string[] scenes, string path)
+        {
             var options = new BuildPlayerOptions
             {
-                scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray(),
+                scenes = scenes,
                 locationPathName = path,
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None

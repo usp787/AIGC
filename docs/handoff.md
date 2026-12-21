@@ -1,5 +1,18 @@
 # Development handoff
 
+## Phase3C-Astra forest playtest
+
+Run `game/Builds/Phase3C-Astra/AIGC.exe` on Windows. The [play and rebuild guide](../game/README.md#play-phase3c-astra) covers both hunter looks, the Astra build menu and the optional test and benchmark flags. Builds and capture frames are local. The branch is `Phase3C-Astra` and the changes are uncommitted.
+
+- [ForestAstra](../game/Assets/_Project/Scenes/ForestAstra.unity) keeps the Neon backdrop, mist, camera and combat layout. The original ForestEncounter, shared prefabs and standard build list remain independent. [AstraForest](../game/Assets/_Project/Editor/AstraForest.cs) and AstraMesh generate the firs, ground, ledge, foliage, lantern hanger and five pools of moonlight. Keep authored edits outside `Scenery/Astra generated`.
+- [Astra Surface](../game/Assets/_Project/Forest/Astra/AstraSurface.shader) handles clustered lights, depth normals, ambient occlusion, leaf cutouts and painted shading. AstraGrounding supplies soft contact shadows for the current three bodies. The actors use scene material overrides on their existing models. [Four new texture sources](../art/concepts/phase3c/astra-prompts.md) are recorded in the [asset manifest](asset-manifest.md).
+
+- Unity 6000.7.0f1 passed 71 Edit Mode and 46 regular Play Mode tests with Astra selected. After the final foliage and lantern adjustments, 16 forest cases and 8 explicit capture cases passed again. Inspect frames 03 and 04 in `game/Recordings/Phase3C-Astra/`. Project checks and the Windows build passed. Only the simulated benchmark gamepad opts into background input, fixing zero strikes in an unfocused run.
+- Final player on RTX 4060 Laptop, DX12, unfocused 1920×1080 window, 60 FPS cap, 5 s warm-up then 20 s measured. Average 59.9 FPS, p95 16.78 ms, worst 21.38 ms. The full run had 54 strikes, 10 dodges and 6 shots. The original CombatRoom benchmark redirected correctly. Both logs reported a DX12 info queue query failure at startup and both exited normally. See `game/Logs/AstraForestBenchmark.txt` and `AstraRedirectBenchmark.txt`.
+- Codex releases Unity integration ownership. Next, compare the two builds at native resolution with physical input. Check arrow visibility over the dark trunks, the jump onto the ledge, lit lantern, retry and both looks. The automated runs do not cover physical controls or native fullscreen performance.
+
+## Previous Phase3B-Neon handoff
+
 **Neon cleaver, four-character material tuning, painted forest backdrop and Windows build `Phase3B-Neon` are ready for playtest (uncommitted).** The stone arrowhead change is committed (`c67e4b6`). Antigravity acted as the single Unity integrator for this pass and releases ownership here. [ForestEncounter](../game/Assets/_Project/Scenes/ForestEncounter.unity) now combines the 3D road/ledge/characters with the Gemini Neon hand-painted moonlit sky, layered ridges, two parallax tiers of cutout pines and a painted forest dirt road texture. Playable Windows build: `game/Builds/Phase3B-Neon/AIGC.exe` (keeping `game/Builds/Phase3B/AIGC.exe` intact for comparison). Steps to play are in the [game README](../game/README.md#play-forestencounter).
 
 **Cleaver reshape, 4-character material tuning & Neon painted forest backdrop** — Uncommitted changes ready for playtest:

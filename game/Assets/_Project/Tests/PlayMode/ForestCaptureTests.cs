@@ -15,6 +15,9 @@ namespace AIGC.Tests
     /// frames and 1:1 contact sheets to game/Recordings/Phase3A, which Git ignores. Run it by name, for example
     /// -testFilter AIGC.Tests.ForestCaptureTests. The HUD is a screen overlay, so the captures show the poses alone.
     /// </summary>
+#if UNITY_EDITOR
+    [PrebuildSetup(typeof(AstraTestScene)), PostBuildCleanup(typeof(AstraTestScene))]
+#endif
     [Explicit("Writes review captures"), Category("Capture")]
     public class ForestCaptureTests
     {
@@ -29,7 +32,7 @@ namespace AIGC.Tests
         {
             rig = new ForestRig();
             yield return rig.Load();
-            folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Recordings", "Phase3A"));
+            folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Recordings", ForestRig.Astra ? "Phase3C-Astra" : "Phase3A"));
             Directory.CreateDirectory(folder);
             target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             target.Create();
@@ -135,6 +138,17 @@ namespace AIGC.Tests
             yield return rig.StandAt(23.5f, 1, 0.3f);
             yield return ForestRig.Until(() => rig.Archer.Current == Sentry.State.Aim && rig.ArcherPose.Draw > 0.95f, 3f, "No draw");
             Save(Grab(), "03_ledge_archer_draw");
+            if (ForestRig.Astra)
+            {
+                rig.DefeatArcher();
+                yield return rig.StandOnLedge(37f, -1);
+                yield return ForestRig.Until(() => rig.Room.Completed, 1f, "Lantern unlit");
+                yield return new WaitForSeconds(.6f);
+                Save(Grab(), "04_lantern");
+                yield return rig.StandOnLedge(27.3f, -1);
+                yield return new WaitForSeconds(.5f);
+                Save(Grab(), "05_return");
+            }
         }
 
         [UnityTest]

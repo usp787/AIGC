@@ -69,6 +69,14 @@ Only run a deliberate reset after preserving affected work and coordinating with
 & 'game\Builds\Phase2\AIGC.exe' -screen-fullscreen 1 -screen-width 1920 -screen-height 1080 -benchmark -benchmark-out "$PWD\game\Logs\FramePacing.txt"
 ```
 
+## Play Phase3C-Astra
+
+Run `Builds/Phase3C-Astra/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. [ForestAstra](Assets/_Project/Scenes/ForestAstra.unity) starts the game. The [controls](#play-combatroom) and [forest fight](#play-forestencounter) are unchanged. Esc → Hunter switches between the knight and duelist. Tab cycles to CombatRoom, FirstRoom, then back to Astra. The Neon build remains at `Builds/Phase3B-Neon/AIGC.exe`.
+
+Use **Tools > AIGC > Astra > Build Windows player** or `-executeMethod AIGC.Editor.AstraForest.Build` to rebuild this edition. Only that build substitutes Astra for ForestEncounter. The shared build list and normal Windows build still use ForestEncounter. Open the saved Astra scene to edit it. **Refresh generated scenery** replaces only the `Scenery/Astra generated` group, the [generated assets](Assets/_Project/Forest/Astra/Generated) and the import settings for the four [Astra textures](Assets/_Project/Forest/Astra). Keep authored objects outside that group. The installer copies the original room and applies actor material overrides only when the Astra scene is absent.
+
+Add `-astra` to the Play Mode command to run the forest tests on this scene. With `-testFilter AIGC.Tests.ForestCaptureTests` this writes separate frames to `Recordings/Phase3C-Astra/`. For a Windows forest benchmark use `-benchmark-forest` in place of `-benchmark` with the [usual timing flags](#frame-rate). The original flag still loads CombatRoom.
+
 ## Play ForestEncounter
 
 [ForestEncounter](Assets/_Project/Scenes/ForestEncounter.unity) is the Phase 3A blockout. A hunter fights two goblins on a misty forest road. Since Phase 3B the characters are the Opus models: the hunter is the armoured knight or the female duelist, and both goblins follow the agy-neon-03 sheets. Switch the hunter with **Esc > Hunter**. The game remembers the choice. Both looks share one skeleton, collider and set of moves. The hunter uses the CombatRoom controls, strikes, dodge, health and retry. It is the first scene in the build list, so the Windows builds `Builds/Phase3B/AIGC.exe` (knight) and `Builds/Phase3A/AIGC.exe` (Phase 3A hunter) start here. Tab or R3 cycles to CombatRoom, then FirstRoom, then back to the forest. In the editor, open the scene and press Play.

@@ -12,6 +12,9 @@ namespace AIGC.Tests
     /// Phase 3A forest encounter: the Phase 2 rules with the hunter and goblin blockouts. Checks the layout,
     /// the poses that must read before damage, and retry.
     /// </summary>
+#if UNITY_EDITOR
+    [PrebuildSetup(typeof(AstraTestScene)), PostBuildCleanup(typeof(AstraTestScene))]
+#endif
     public class ForestEncounterTests
     {
         private const float LedgeTop = 1.9f;

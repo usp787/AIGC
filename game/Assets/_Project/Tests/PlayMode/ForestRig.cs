@@ -7,10 +7,36 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
+#if UNITY_EDITOR
+using UnityEditor;
+using UnityEngine.TestTools;
+using System.Linq;
+#endif
 
 namespace AIGC.Tests
 {
     public enum Press { Attack, Dodge, Jump, Retry }
+
+#if UNITY_EDITOR
+    // Play Mode snapshots the scene list on entry. Register Astra before that snapshot so retry has a build index.
+    public sealed class AstraTestScene : IPrebuildSetup, IPostBuildCleanup
+    {
+        const string Path = "Assets/_Project/Scenes/ForestAstra.unity";
+        const string Added = "AIGC.AstraTestScene.Added";
+        public void Setup()
+        {
+            if (!ForestRig.Astra || EditorBuildSettings.scenes.Any(s => s.path == Path)) return;
+            SessionState.SetBool(Added, true);
+            EditorBuildSettings.scenes = EditorBuildSettings.scenes.Append(new EditorBuildSettingsScene(Path,true)).ToArray();
+        }
+        public void Cleanup()
+        {
+            if (!SessionState.GetBool(Added,false)) return;
+            EditorBuildSettings.scenes = EditorBuildSettings.scenes.Where(s => s.path != Path).ToArray();
+            SessionState.EraseBool(Added);
+        }
+    }
+#endif
 
     /// <summary>
     /// Loads ForestEncounter at a fixed 60 FPS capture rate and drives the hunter with a simulated keyboard.
@@ -19,6 +45,7 @@ namespace AIGC.Tests
     public sealed class ForestRig
     {
         public const string Scene = "ForestEncounter";
+        public static bool Astra => Array.IndexOf(Environment.GetCommandLineArgs(), "-astra") >= 0;
 
         public CombatRoom Room;
         public PlayerCombat Player;
@@ -61,7 +88,7 @@ namespace AIGC.Tests
                 InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
 #endif
             keyboard = InputSystem.AddDevice<Keyboard>();
-            yield return SceneManager.LoadSceneAsync(Scene);
+            yield return SceneManager.LoadSceneAsync(Astra ? "ForestAstra" : Scene);
             yield return Find();
         }
 
