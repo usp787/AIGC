@@ -37,8 +37,8 @@ namespace AIGC.Editor
 
             foreach (var baseTex in new[] { RockTexPath, MossTexPath, BarkTexPath, NeedlesTexPath, SoilTexPath })
             {
-                ConfigureTexture(baseTex, alpha: false, repeat: true, maxSize: 512);
-                ConfigureNormalMap(NormalPath(baseTex), maxSize: 512);
+                ConfigureTexture(baseTex, alpha: false, repeat: true, maxSize: 1024);
+                ConfigureNormalMap(NormalPath(baseTex), maxSize: 1024);
             }
 
             var farTex = LoadTexture(FarTexPath);
@@ -193,20 +193,20 @@ namespace AIGC.Editor
             }
 
             // Rocks, masonry ledge and buried stones.
-            Apply("Rock", rockTex, rockNorm, 0.55f, 1.0f, 0.14f, new Color(0.92f, 0.95f, 0.97f, 1f));
-            Apply("RockShade", rockTex, rockNorm, 0.70f, 0.9f, 0.10f, new Color(0.48f, 0.47f, 0.46f, 1f));
-            Apply("LedgeCore", rockTex, rockNorm, 0.50f, 0.85f, 0.10f, new Color(0.62f, 0.65f, 0.66f, 1f));
+            Apply("Rock", rockTex, rockNorm, 0.36f, 0.9f, 0.14f, new Color(0.92f, 0.95f, 0.97f, 1f));
+            Apply("RockShade", rockTex, rockNorm, 0.50f, 0.8f, 0.10f, new Color(0.46f, 0.45f, 0.44f, 1f));
+            Apply("LedgeCore", rockTex, rockNorm, 0.36f, 0.8f, 0.10f, new Color(0.60f, 0.63f, 0.64f, 1f));
             // Moss slabs, bright ledge landing lip and grass tufts.
-            Apply("Moss", mossTex, mossNorm, 0.85f, 1.0f, 0.08f, new Color(0.96f, 1.0f, 0.92f, 1f));
-            Apply("MossLip", mossTex, mossNorm, 1.05f, 0.9f, 0.08f, new Color(1.16f, 1.18f, 0.92f, 1f));
-            Apply("Grass", mossTex, mossNorm, 1.25f, 0.7f, 0.08f, new Color(1.06f, 1.12f, 0.90f, 1f));
+            Apply("Moss", mossTex, mossNorm, 0.55f, 0.85f, 0.08f, new Color(0.98f, 1.0f, 0.94f, 1f));
+            Apply("MossLip", mossTex, mossNorm, 0.72f, 0.75f, 0.08f, new Color(1.18f, 1.20f, 0.94f, 1f));
+            Apply("Grass", mossTex, mossNorm, 0.95f, 0.6f, 0.08f, new Color(1.06f, 1.12f, 0.90f, 1f));
             // Modeled pine trunks, dark foreground trunk, roots and pine canopies.
-            Apply("Bark", barkTex, barkNorm, 0.42f, 1.1f, 0.08f, new Color(0.96f, 0.92f, 0.88f, 1f));
-            Apply("BarkDark", barkTex, barkNorm, 0.38f, 1.0f, 0.08f, new Color(0.46f, 0.44f, 0.42f, 1f));
-            Apply("Root", barkTex, barkNorm, 1.05f, 0.9f, 0.08f, new Color(0.95f, 0.90f, 0.84f, 1f));
-            Apply("Needles", needlesTex, needlesNorm, 0.48f, 1.0f, 0.08f, new Color(0.96f, 1.0f, 0.96f, 1f));
+            Apply("Bark", barkTex, barkNorm, 0.34f, 1.0f, 0.08f, new Color(0.94f, 0.90f, 0.86f, 1f));
+            Apply("BarkDark", barkTex, barkNorm, 0.30f, 0.9f, 0.08f, new Color(0.42f, 0.40f, 0.38f, 1f));
+            Apply("Root", barkTex, barkNorm, 0.85f, 0.8f, 0.08f, new Color(0.92f, 0.88f, 0.82f, 1f));
+            Apply("Needles", needlesTex, needlesNorm, 0.38f, 0.85f, 0.08f, new Color(0.94f, 0.98f, 0.94f, 1f));
             // Subterranean cut-face earth beneath the road.
-            Apply("Soil", soilTex, soilNorm, 0.42f, 0.9f, 0.05f, new Color(0.95f, 0.93f, 0.91f, 1f));
+            Apply("Soil", soilTex, soilNorm, 0.28f, 0.8f, 0.05f, new Color(0.92f, 0.90f, 0.88f, 1f));
         }
 
         private static void BalanceMistMaterials()

@@ -47,3 +47,63 @@ Style: hand-painted stylized gouache and matte tempera game texture, low-to-medi
 
 Avoid: large rocks, puddles, bright leaves, footprints, wheel ruts, heavy dark cracks, strong directional shadows, photorealistic noise, vignette, borders, text, or watermarks.
 ```
+
+## F4 — Seamless painted forest moss (ledge top, moss lip & grass)
+
+```text
+Seamless tileable 2D game texture swatch: hand-painted damp northern forest moss ground cover viewed strictly straight down (orthographic top-down, zero perspective).
+
+Composition: square 1:1 format at the highest available resolution, completely seamless on all four edges (left matches right, top matches bottom) with uniform scale and no obvious repeating focal landmark. Dense velvety cushions of stylized moss in muted damp forest greens (#223618 in recesses, #3E5924 midtones, #5D7830 soft tips), with tiny painted clusters of fine moss tufts, occasional scattered dry pine needles and subtle dark earth peeking between pockets.
+
+Style: hand-painted stylized gouache and matte mineral-tempera game texture matching a moody moonlit 2.5D fantasy side-scroller. Soft visible brushwork, low-to-medium contrast so characters and ground shadows stay clearly readable on top of it. Even diffuse ambient lighting with no directional cast shadows and no glossy highlights.
+
+Avoid: bright neon green, flowers, mushrooms, large leaves, rocks, strong directional sunlight or shadows, photorealistic macro photography, depth of field blur, vignette, borders, text, or watermarks.
+```
+
+## F5 — Seamless painted forest rock (ledge masonry & boulders)
+
+```text
+Seamless tileable 2D game texture swatch: hand-painted weathered northern forest slate rock surface viewed strictly straight on (orthographic flat front view, zero perspective).
+
+Composition: square 1:1 format at the highest available resolution, completely seamless on all four edges (left matches right, top matches bottom) with uniform detail and no large repeating focal landmark. Rugged cool slate-grey stone (#3D454D in shadows, #5B646C midtones, #798288 weathered ridges) with subtle painterly chiselled facets, quiet organic mineral striations, fine dark hairline cracks and very sparse small patches of muted damp green lichen.
+
+Style: hand-painted stylized gouache and matte mineral-tempera game texture for a moonlit 2.5D fantasy side-scroller. Clean broad brushwork, matte rough stone finish, even diffuse ambient lighting with no harsh directional lighting, no deep black grid lines and no specular glare.
+
+Avoid: regular brick or cobblestone grids, shiny wet reflections, bright moss taking over, high-contrast black cartoon outlines, photorealistic noise, strong cast shadows, vignette, borders, text, or watermarks.
+```
+
+## F6 — Seamless painted pine bark (modeled pine trunks & foreground trunk)
+
+```text
+Seamless tileable 2D game texture swatch: hand-painted rough northern pine tree bark viewed strictly straight on (orthographic flat view, zero perspective), with the bark grain running strictly vertically from top to bottom.
+
+Composition: square 1:1 format at the highest available resolution, completely seamless on all four edges (left matches right, top matches bottom) with continuous vertical furrows and no prominent knot or repeating landmark. Flaky, vertically furrowed dark pine bark in muted warm-umber and cool bark-brown tones (#221712 deep vertical crevices, #463225 mid ridges, #634C3C weathered outer bark scales) with subtle painterly vertical brushstrokes and very faint touches of weathered grey-green lichen in sheltered grooves.
+
+Style: hand-painted stylized gouache and matte mineral-tempera game texture for a moody moonlit 2.5D fantasy side-scroller. Matte rough bark surface, even diffuse ambient lighting with no directional shadows and no glossy highlights.
+
+Avoid: horizontal grain, big round tree knots, cartoon outlines, green vines, moss covering the whole bark, photorealistic bark photo, harsh lighting gradients, vignette, borders, text, or watermarks.
+```
+
+## F7 — Seamless painted pine needles foliage (modeled pine canopies)
+
+```text
+Seamless tileable 2D game texture swatch: hand-painted dense evergreen northern pine needle boughs and foliage clusters viewed strictly straight on (orthographic flat view, zero perspective), filling the entire canvas with no sky or gaps showing through.
+
+Composition: square 1:1 format at the highest available resolution, completely seamless on all four edges (left matches right, top matches bottom) with uniform scale and no isolated landmark. Rich overlapping stylized clusters of pine needles fanning naturally outward in deep moody evergreen and cool pine-teal tones (#132220 deep recesses, #263D37 mid boughs, #415F56 cool moonlit pine tips) matching a misty moonlit forest palette.
+
+Style: hand-painted stylized gouache and matte mineral-tempera brushwork, crisp clustered evergreen brushstrokes rather than individual photorealistic hair-thin needles, matte finish, even diffuse ambient lighting with no harsh highlights or cast shadows.
+
+Avoid: empty background or white gaps, sky showing through, snow, pinecones, bright lime green, bare wooden branches dominating the tile, photorealistic foliage photo, vignette, borders, text, or watermarks.
+```
+
+## F8 — Seamless painted subterranean soil (cut-face below the road)
+
+```text
+Seamless tileable 2D game texture swatch: hand-painted dark subterranean forest earth cross-section (the cut-away soil wall beneath a forest road), viewed strictly straight on in side cross-section (orthographic flat view, zero perspective).
+
+Composition: square 1:1 format at the highest available resolution, completely seamless on all four edges (left matches right, top matches bottom) with subtle horizontal earth strata running left to right and no repeating landmark. Quiet, intentionally dark compacted loam and subsoil (#18110C deep shadows, #2B1F17 mid earth, #3E2D21 subtle lighter loam bands) with soft painterly soil clumps, faint tiny embedded pebbles and delicate sparse dark rootlets.
+
+Style: hand-painted stylized gouache and matte mineral-tempera game texture for the lower foreground border of a 2.5D side-scroller. Very low-to-medium contrast and dark value so it grounds the scene without competing with the characters above. Even diffuse ambient lighting, completely matte.
+
+Avoid: bright colours, green grass or moss, large rocks, big bright roots, skulls, fossils, cartoon cracks, high contrast, glossy reflections, photorealistic noise, vignette, borders, text, or watermarks.
+```
