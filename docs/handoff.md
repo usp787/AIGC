@@ -1,5 +1,11 @@
 # Development handoff
 
+## Starting village concepts
+
+Heroine polish is on hold. Keep the current character and the accepted forest lighting as the baseline. The [village gallery](../art/concepts/border-village/README.md) proposes a walk from the fields past the cottage, church, tavern and forge to the forest gate. The gallery includes the overview and six street views. See the [asset manifest](asset-manifest.md) for provenance.
+
+All seven PNGs were reviewed at 1672 × 941. No Unity changes or playtest in this pass. The figures vary in scale and the painted exits curve into depth. First check the tavern-to-gate stretch at the current gameplay camera size, keeping the path horizontal and the player readable against the forge. Check the return from the forest before expanding the street.
+
 ## Phase 3E heroine sculpt polish — clean stop, normal map, swinging ponytail and capelet, repainted head
 
 **Build: `game/Builds/Phase3E-Stage/AIGC.exe`** (rebuilt with the repainted head), starting in [ForestHeroine](../game/Assets/_Project/Scenes/ForestHeroine.unity). Claude Code was the Unity integrator and releases ownership here. This section supersedes the known limits and next check of the section below. None of it is committed yet.
