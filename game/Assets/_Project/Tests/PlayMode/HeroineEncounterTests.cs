@@ -45,7 +45,7 @@ namespace AIGC.Tests
 
     /// <summary>
     /// End-to-end Play Mode verification for ForestHeroine.unity: clean startup and legacy saved-look resilience,
-    /// planted locomotion, stop mantle-catch, high ponytail & dual-face mantle physics, Plate C third-hit lunge,
+    /// planted locomotion, a clean stop, high ponytail & dual-face mantle physics, Plate C third-hit lunge,
     /// dodge, hurt, defeat, retry, clearing both goblins, exit lantern, pause/resume and Tab room return.
     /// </summary>
 #if UNITY_EDITOR
@@ -200,7 +200,7 @@ namespace AIGC.Tests
         }
 
         [UnityTest]
-        public IEnumerator MovementBothDirectionsPlantedFeetStopCatchAndHairMantlePhysics()
+        public IEnumerator MovementBothDirectionsPlantedFeetCleanStopAndHairMantlePhysics()
         {
             blade.Health.TryDamage(new HitInfo(blade.Health.Max, Vector2.zero));
             archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
@@ -250,14 +250,24 @@ namespace AIGC.Tests
             Assert.Less(mantleRun, mantleRest - 18f, $"Mantle billows back while running (rest {mantleRest:0.0}, run {mantleRun:0.0})");
             Assert.Less(tailRun, tailRest - 18f, $"High ponytail streams back while running (rest {tailRest:0.0}, run {tailRun:0.0})");
 
-            // Stop suddenly: heroine briefly catches her mantle, and pressing attack immediately cancels it
-            // and snaps the saber straight into her right hand.
+            // Stop suddenly: she settles straight into the unarmed idle. The right arm moves one way only, with no
+            // flick out and back (the stop flick was removed at the user's request).
             Send(null);
-            yield return ForestRig.Until(() => poser.CatchingMantle, 0.5f, "Heroine should trigger brief stop mantle-catch");
+            yield return ForestRig.Until(() => Mathf.Abs(body.linearVelocity.x) < 1.2f, 0.5f, "Heroine did not slow down");
+            float shoulderStart = poser.Displayed.ShoulderR, shoulderLast = shoulderStart, shoulderTravel = 0f;
+            for (float waited = 0f; waited < 0.5f; waited += Time.deltaTime)
+            {
+                yield return null;
+                shoulderTravel += Mathf.Abs(poser.Displayed.ShoulderR - shoulderLast);
+                shoulderLast = poser.Displayed.ShoulderR;
+            }
+            float backAndForth = shoulderTravel - Mathf.Abs(shoulderLast - shoulderStart);
+            Assert.Less(backAndForth, 8f, $"Right arm swings back and forth by {backAndForth:0.0} deg after stopping");
+
+            // Attack straight from the stop snaps the saber into her right hand.
             yield return Tap(Press.Attack);
             yield return ForestRig.Until(() => !player.Chain.Idle, 0.25f, "Attack did not start");
             yield return null;
-            Assert.IsFalse(poser.CatchingMantle, "Stop mantle-catch is immediately interruptible by attack");
             Assert.AreEqual(HunterPoser.WeaponState.Drawn, poser.HeroineWeaponState, "Attack immediately draws saber into right hand");
             yield return ForestRig.Until(() => player.Chain.Idle, 1.0f, "Whiff attack finishes cleanly");
             float attackEndTime = Time.time;

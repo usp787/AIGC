@@ -2,9 +2,10 @@
 
 Run with Blender 5.3:
   "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
-      --python tools/blender/rig_ai_heroine.py -- <textured.glb> <out_dir> [yaw_degrees]
+      --python tools/blender/rig_ai_heroine.py -- <textured.glb> <out_dir> [yaw_degrees] [--high <shape_clean.glb>]
 
 Without a yaw, the script turns the mesh to face +X from the spread of the arms and the direction of the toes.
+With --high, the full-density shape the painted mesh was reduced from is baked into a tangent-space normal map.
 
 The generated mesh stands in an A-pose with its own proportions. The script
 1. scales it to the height of Heroine.fbx, turns it to face +X and centres it between the legs,
@@ -12,9 +13,11 @@ The generated mesh stands in an A-pose with its own proportions. The script
    the rig's joints (Hips, Spine, Neck, Head, Thigh/Shin/Boot, UpperArm/Forearm/Hand),
 3. skins the mesh with Blender's automatic (bone heat) weights, at most four bones a vertex,
 4. poses each bone onto the matching joint of Heroine.fbx (stretching it to the joint's length) and applies the pose,
-   so the mesh's rest pose is the rig's rest pose: arms straight down, joints exactly where the poser expects them.
-Writes HeroineSculpt.fbx (armature and skinned mesh), HeroineSculpt_Albedo.png, fit.json with the landmarks and
-length ratios, and rest and test-pose previews.
+   so the mesh's rest pose is the rig's rest pose: arms straight down, joints exactly where the poser expects them,
+5. adds the swinging joints of Heroine.fbx (Ponytail, Ponytail.Tip and Mantle.Back) at their own positions and gives
+   them the hanging ponytail and the back of the capelet, so HunterPoser's hair and mantle springs move the sculpt.
+Writes HeroineSculpt.fbx (armature and skinned mesh), HeroineSculpt_Albedo.png, HeroineSculpt_Normal.png with --high,
+fit.json with the landmarks, length ratios and swing weights, and rest and test-pose previews.
 """
 import json
 import math
@@ -31,13 +34,21 @@ HEROINE_FBX = os.path.join(REPO, "game", "Assets", "_Project", "Forest", "Heroin
 PROPS = {"Saber", "Scabbard", "Saber.Tip", "Saber.Holster"}
 SIDES = (("L", 1.0), ("R", -1.0))
 MAX_FACES = 60000
+NORMAL_IMAGE = "HeroineSculpt_Normal"
+# The capelet is fused to the body, so its back swings at most half as far as the mantle joint turns.
+MANTLE_MAX_WEIGHT = 0.5
 
 
 def args():
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    high = None
+    if "--high" in a:
+        i = a.index("--high")
+        high = os.path.abspath(a[i + 1])
+        del a[i:i + 2]
     if len(a) < 2:
-        raise SystemExit("usage: -- <textured.glb> <out_dir> [yaw_degrees]")
-    return os.path.abspath(a[0]), os.path.abspath(a[1]), float(a[2]) if len(a) > 2 else None
+        raise SystemExit("usage: -- <textured.glb> <out_dir> [yaw_degrees] [--high <shape_clean.glb>]")
+    return os.path.abspath(a[0]), os.path.abspath(a[1]), float(a[2]) if len(a) > 2 else None, high
 
 
 def import_objects(action):
@@ -56,7 +67,8 @@ def rig_joints():
     return joints, min(zs), max(zs)
 
 
-def load_body(path, yaw, bottom, top):
+def import_mesh(path, name):
+    """One mesh object from a glTF file, with the import transforms applied."""
     objects = import_objects(lambda: bpy.ops.import_scene.gltf(filepath=path))
     meshes = [o for o in objects if o.type == "MESH"]
     bpy.ops.object.select_all(action="DESELECT")
@@ -65,18 +77,22 @@ def load_body(path, yaw, bottom, top):
     bpy.context.view_layer.objects.active = meshes[0]
     if len(meshes) > 1:
         bpy.ops.object.join()
-    body = bpy.context.view_layer.objects.active
+    mesh = bpy.context.view_layer.objects.active
     bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
     for o in objects:
-        if o != body and o.name in bpy.data.objects:
+        if o != mesh and o.name in bpy.data.objects:
             bpy.data.objects.remove(o, do_unlink=True)
-    body.name = "HeroineSculptBody"
+    mesh.name = name
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    return mesh
+
+
+def load_body(path, yaw, bottom, top):
+    """The painted mesh fitted to the rig, and the matrix that fitted it (to bring the full-density shape along)."""
+    body = import_mesh(path, "HeroineSculptBody")
     turn = facing_turn(vertices(body)) if yaw is None else math.radians(yaw)
-    # The glTF importer leaves objects in quaternion mode, which ignores rotation_euler.
-    body.rotation_mode = "XYZ"
-    body.rotation_euler = (0.0, 0.0, turn)
-    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+    body.data.transform(Matrix.Rotation(turn, 4, "Z"))
+    body.data.update()
     # The painted mesh is split along every UV seam. Bone heat needs one connected surface, and Blender keeps UVs per
     # face corner, so welding the seams keeps the texture.
     bm = bmesh.new()
@@ -97,7 +113,8 @@ def load_body(path, yaw, bottom, top):
     v = vertices(body)
     s = (top - bottom) / (v[:, 2].max() - v[:, 2].min())
     v = v * s
-    v[:, 2] += bottom - v[:, 2].min()
+    lift = bottom - v[:, 2].min()
+    v[:, 2] += lift
     # Centre between the thighs, which the pouch and the mantle cannot bias.
     band = v[(v[:, 2] > 0.55) & (v[:, 2] < 0.65)]
     left, right = band[band[:, 1] > np.median(band[:, 1])], band[band[:, 1] <= np.median(band[:, 1])]
@@ -107,7 +124,103 @@ def load_body(path, yaw, bottom, top):
     body.data.vertices.foreach_set("co", v.ravel())
     body.data.update()
     body["welded_vertices"] = welded
-    return body, s
+    fit = (Matrix.Translation((-centre[0], -centre[1], lift)) @ Matrix.Diagonal((s, s, s, 1.0))
+           @ Matrix.Rotation(turn, 4, "Z"))
+    return body, s, fit
+
+
+def use_gpu():
+    """Cycles on the first available GPU backend, or the CPU."""
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL"):
+        try:
+            prefs.compute_device_type = kind
+        except TypeError:
+            continue
+        prefs.get_devices()
+        if any(d.type == kind for d in prefs.devices):
+            for d in prefs.devices:
+                d.use = d.type == kind
+            bpy.context.scene.cycles.device = "GPU"
+            return kind
+    bpy.context.scene.cycles.device = "CPU"
+    return "CPU"
+
+
+def bake_normals(body, high_path, fit, out_dir, size=2048):
+    """Bakes the full-density shape into a tangent-space (OpenGL, +Y) normal map on the painted mesh's UVs.
+
+    Both meshes are fitted with the same matrix and baked before skinning, while they still overlap. Tangent space
+    follows the skin, so the map stays valid after the pose is applied.
+    """
+    from mathutils.bvhtree import BVHTree
+
+    high = import_mesh(high_path, "HeroineSculptHigh")
+    high.data.transform(fit)
+    high.data.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    tree = BVHTree.FromObject(high, depsgraph)
+    gaps = np.array([tree.find_nearest(v.co)[3] for v in body.data.vertices])
+
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    device = use_gpu()
+    scene.cycles.samples = 4
+    image = bpy.data.images.new(NORMAL_IMAGE, size, size, alpha=False, is_data=True)
+    image.colorspace_settings.name = "Non-Color"
+    nodes = []
+    for slot in body.material_slots:
+        tree_nodes = slot.material.node_tree.nodes
+        node = tree_nodes.new("ShaderNodeTexImage")
+        node.image = image
+        tree_nodes.active = node
+        nodes.append((tree_nodes, node))
+    bpy.ops.object.select_all(action="DESELECT")
+    high.select_set(True)
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", use_selected_to_active=True,
+                        cage_extrusion=0.006, max_ray_distance=0.02, margin=8, use_clear=True)
+    clamped = clamp_tilt(image)
+    path = os.path.join(out_dir, NORMAL_IMAGE + ".png")
+    image.filepath_raw = path
+    image.file_format = "PNG"
+    image.save()
+    for tree_nodes, node in nodes:
+        tree_nodes.remove(node)
+    bpy.data.objects.remove(high, do_unlink=True)
+    scene.render.engine = "BLENDER_WORKBENCH"
+    return {"normal_map": os.path.basename(path), "normal_size": size, "bake_device": device,
+            "high_to_low_gap_mean_m": round(float(gaps.mean()), 5), "high_to_low_gap_max_m": round(float(gaps.max()), 5),
+            "normal_texels_clamped": clamped}
+
+
+MAX_TILT_DEGREES = 50.0
+
+
+def clamp_tilt(image):
+    """Limits baked normals to MAX_TILT_DEGREES from the surface and flattens inverted ones.
+
+    Rays that cross a UV seam or a fold in the shape bake steep, sparkling texels along island borders; the cloth
+    folds and seams worth keeping lean far less.
+    """
+    w, h = image.size
+    px = np.empty(w * h * 4, np.float32)
+    image.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    n = px[:, :3] * 2.0 - 1.0
+    z_min = math.cos(math.radians(MAX_TILT_DEGREES))
+    inverted = n[:, 2] <= 0.0
+    n[inverted] = (0.0, 0.0, 1.0)
+    steep = n[:, 2] < z_min * np.linalg.norm(n, axis=1)
+    xy = n[steep, :2]
+    xy *= (math.sqrt(1.0 - z_min * z_min) / np.maximum(np.linalg.norm(xy, axis=1), 1e-6))[:, None]
+    n[steep] = np.column_stack((xy, np.full(len(xy), z_min)))
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    px[:, :3] = n * 0.5 + 0.5
+    image.pixels.foreach_set(px.ravel())
+    image.update()
+    return int(inverted.sum() + steep.sum())
 
 
 def facing_turn(v):
@@ -264,11 +377,128 @@ def apply_pose_as_rest(body, arm):
     modifier.object = arm
 
 
+def albedo_image(body):
+    for slot in body.material_slots:
+        if slot.material and slot.material.node_tree:
+            for node in slot.material.node_tree.nodes:
+                if node.type == "TEX_IMAGE" and node.image and node.image.name != NORMAL_IMAGE:
+                    return node.image
+    return None
+
+
+def vertex_colours(body):
+    """Mean albedo under each vertex, read through its UVs."""
+    image = albedo_image(body)
+    w, h = image.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    image.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    mesh = body.data
+    uv = np.empty(len(mesh.loops) * 2)
+    mesh.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    index = np.empty(len(mesh.loops), dtype=np.int64)
+    mesh.loops.foreach_get("vertex_index", index)
+    cols = np.clip((uv[:, 0] % 1.0) * (w - 1), 0, w - 1).astype(int)
+    rows = np.clip((uv[:, 1] % 1.0) * (h - 1), 0, h - 1).astype(int)
+    total = np.zeros((len(mesh.vertices), 3))
+    np.add.at(total, index, px[rows, cols, :3])
+    return total / np.maximum(np.bincount(index, minlength=len(mesh.vertices)), 1)[:, None]
+
+
+def smooth_on_mesh(body, values, rounds):
+    """Averages a per-vertex value with its neighbours, so weight borders follow the surface softly."""
+    edges = np.empty(len(body.data.edges) * 2, dtype=np.int64)
+    body.data.edges.foreach_get("vertices", edges)
+    a, b = edges[0::2], edges[1::2]
+    count = np.bincount(np.concatenate([a, b]), minlength=len(values)).astype(float)
+    for _ in range(rounds):
+        total = np.zeros_like(values)
+        np.add.at(total, a, values[b])
+        np.add.at(total, b, values[a])
+        values = 0.5 * values + 0.5 * total / np.maximum(count, 1.0)
+    return values
+
+
+def ramp(x, a, b):
+    """Smoothstep from 0 at a to 1 at b (a may be above b)."""
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def swing_weights(body, joints):
+    """Weights for the ponytail and the back of the capelet, in the rig's rest pose (faces +X, left +Y, Z up).
+
+    The ponytail hangs behind the skull from its tie at the crown and rests on the capelet below. The capelet is the
+    russet surface on the upper back. Each mask fades out where the part meets the skull, the neck or the body, so the
+    fused surfaces stretch over a few centimetres instead of tearing.
+    """
+    v = vertices(body)
+    x, y, z = v[:, 0], v[:, 1], v[:, 2]
+    tie, tip = joints["Ponytail"], joints["Ponytail.Tip"]
+    # Back of the skull and neck, and the capelet's back slope below the shoulders.
+    skull = -0.105
+    cape = -0.13 - 0.31 * np.clip(1.36 - z, 0.0, None)
+    behind = np.where(z > 1.40, skull - x, np.minimum(skull - x, cape - x))
+    pony = ramp(behind, 0.0, 0.035) * ramp(z, 1.22, 1.27) * ramp(np.abs(y), 0.13, 0.09)
+    pony = smooth_on_mesh(body, pony, 4)
+    along = np.clip((tie.z - z) / (tie.z - 1.25), 0.0, 1.0)
+    lower = ramp(along, (tie.z - tip.z) / (tie.z - 1.25), 0.75)
+
+    colour = vertex_colours(body)
+    red = colour[:, 0] - np.maximum(colour[:, 1], colour[:, 2])
+    russet = ((red > 0.10) & (colour[:, 0] > 0.18)).astype(float)
+    russet = smooth_on_mesh(body, russet, 6)
+    mantle = (MANTLE_MAX_WEIGHT * ramp(russet, 0.35, 0.8) * ramp(x, -0.04, -0.10) * ramp(z, 1.38, 1.16)
+              * ramp(np.abs(y), 0.27, 0.15) * (1.0 - ramp(pony, 0.2, 0.6)))
+    mantle = smooth_on_mesh(body, mantle, 3)
+    return {"Ponytail": pony * (1.0 - lower), "Ponytail.Tip": pony * lower, "Mantle.Back": mantle}
+
+
+# Swinging joints of Heroine.fbx: name -> (parent, tail offset when the joint has no child joint).
+SWING_BONES = {"Ponytail": ("Head", "Ponytail.Tip"), "Ponytail.Tip": ("Ponytail", (-0.02, 0.0, -0.18)),
+               "Mantle.Back": ("Spine", "Mantle.Tail")}
+
+
+def add_swing_bones(body, arm, joints):
+    """Adds the swinging joints at their Heroine.fbx positions and moves their share of the weights onto them."""
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, (parent, tail) in SWING_BONES.items():
+        eb = arm.data.edit_bones.new(name)
+        eb.head = joints[name]
+        eb.tail = joints[tail] if isinstance(tail, str) else joints[name] + Vector(tail)
+        eb.roll = 0.0
+        eb.use_connect = False
+        eb.inherit_scale = "NONE"
+        eb.parent = arm.data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    weights = swing_weights(body, joints)
+    share = np.clip(sum(weights.values()), 0.0, 1.0)
+    groups = {name: body.vertex_groups.new(name=name) for name in SWING_BONES}
+    for vert in body.data.vertices:
+        i = vert.index
+        if share[i] < 1e-3:
+            continue
+        for g in vert.groups:
+            g.weight *= 1.0 - share[i]
+        for name, w in weights.items():
+            if w[i] >= 1e-3:
+                groups[name].add([i], float(w[i]), "REPLACE")
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.select_all(action="DESELECT")
+    body.select_set(True)
+    bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
+    bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+    return {name: int((w > 0.05).sum()) for name, w in weights.items()}
+
+
 def save_albedo(body, out_dir):
     for slot in body.material_slots:
         if slot.material and slot.material.node_tree:
             for node in slot.material.node_tree.nodes:
-                if node.type == "TEX_IMAGE" and node.image:
+                if node.type == "TEX_IMAGE" and node.image and node.image.name != NORMAL_IMAGE:
                     path = os.path.join(out_dir, "HeroineSculpt_Albedo.png")
                     image = node.image
                     image.filepath_raw = path
@@ -303,7 +533,8 @@ def preview(out_dir, arm, label):
 
 
 def test_pose(arm, angle):
-    """A stride with bent elbows and a raised sword arm, to check the weights. Cleared afterwards."""
+    """A stride with bent elbows and a raised sword arm, with the ponytail and capelet swung back as in a run.
+    Checks the weights. Cleared afterwards."""
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode="POSE")
     rot = {"Thigh.L": (-angle, 0, 0), "Shin.L": (angle, 0, 0), "Thigh.R": (angle * 0.6, 0, 0),
@@ -313,22 +544,32 @@ def test_pose(arm, angle):
         pb = arm.pose.bones[name]
         pb.rotation_mode = "XYZ"
         pb.rotation_euler = (x, y, z)
+    bpy.context.view_layer.update()
+    # HunterPoser's running targets: ponytail 38 and 22 degrees back, mantle 34. A turn about +Y swings back.
+    for name, degrees in (("Ponytail", 38.0), ("Ponytail.Tip", 22.0), ("Mantle.Back", 34.0)):
+        if name in arm.pose.bones:
+            pb = arm.pose.bones[name]
+            head = pb.matrix.translation.copy()
+            pb.matrix = Matrix.Translation(head) @ Matrix.Rotation(math.radians(degrees), 4, "Y") @ Matrix.Translation(-head) @ pb.matrix
+            bpy.context.view_layer.update()
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
 def clear_pose(arm):
     for pb in arm.pose.bones:
+        pb.matrix_basis = Matrix.Identity(4)
         pb.rotation_euler = (0, 0, 0)
         pb.location = (0, 0, 0)
         pb.scale = (1, 1, 1)
 
 
 def main():
-    glb, out_dir, yaw = args()
+    glb, out_dir, yaw, high = args()
     os.makedirs(out_dir, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     joints, bottom, top = rig_joints()
-    body, scale = load_body(glb, yaw, bottom, top)
+    body, scale, fit = load_body(glb, yaw, bottom, top)
+    baked = bake_normals(body, high, fit, out_dir) if high else {}
     v = vertices(body)
     marks = landmarks(v, joints, top)
     layout = bone_layout(marks)
@@ -340,6 +581,7 @@ def main():
 
     # Bones now sit on the rig joints. Report the largest miss, which should be zero.
     miss = max((arm.matrix_world @ arm.data.bones[name].head_local - targets[name]).length for name, *_ in layout)
+    swing = add_swing_bones(body, arm, joints)
     albedo, size = save_albedo(body, out_dir)
     preview(out_dir, arm, "rest")
     test_pose(arm, 0.6)
@@ -363,11 +605,13 @@ def main():
         "vertices": len(body.data.vertices), "welded_vertices": body["welded_vertices"], "triangles": sum(len(p.vertices) - 2 for p in body.data.polygons),
         "unweighted_vertices": unweighted, "length_ratios": ratios, "max_joint_miss_m": round(miss, 5),
         "albedo": os.path.basename(albedo) if albedo else None, "albedo_size": size,
+        "swing_vertices_over_5pct": swing, **baked,
         "landmarks": {k: [round(c, 3) for c in p] for k, p in marks.items()},
     }
     with open(os.path.join(out_dir, "fit.json"), "w") as f:
         json.dump(report, f, indent=2)
-    print("[rig] " + json.dumps({k: report[k] for k in ("triangles", "unweighted_vertices", "max_joint_miss_m", "length_ratios")}))
+    print("[rig] " + json.dumps({k: report.get(k) for k in ("triangles", "unweighted_vertices", "max_joint_miss_m",
+                                                              "swing_vertices_over_5pct", "high_to_low_gap_mean_m", "bake_device")}))
 
 
 main()

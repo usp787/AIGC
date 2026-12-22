@@ -18,6 +18,7 @@ namespace AIGC.Tests
         private const string MaterialsPrefix = "Assets/_Project/Forest/Heroine/Materials/";
         private const string SculptPath = "Assets/_Project/Forest/Heroine/Sculpt/HeroineSculpt.fbx";
         private const string SculptMaterialPath = "Assets/_Project/Forest/Heroine/Sculpt/HeroineSculpt.mat";
+        private const string SculptNormalPath = "Assets/_Project/Forest/Heroine/Sculpt/HeroineSculpt_Normal.png";
         private const string SculptLook = "Heroine sculpt (AI)";
         private const string OriginalLook = "Princess (Phase 3D)";
 
@@ -214,7 +215,8 @@ namespace AIGC.Tests
 
             var names = skin.bones.Select(b => b.name).ToArray();
             CollectionAssert.IsSubsetOf(new[] { "Hips", "Spine", "Neck", "Head", "UpperArm.R", "Forearm.R", "Hand.R",
-                "UpperArm.L", "Forearm.L", "Hand.L", "Thigh.R", "Shin.R", "Boot.R", "Thigh.L", "Shin.L", "Boot.L" }, names);
+                "UpperArm.L", "Forearm.L", "Hand.L", "Thigh.R", "Shin.R", "Boot.R", "Thigh.L", "Shin.L", "Boot.L",
+                "Ponytail", "Ponytail.Tip", "Mantle.Back" }, names);
             var root = sculpt.transform;
             foreach (var bone in skin.bones)
             {
@@ -241,6 +243,19 @@ namespace AIGC.Tests
                 Assert.AreEqual(1f, sum, 0.01f, $"Vertex {v} weights");
             }
 
+            // HunterPoser's hair and mantle springs swing the hanging ponytail and the back of the fused capelet.
+            int Swinging(string bone, out float most)
+            {
+                int index = System.Array.IndexOf(names, bone);
+                var mine = weights.Where(w => w.boneIndex == index).Select(w => w.weight).ToArray();
+                most = mine.DefaultIfEmpty(0f).Max();
+                return mine.Count(w => w > 0.05f);
+            }
+            Assert.Greater(Swinging("Ponytail", out _), 300, "The ponytail swings");
+            Assert.Greater(Swinging("Ponytail.Tip", out _), 150, "The ponytail's end swings further");
+            Assert.Greater(Swinging("Mantle.Back", out float mantleMost), 600, "The back of the capelet swings");
+            Assert.LessOrEqual(mantleMost, 0.6f, "The capelet is fused to the body and only half follows the mantle joint");
+
             // The skin's transform may keep the file's axis conversion, so measure in the model's space.
             var toModel = root.worldToLocalMatrix * skin.transform.localToWorldMatrix;
             var heights = mesh.vertices.Select(p => toModel.MultiplyPoint3x4(p).y).ToArray();
@@ -261,6 +276,12 @@ namespace AIGC.Tests
             Assert.AreEqual(SculptMaterialPath, AssetDatabase.GetAssetPath(skin.sharedMaterial));
             Assert.AreEqual("AIGC/Heroine Surface", skin.sharedMaterial.shader.name);
             Assert.IsNotNull(skin.sharedMaterial.GetTexture("_BaseMap"), "Painted albedo");
+            var normal = skin.sharedMaterial.GetTexture("_BumpMap");
+            Assert.AreEqual(SculptNormalPath, AssetDatabase.GetAssetPath(normal), "Baked normal map");
+            var normalImport = (TextureImporter)AssetImporter.GetAtPath(SculptNormalPath);
+            Assert.AreEqual(TextureImporterType.NormalMap, normalImport.textureType);
+            Assert.IsFalse(normalImport.sRGBTexture, "Normals are linear");
+            Assert.That(skin.sharedMaterial.GetFloat("_BumpScale"), Is.InRange(0.5f, 1.2f), "Baked folds show");
             Assert.AreEqual("Hips", skin.rootBone.name);
 
             // The bones are this look's own joints, which HunterPoser drives, and at rest they reproduce the mesh.

@@ -214,7 +214,7 @@ namespace AIGC.Tests
         }
 
         [UnityTest]
-        public IEnumerator Capture1OverviewCloseupGuardAndStopCatch()
+        public IEnumerator Capture1OverviewCloseupGuardAndStop()
         {
             // Spawn 1080p & 720p against dark trees and mist.
             Save(Grab(), "01_spawn_1080p");
@@ -244,7 +244,7 @@ namespace AIGC.Tests
             Object.Destroy(closeGo);
             Attach(cam, target, Width, Height);
 
-            // Unarmed natural run sheet + stop mantle-catch.
+            // Unarmed natural run sheet, then the stop settling straight into idle.
             var runSheet = new Sheet(4, 2, 480, 400);
             Send(null, 1);
             for (int i = 0; i < 46 && !runSheet.Full; i++)
@@ -256,15 +256,15 @@ namespace AIGC.Tests
             Save(runSheet.Finish(), "03_run_sheet");
 
             Send(null);
-            yield return ForestRig.Until(() => poser.FlickingRightHand, 0.5f, "Stop right-hand flick did not trigger");
-            var flickSheet = new Sheet(4, 1, 480, 400);
-            for (int i = 0; i < 30 && !flickSheet.Full; i++)
+            yield return ForestRig.Until(() => Mathf.Abs(body.linearVelocity.x) < 1.2f, 0.5f, "Heroine did not slow down");
+            var stopSheet = new Sheet(4, 1, 480, 400);
+            for (int i = 0; i < 30 && !stopSheet.Full; i++)
             {
                 if (i == 2 || i == 9 || i == 17 || i == 25)
-                    flickSheet.Add(Grab(), HeroineCenter());
+                    stopSheet.Add(Grab(), HeroineCenter());
                 yield return null;
             }
-            Save(flickSheet.Finish(), "02b_stop_right_hand_flick_sheet");
+            Save(stopSheet.Finish(), "02b_stop_settle_sheet");
             yield return new WaitForSeconds(0.25f);
 
             // Unarmed jump sheet: elbow-bend cock -> dual-arm downward drive -> airborne balance.

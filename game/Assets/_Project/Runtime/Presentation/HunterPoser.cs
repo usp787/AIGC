@@ -21,7 +21,6 @@ namespace AIGC
         private const float AlignDuration = 0.20f;
         private const float SlideDuration = 0.24f;
         private const float SheatheDuration = FlourishDuration + AlignDuration + SlideDuration;
-        private const float StopFlickDuration = 0.48f;
         private const float ScabbardAngleDeg = -148f;
 
         public BladeTrail Trail;
@@ -37,9 +36,8 @@ namespace AIGC
         private float crestAngle, crestVelocity, featherAngle, featherVelocity, ponytailAngle, ponytailVelocity;
         private float ponytailTipAngle, ponytailTipVelocity, mantleBackAngle, mantleBackVelocity, mantleTailAngle, mantleTailVelocity;
         private bool wasGrounded = true;
-        private bool wasRunningFast;
         private bool jumpedTakeoff;
-        private float airTime, landTime = 1f, landImpact, fallSpeed, hurtTime, stopCatchTimer;
+        private float airTime, landTime = 1f, landImpact, fallSpeed, hurtTime;
         private Action lastAction;
         private int lastStrike = -1;
         private float stance = 0.6f;
@@ -64,8 +62,6 @@ namespace AIGC
         public Transform Ponytail => ponytail.Transform;
         public Transform PonytailTip => ponytailTip.Transform;
         public bool IsHeroine => mantleBack.Exists;
-        public bool CatchingMantle => stopCatchTimer > 0f;
-        public bool FlickingRightHand => stopCatchTimer > 0f;
         public WeaponState HeroineWeaponState => IsHeroine ? weaponState : WeaponState.Drawn;
         public bool IsWeaponDrawn => !IsHeroine || weaponState != WeaponState.Sheathed;
         public bool IsSheathing => IsHeroine && weaponState == WeaponState.Sheathing;
@@ -114,9 +110,7 @@ namespace AIGC
             coatFrontAngle = coatFrontVelocity = coatBackAngle = coatBackVelocity = scarfAngle = scarfVelocity = 0f;
             crestAngle = crestVelocity = featherAngle = featherVelocity = ponytailAngle = ponytailVelocity = 0f;
             ponytailTipAngle = ponytailTipVelocity = mantleBackAngle = mantleBackVelocity = mantleTailAngle = mantleTailVelocity = 0f;
-            wasRunningFast = false;
             jumpedTakeoff = false;
-            stopCatchTimer = 0f;
             saber = Find("Saber");
             scabbard = Find("Scabbard");
             saberHolster = Find("Saber.Holster");
@@ -183,35 +177,11 @@ namespace AIGC
             if (IsHeroine)
             {
                 UpdateHeroineWeapon(action, dt);
-                // Heroine-only brief catch of the shoulder mantle on stopping from a run: completely interruptible
-                // whenever the player moves, jumps, attacks, dodges or begins sheathing.
-                if (grounded && !motor.Dashing && action == Action.None && weaponState != WeaponState.Sheathing)
-                {
-                    if (speed > 4.0f)
-                    {
-                        wasRunningFast = true;
-                        stopCatchTimer = 0f;
-                    }
-                    else if (wasRunningFast && speed < 1.2f)
-                    {
-                        wasRunningFast = false;
-                        stopCatchTimer = StopFlickDuration;
-                    }
-                    else if (stopCatchTimer > 0f)
-                    {
-                        stopCatchTimer = speed > 1.8f ? 0f : Mathf.Max(0f, stopCatchTimer - dt);
-                    }
-                }
-                else
-                {
-                    wasRunningFast = false;
-                    stopCatchTimer = 0f;
-                }
 
                 // Bloodstained-style 3/4 turn toward the camera during unarmed idle, returning smoothly to the
                 // standard 18-deg run yaw as soon as she moves, jumps, attacks or dodges so planted feet stay exact.
                 bool unarmedIdle = weaponState == WeaponState.Sheathed && action == Action.None && grounded && !motor.Dashing
-                                && speed < 0.35f && stopCatchTimer <= 0f;
+                                && speed < 0.35f;
                 float wantYaw = unarmedIdle ? 28f : 0f;
                 if (speed > 1.0f || action != Action.None)
                 {
@@ -419,8 +389,6 @@ namespace AIGC
             float breathe = Mathf.Sin(Time.time * 2.1f);
             if (IsHeroine)
             {
-                bool flicking = stopCatchTimer > 0f;
-                float flickP = flicking ? 1f - Mathf.Clamp01(stopCatchTimer / StopFlickDuration) : 0f;
                 if (weaponState == WeaponState.Sheathed)
                 {
                     // Bloodstained-inspired unarmed idle: torso turned 3/4 toward the camera, gloved right arm
@@ -430,39 +398,6 @@ namespace AIGC
                     float elR = 12f - breathe * 0.8f;
                     float wrR = -10f;
                     float twist = 10f;
-                    if (flicking)
-                    {
-                        // Crisp right-hand flick after stopping from a run (left hand stays on waist hilt):
-                        // quick inertial wind-in -> brisk outward snap/flick -> smooth settle to open idle.
-                        if (flickP < 0.33f)
-                        {
-                            float u = RigMath.Ease(flickP / 0.33f);
-                            shR = Mathf.Lerp(-44f, 16f, u);
-                            rollR = Mathf.Lerp(26f, 16f, u);
-                            elR = Mathf.Lerp(16f, 48f, u);
-                            wrR = Mathf.Lerp(-12f, 24f, u);
-                            twist = Mathf.Lerp(8f, -6f, u);
-                        }
-                        else if (flickP < 0.71f)
-                        {
-                            float u = RigMath.EaseOut((flickP - 0.33f) / 0.38f);
-                            shR = Mathf.Lerp(16f, -40f, u);
-                            rollR = Mathf.Lerp(16f, 40f, u);
-                            elR = Mathf.Lerp(48f, 4f, u);
-                            wrR = Mathf.Lerp(24f, -36f, u);
-                            twist = Mathf.Lerp(-6f, 14f, u);
-                        }
-                        else
-                        {
-                            float u = RigMath.Ease((flickP - 0.71f) / 0.29f);
-                            shR = Mathf.Lerp(-40f, -26f, u);
-                            rollR = Mathf.Lerp(40f, 28f, u);
-                            elR = Mathf.Lerp(4f, 12f, u);
-                            wrR = Mathf.Lerp(-36f, -10f, u);
-                            twist = Mathf.Lerp(14f, 10f, u);
-                        }
-                    }
-
                     return new BodyPose
                     {
                         Hip = new Vector2(0f, -0.024f + breathe * 0.004f),
@@ -482,24 +417,21 @@ namespace AIGC
                     };
                 }
 
-                // Armed fencer ready guard during the post-attack window before flourishing & sheathing,
-                // with a light right-hand flick settle when stopping from a run.
-                float armedFlick = flicking ? Mathf.Sin(Mathf.PI * flickP) : 0f;
-                float flickSnap = flicking ? Mathf.Sin(2f * Mathf.PI * flickP) : 0f;
+                // Armed fencer ready guard during the post-attack window before flourishing & sheathing.
                 var hp = new BodyPose
                 {
                     Hip = new Vector2(0f, -0.025f + breathe * 0.004f),
                     Spine = -1.5f + breathe * 0.7f,
-                    SpineTwist = 6f + 6f * armedFlick,
+                    SpineTwist = 6f,
                     Head = 4.5f + breathe * 1.0f,
-                    ShoulderR = 16f + 10f * flickSnap,
-                    ShoulderRollR = 10f + 10f * armedFlick,
-                    ElbowR = 38f - 10f * armedFlick,
+                    ShoulderR = 16f,
+                    ShoulderRollR = 10f,
+                    ElbowR = 38f,
                     ShoulderL = 12f,
                     ElbowL = 40f,
                     FootR = new Vector2(0.14f, ankleHeight), FootL = new Vector2(-0.13f, ankleHeight)
                 };
-                hp.AimRight(-26f - 14f * armedFlick + 10f * flickSnap);
+                hp.AimRight(-26f);
                 return hp;
             }
             var p = new BodyPose
@@ -990,9 +922,8 @@ namespace AIGC
             {
                 // Russet shoulder mantle billows backward and up (negative Z bend) on runs, jumps, dodges and the
                 // Plate C lunge, revealing the muted striped inner lining while clamping clear of the back & hips.
-                float flickSettle = stopCatchTimer > 0f ? 4f * Mathf.Sin(Mathf.PI * (stopCatchTimer / StopFlickDuration)) : 0f;
                 float mantle = -34f * k * backDrag - 44f * fall + 10f * rise + 5f * k * Mathf.Sin(Time.time * 14f)
-                             + 1.5f * Mathf.Sin(Time.time * 2.1f) + flickSettle;
+                             + 1.5f * Mathf.Sin(Time.time * 2.1f);
                 if (isLunge)
                     mantle = -52f;
                 else if (action == Action.Strike)

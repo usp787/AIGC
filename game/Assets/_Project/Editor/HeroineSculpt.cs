@@ -10,7 +10,8 @@ namespace AIGC.Editor
     /// <summary>
     /// The AI-sculpted heroine look: a Hunyuan3D-2mv shape painted by Hunyuan3D-2 from the H01 turnaround, then fitted
     /// to the heroine rig and skinned by tools/blender/rig_ai_heroine.py. HeroineSculpt.fbx holds the skinned mesh,
-    /// weighted to bones named after the joints of Heroine.fbx.
+    /// weighted to bones named after the joints of Heroine.fbx, including the swinging ponytail and mantle joints.
+    /// HeroineSculpt_Normal.png carries the full-density shape's folds, baked onto the game mesh.
     /// The look is a second Heroine.fbx instance under the heroine's Visual. Its rigid body meshes are hidden, but the
     /// saber and scabbard stay. A SkinnedMeshRenderer under it uses that instance's joints as bones, so HunterPoser
     /// drives the sculpt like the original model. The sculpt look comes first, so it is the default, and the pause
@@ -22,6 +23,7 @@ namespace AIGC.Editor
         public const string Folder = HeroineForest.RootFolder + "/Sculpt";
         public const string ModelPath = Folder + "/HeroineSculpt.fbx";
         public const string AlbedoPath = Folder + "/HeroineSculpt_Albedo.png";
+        public const string NormalPath = Folder + "/HeroineSculpt_Normal.png";
         public const string MaterialPath = Folder + "/HeroineSculpt.mat";
         public const string LookName = "Heroine sculpt (AI)";
         public const string ModelName = "Heroine sculpt";
@@ -32,6 +34,9 @@ namespace AIGC.Editor
 
         /// <summary>Margin around the rest mesh for the skin's bounds, wide enough for a lunge or a raised arm.</summary>
         private const float BoundsMargin = 0.8f;
+
+        /// <summary>Strength of the baked folds. Below 1 keeps the painted look soft at gameplay distance.</summary>
+        public const float NormalScale = 0.85f;
 
         public static bool Available => AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath) != null;
 
@@ -73,10 +78,16 @@ namespace AIGC.Editor
             if (AssetDatabase.WriteImportSettingsIfDirty(ModelPath))
                 AssetDatabase.ImportAsset(ModelPath, ImportAssetOptions.ForceUpdate);
 
-            var texture = AssetImporter.GetAtPath(AlbedoPath) as TextureImporter
-                ?? throw new InvalidOperationException($"Missing texture: {AlbedoPath}");
-            texture.textureType = TextureImporterType.Default;
-            texture.sRGBTexture = true;
+            ConfigureTexture(AlbedoPath, isNormal: false);
+            ConfigureTexture(NormalPath, isNormal: true);
+        }
+
+        private static void ConfigureTexture(string path, bool isNormal)
+        {
+            var texture = AssetImporter.GetAtPath(path) as TextureImporter
+                ?? throw new InvalidOperationException($"Missing texture: {path}");
+            texture.textureType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            texture.sRGBTexture = !isNormal;
             texture.npotScale = TextureImporterNPOTScale.None;
             texture.maxTextureSize = 2048;
             texture.wrapMode = TextureWrapMode.Clamp;
@@ -84,17 +95,19 @@ namespace AIGC.Editor
             texture.anisoLevel = 4;
             texture.mipmapEnabled = true;
             texture.textureCompression = TextureImporterCompression.CompressedHQ;
-            if (AssetDatabase.WriteImportSettingsIfDirty(AlbedoPath))
-                AssetDatabase.ImportAsset(AlbedoPath, ImportAssetOptions.ForceUpdate);
+            if (AssetDatabase.WriteImportSettingsIfDirty(path))
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
         }
 
-        /// <summary>The sculpt's material: the heroine shader with the painted albedo and no normal map.</summary>
+        /// <summary>The sculpt's material: the heroine shader with the painted albedo and the baked normal map.</summary>
         public static Material BuildMaterial()
         {
             var shader = Shader.Find("AIGC/Heroine Surface") ?? AssetDatabase.LoadAssetAtPath<Shader>(HeroineForest.ShaderPath)
                 ?? throw new InvalidOperationException("Shader AIGC/Heroine Surface is missing.");
             var albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(AlbedoPath)
                 ?? throw new InvalidOperationException($"Missing texture: {AlbedoPath}");
+            var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(NormalPath)
+                ?? throw new InvalidOperationException($"Missing texture: {NormalPath}");
             var mat = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
             if (mat == null)
             {
@@ -103,10 +116,10 @@ namespace AIGC.Editor
             }
             mat.shader = shader;
             mat.SetTexture("_BaseMap", albedo);
-            mat.SetTexture("_BumpMap", null);
+            mat.SetTexture("_BumpMap", normal);
             // 0.96 leaves room for CombatFeedback's white hit flash, as on the other heroine materials.
             mat.SetColor("_BaseColor", new Color(0.96f, 0.96f, 0.96f, 1f));
-            mat.SetFloat("_BumpScale", 0f);
+            mat.SetFloat("_BumpScale", NormalScale);
             mat.SetFloat("_Smoothness", 0.14f);
             mat.SetFloat("_Metallic", 0f);
             // The paint already carries soft occlusion, so a little less painted wrap than the hand-made materials.

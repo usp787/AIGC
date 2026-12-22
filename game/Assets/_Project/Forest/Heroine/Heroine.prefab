@@ -592,12 +592,15 @@ SkinnedMeshRenderer:
   - {fileID: 716348115782098291}
   - {fileID: 4641755930536774457}
   - {fileID: 3686362128949863169}
+  - {fileID: 8762474891805207595}
+  - {fileID: 2749731665763520275}
   - {fileID: 1302274732161705570}
   - {fileID: 1926044650521290205}
   - {fileID: 6238949809068402061}
   - {fileID: 5410154305727009732}
   - {fileID: 3907613090025924685}
   - {fileID: 5113775934862030493}
+  - {fileID: 1488426798474770721}
   - {fileID: 2757175819222919458}
   - {fileID: 1319101998387430327}
   - {fileID: 7402702613366523560}
@@ -607,8 +610,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 6676241161891024937}
   m_AABB:
-    m_Center: {x: -0.026525855, y: -0.05564332, z: -0.0034553558}
-    m_Extent: {x: 0.6256375, y: 1.2656431, z: 0.6478334}
+    m_Center: {x: -0.026525915, y: -0.05564338, z: -0.0034553856}
+    m_Extent: {x: 0.6256374, y: 1.2656431, z: 0.6478336}
   m_DirtyAABB: 0
 --- !u!1 &8970623557102023354
 GameObject:
@@ -937,9 +940,19 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4537540527756040380, guid: 4362b8dbba2001c4bada6bbfd06c76a6, type: 3}
   m_PrefabInstance: {fileID: 3222027939305642763}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &1488426798474770721 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -5183356063278112214, guid: 4362b8dbba2001c4bada6bbfd06c76a6, type: 3}
+  m_PrefabInstance: {fileID: 3222027939305642763}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1926044650521290205 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -5328780693106409770, guid: 4362b8dbba2001c4bada6bbfd06c76a6, type: 3}
+  m_PrefabInstance: {fileID: 3222027939305642763}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2749731665763520275 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8457774155888585704, guid: 4362b8dbba2001c4bada6bbfd06c76a6, type: 3}
   m_PrefabInstance: {fileID: 3222027939305642763}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &2757175819222919458 stripped
@@ -1000,5 +1013,10 @@ Transform:
 --- !u!4 &7402702613366523560 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5336026243250986403, guid: 4362b8dbba2001c4bada6bbfd06c76a6, type: 3}
+  m_PrefabInstance: {fileID: 3222027939305642763}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &8762474891805207595 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6137387233636153120, guid: 4362b8dbba2001c4bada6bbfd06c76a6, type: 3}
   m_PrefabInstance: {fileID: 3222027939305642763}
   m_PrefabAsset: {fileID: 0}

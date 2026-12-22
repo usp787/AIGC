@@ -85,11 +85,16 @@ Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs
 
 The heroine now starts in the **Heroine sculpt (AI)** look: a skinned, painted mesh generated from her H01 turnaround with Hunyuan3D-2mv and Hunyuan3D-2 on Colab. The [sculpt README](../art/characters/heroine/ai-sculpt/README.md) covers its pipeline, limits and licence. Her moves, collider and saber are the same, because the mesh is skinned to the joints of the original model. **Esc > Hunter** switches to the original **Princess (Phase 3D)** look and back. The game remembers the choice.
 
+- Her ponytail and the back of her capelet are skinned to the `Ponytail`, `Ponytail.Tip` and `Mantle.Back` joints, so HunterPoser's hair and mantle springs swing them as she runs, lunges and dodges.
+- A normal map baked from the full-density shape gives the cloth its folds (`_BumpScale` 0.85).
+- She stops from a run without the right-hand flick. The arm eases from the run swing straight into idle or guard.
+- Her head is repainted from four Gemini views, projected back by 3D position: crisp eyes, brows, nose and lips, and hair-coloured forelocks and side locks instead of the pale patches. The [head repaint README](../art/characters/heroine/ai-sculpt/face/README.md) has the views, prompts, landmarks, projection step and run record.
+
 [HeroineSculpt](Assets/_Project/Editor/HeroineSculpt.cs) installs the look:
 
 - **Tools > AIGC > Heroine > Install Sculpt Look** (`-executeMethod AIGC.Editor.HeroineSculpt.Install`) sets the import settings in `Forest/Heroine/Sculpt/`, writes `HeroineSculpt.mat` and edits the look in `Heroine.prefab` in place. Other objects in the prefab and scene keep their IDs, and a second run changes nothing.
 - `HeroineForest.Install` and `RefreshAssetsOnly` rebuild the prefab and add the sculpt look again whenever `Sculpt/HeroineSculpt.fbx` exists.
-- To replace the sculpt, follow [tools/colab](../tools/colab/README.md#into-the-game): run `rig_ai_heroine.py`, copy its FBX and albedo into `Sculpt/`, then run the installer again.
+- To replace the sculpt, follow [tools/colab](../tools/colab/README.md#into-the-game): run `rig_ai_heroine.py` with `--high`, copy its FBX, albedo and normal map into `Sculpt/`, then run the installer again.
 
 ### Pipeline warmup
 

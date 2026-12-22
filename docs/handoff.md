@@ -1,5 +1,35 @@
 # Development handoff
 
+## Phase 3E heroine sculpt polish — clean stop, normal map, swinging ponytail and capelet, repainted head
+
+**Build: `game/Builds/Phase3E-Stage/AIGC.exe`** (rebuilt with the repainted head), starting in [ForestHeroine](../game/Assets/_Project/Scenes/ForestHeroine.unity). Claude Code was the Unity integrator and releases ownership here. This section supersedes the known limits and next check of the section below. None of it is committed yet.
+
+- **Clean stop.** The user asked to remove the right-hand flick when she stops from a run. [HunterPoser](../game/Assets/_Project/Runtime/Presentation/HunterPoser.cs) drops the flick state, the timer and the extra mantle settle. The arm now eases from the run swing straight into idle or guard. The armed guard keeps its pose without the flick terms.
+- **Normal map.** [rig_ai_heroine.py](../tools/blender/rig_ai_heroine.py) `--high` bakes the full-density `shape_clean.glb` into `HeroineSculpt_Normal.png`: 2048², tangent space, Cycles with OptiX. It runs in about 10 s, and the shapes lie a mean 0.14 mm apart. Tilts over 50 degrees are limited, which affects 0.14 % of the texels at UV seams. [HeroineSculpt](../game/Assets/_Project/Editor/HeroineSculpt.cs) imports the map as a linear normal map and sets `_BumpScale` 0.85. `shape_clean.glb` is now kept in [ai-sculpt](../art/characters/heroine/ai-sculpt/README.md).
+- **Swing bones.** The same script skins the hanging ponytail to `Ponytail` and `Ponytail.Tip`, and the back of the capelet to `Mantle.Back` with at most half weight, because the capelet is fused to the body. The existing HunterPoser springs drive them. Vertices over 5 % weight: 698, 404 and 1,501.
+- **Head repaint (run v1, in the game).** The face was soft and the locks and ears carried pale patches.
+  - [heroine_face_paint.py](../tools/blender/heroine_face_paint.py) `views` rendered front, right, left and back reference views. The user repainted them in Gemini with prompts F1 to F4 from the [face README](../art/characters/heroine/ai-sculpt/face/README.md#prompts). The four JPEGs are kept in `ai-sculpt/face/paint/`.
+  - Gemini redrew rather than edited: larger heads, longer faces, slightly pointed ears, no forelocks and no side locks. A silhouette fit alone reached Dice 0.83 to 0.89 with the features off the mesh's.
+  - `project --landmarks` therefore warps each repaint with a thin-plate spline through 10 to 22 hand-placed points per view ([landmarks_v1.json](../art/characters/heroine/ai-sculpt/face/landmarks_v1.json); median miss 1.6 to 2.7 px, no folds). Hair polygons, traced along the clay views' depth jumps, turn light colours on the mesh's forelocks and side locks into the repaint's hair colour. A gentler weight covers surfaces every view sees at a grazing angle, and colours near the repaint's outline come from further inside.
+  - 484,084 texels repainted, 63,716 marked as hair. The [run record](../art/characters/heroine/ai-sculpt/face/README.md#v1-2026-12-21-in-the-game) has the fit table and what was left as is. A second run rewrites the same albedo byte for byte.
+- **Tests.**
+  - [HeroineAssetTests](../game/Assets/_Project/Tests/EditMode/HeroineAssetTests.cs) now also checks the three swing bones, their vertex counts, the mantle weight cap and the normal map's import and material.
+  - [HeroineEncounterTests](../game/Assets/_Project/Tests/PlayMode/HeroineEncounterTests.cs) replaces the flick checks with a clean-stop check: after she slows, the right shoulder may swing back and forth by less than 8 degrees in 0.5 s.
+  - [HeroineCaptureTests](../game/Assets/_Project/Tests/PlayMode/HeroineCaptureTests.cs) writes `02b_stop_settle_sheet.png` in place of the flick sheet.
+- **Verification**
+  - Edit Mode, 85 of 85 (`game/Logs/NormalEditMode.xml`).
+  - Play Mode, 54 passed with 12 explicit captures skipped (`NormalPlayMode.xml`).
+  - Heroine captures and encounter tests, 7 of 7 (`NormalHeroinePlay.xml`). The stop sheet settles without a flick. The run sheet shows the ponytail and capelet back trailing, and the close-up shows capelet folds with no seam sparkle.
+  - Failure case: with the old HunterPoser, the clean-stop test fails with 142.4 degrees of back-and-forth (`FlickNegative.xml`).
+  - Installer: two runs in a row leave the prefab and material byte-identical.
+  - Build passed (`BuildNormal.log`). It needs a graphics device: with `-nographics`, URP's SSAO compute kernel is missing and `ProjectChecks` throws.
+  - Benchmark, RTX 4060 Laptop, Direct3D 12, 1080p window: 59.9 FPS, p95 16.76 ms, max 17.42 ms, 0 frames over 20 ms (`NormalBenchmark.txt`).
+  - Re-serialized URP and project settings were restored.
+  - After the head repaint: installer twice (prefab and material byte-identical), Edit Mode 85 of 85 (`FaceEditMode.xml`), heroine captures and encounter tests 7 of 7 (`FaceHeroinePlay.xml`), build passed (`FaceBuild.log`), settings restored again. The close-up shows the new face under the forest light. The benchmark was not rerun, because only the albedo's pixels changed (same size and format).
+- **Known limits.** The capelet stays short and fused, so only its back lifts. A ponytail swing stretches the hair where it meets the crown. The tunic's hip panels stretch in a deep lunge. The repaint's pointed ears stay. From behind, the locks beside the neck still show some skin colour, and in the forest light the jaw's underside reads dark.
+- **Untested.** The user's playtest of the stop, the swings, the shading and the new face; a physical gamepad; native fullscreen.
+- **Next check.** The user plays the build and judges the face. If a view needs another try, rerun its prompt, add or move landmarks in a new `landmarks_v2.json`, project again and record run v2.
+
 ## Phase 3E heroine sculpt — AI-generated, skinned heroine look (ready for user playtest)
 
 **Build: `game/Builds/Phase3E-Stage/AIGC.exe`** (rebuilt), starting in [ForestHeroine](../game/Assets/_Project/Scenes/ForestHeroine.unity). The heroine starts in the new **Heroine sculpt (AI)** look. **Esc > Hunter** switches to the original **Princess (Phase 3D)** look. Claude Code was the Unity integrator and releases ownership here.
