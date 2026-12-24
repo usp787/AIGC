@@ -4,7 +4,8 @@ using UnityEngine;
 namespace AIGC
 {
     /// <summary>
-    /// Presentation for a Health: hit flash, tint, blink, a world-space health bar and a defeat squash.
+    /// Presentation for a Health: hit flash, tint, blink, a rattle while a strike holds it, a world-space health bar and
+    /// a defeat squash.
     /// Renderers under the visual root are recoloured with a property block, so materials stay shared.
     /// </summary>
     [RequireComponent(typeof(Health))]
@@ -24,6 +25,8 @@ namespace AIGC
         [SerializeField, Min(0)] private float flashSeconds = 0.08f;
         [SerializeField] private Color defeatColor = new(0.22f, 0.24f, 0.28f);
         [SerializeField, Min(0.01f)] private float defeatSquashSeconds = 0.25f;
+        /// <summary>Rattles per second, and metres to each side per second of freeze.</summary>
+        private const float RattleRate = 30f, RattleWidth = 0.32f;
 
         private Health health;
         private Renderer[] renderers;
@@ -37,6 +40,8 @@ namespace AIGC
         private bool hidden;
         private float flashUntil = float.NegativeInfinity;
         private float defeatedAt = float.NegativeInfinity;
+        private Vector3 rest;
+        private float rattle;
 
         /// <summary>Colour set by the owner each frame, e.g. an attack telegraph. Null keeps the material colour.</summary>
         public Color? Tint { get; set; }
@@ -52,8 +57,10 @@ namespace AIGC
                 if (r != null)
                     tintTargets.Add(r);
             }
+            if (VisualRoot != null)
+                rest = VisualRoot.localPosition;
             block = new MaterialPropertyBlock();
-            health.Damaged += _ => { flashUntil = Time.time + flashSeconds; UpdateBar(); };
+            health.Damaged += hit => { flashUntil = Time.time + flashSeconds; rattle = hit.Freeze * RattleWidth; UpdateBar(); };
             health.Died += () => defeatedAt = Time.time;
             health.Restored += OnRestored;
             UpdateBar();
@@ -117,6 +124,18 @@ namespace AIGC
                     blinked.Clear();
             }
 
+            if (rattle > 0f && VisualRoot != null)
+            {
+                // Only the visual shakes. The body and its hurtbox stand still.
+                bool stuck = health.Frozen;
+                float side = Mathf.Repeat(Time.time * RattleRate, 1f) < 0.5f ? rattle : -rattle;
+                VisualRoot.localPosition = stuck ? rest + new Vector3(side, 0f, 0f) : rest;
+                if (!stuck)
+                    rattle = 0f;
+            }
+
+            if (health.Dead && health.Frozen)
+                defeatedAt = Time.time;
             if (health.Dead && VisualRoot != null)
             {
                 float t = Mathf.Clamp01((Time.time - defeatedAt) / defeatSquashSeconds);

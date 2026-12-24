@@ -40,6 +40,12 @@ namespace AIGC.Editor
         /// <summary>Materials of the original saber and scabbard that get an illustrated version, by name.</summary>
         private static readonly string[] PropMaterials = { "HeroineMetal", "HeroineClothLeather" };
 
+        /// <summary>
+        /// Multiplied with her colours while a dodge makes her invulnerable. The tint of the hunter turns red cloth and skin
+        /// green, so hers is much paler: a cool flash over the same colours.
+        /// </summary>
+        private static readonly Color DodgeTint = new(0.76f, 0.93f, 1f);
+
         /// <summary>The mesh UV channel that holds the smoothed normals, TEXCOORD3 in the shaders.</summary>
         public const int SmoothNormalChannel = 3;
 
@@ -58,6 +64,9 @@ namespace AIGC.Editor
             {
                 AddLook(root.transform.Find("Visual")
                     ?? throw new InvalidOperationException($"{HeroineForest.PrefabPath} has no Visual child."));
+                var combat = new SerializedObject(root.GetComponent<PlayerCombat>());
+                combat.FindProperty("dodgeTint").colorValue = DodgeTint;
+                combat.ApplyModifiedPropertiesWithoutUndo();
                 PrefabUtility.SaveAsPrefabAsset(root, HeroineForest.PrefabPath);
             }
             finally

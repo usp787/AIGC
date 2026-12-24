@@ -264,6 +264,7 @@ namespace AIGC.Tests
             archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
             var strike = Object.FindAnyObjectByType<StrikeLight>();
             Assert.IsNotNull(strike);
+            strike.enabled = true;
 
             // Three strikes into the blade goblin, so the landed hits pulse too. A hit on the heroine would cancel the
             // chain even when she is immortal, so the goblin holds still.

@@ -35,6 +35,12 @@ namespace AIGC.Editor
         public const string WarmupFolder = Root + "/Warmup";
         public const string BuildPath = "Builds/Phase3E-Stage/AIGC.exe";
         public const string TraceBuildPath = "Builds/Phase3E-Stage-Trace/AIGC.exe";
+        /// <summary>
+        /// Off on trial since 2026-12-23: the light of the blade left a patch on the road that looked like a reflection of
+        /// the weapon. To bring it back, set this to true and install the lighting, or enable the Strike Light component of
+        /// Stage lighting/Strike light in ForestHeroine.
+        /// </summary>
+        public static readonly bool StrikeLightOn = false;
         const float Lip = AstraForest.LedgeLip, Top = AstraForest.LedgeTop;
         // ForestEncounterTests' feet-line projection allows front foliage up to about 0.44 above the road and 0.22 above
         // the ledge at these depths. Keep a margin, so a landing foot is never hidden.
@@ -109,7 +115,9 @@ namespace AIGC.Editor
             var strike = Lamp(root, "Strike light", LightType.Point, new Color(1f, 0.85f, 0.62f), 0f, 4.5f,
                 AdditionalLightsTier.Low, SoftShadowQuality.Medium);
             strike.shadows = LightShadows.None;
-            strike.gameObject.AddComponent<StrikeLight>().Player = room.Player;
+            var blade = strike.gameObject.AddComponent<StrikeLight>();
+            blade.Player = room.Player;
+            blade.enabled = StrikeLightOn;
             added.Add(strike.gameObject);
 
             var volume = new GameObject("Stage volume", typeof(Volume)).GetComponent<Volume>();

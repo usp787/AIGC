@@ -29,6 +29,8 @@ namespace AIGC
         private float dashVelocity;
         private float dashRemaining;
         private bool dashing;
+        private bool held;
+        private Vector2 heldVelocity;
 
         public bool Grounded { get; private set; }
         /// <summary>Horizontal move input sampled this frame, from -1 to 1.</summary>
@@ -62,6 +64,8 @@ namespace AIGC
 
         private void FixedUpdate()
         {
+            if (held)
+                return;
             var velocity = body.linearVelocity;
             // Ignore the previous contact on the first frame of ascent.
             Grounded = velocity.y <= 0.01f && capsule.IsTouching(groundFilter);
@@ -107,9 +111,32 @@ namespace AIGC
             Visual.localRotation = Quaternion.Euler(0f, Facing < 0 ? 180f : 0f, 0f);
         }
 
+        /// <summary>
+        /// Stops the body where it is and later lets it go on at the same speed. A jump press waits meanwhile. A dash, a
+        /// knock or a warp ends the hold.
+        /// </summary>
+        public void Hold(bool on)
+        {
+            if (held == on)
+                return;
+            if (on)
+            {
+                heldVelocity = body.linearVelocity;
+                body.linearVelocity = Vector2.zero;
+                body.gravityScale = 0f;
+            }
+            else
+            {
+                body.linearVelocity = heldVelocity;
+                body.gravityScale = dashing ? 0f : gravityScale;
+            }
+            held = on;
+        }
+
         /// <summary>Moves horizontally at a fixed speed for the given time with gravity suspended.</summary>
         public void Dash(float velocityX, float seconds)
         {
+            Hold(false);
             dashing = true;
             dashVelocity = velocityX;
             dashRemaining = seconds;
@@ -120,6 +147,7 @@ namespace AIGC
         /// <summary>Replaces the current velocity and ends any dash.</summary>
         public void Knock(Vector2 velocity)
         {
+            Hold(false);
             StopDash();
             body.linearVelocity = velocity;
         }
@@ -129,6 +157,7 @@ namespace AIGC
         {
             var target = new Vector3(position.x, position.y, 0f);
             Vector3 delta = target - transform.position;
+            Hold(false);
             body.linearVelocity = Vector2.zero;
             body.position = position;
             // Cinemachine reads the render transform before the next physics step.

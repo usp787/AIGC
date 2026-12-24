@@ -139,6 +139,8 @@ namespace AIGC.Tests
                 Assert.AreEqual(LightShadows.Soft, fire.shadows);
                 Assert.IsNotNull(fire.GetComponent<FireFlicker>());
                 Assert.IsNotNull(strike.Player, "The strike light follows the room's player");
+                Assert.IsFalse(strike.enabled, "Off on trial: its patch on the road looked like a reflection of the weapon");
+                Assert.AreEqual(0f, strike.GetComponent<Light>().intensity, "The lamp itself is dark without the component");
                 Assert.AreEqual(0, Tier(fire), "Low tier");
                 Assert.AreEqual(0, Tier(strike.GetComponent<Light>()), "Low tier");
 

@@ -662,6 +662,93 @@ namespace AIGC.Tests
             Save(air.Finish(), "17_dodge_jump");
         }
 
+        /// <summary>
+        /// The motion pass, frame by frame: the run, the cape fling, the dodge step from a stand and into a run, and the
+        /// three strikes on the goblin. Writes to game/Recordings/Phase3G-Motion/.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Capture5RunFlingDodgeAndHits([Values(1, -1)] int facing)
+        {
+            folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Recordings", "Phase3G-Motion"));
+            Directory.CreateDirectory(folder);
+            string tag = facing > 0 ? "" : "_left";
+            Assert.IsTrue(HunterLook.Instance.Select("Illustrated (AI)", false));
+            player.Health.Immortal = true;
+            archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
+
+            // The strikes first, while the goblin lives. It holds still, so that all three land.
+            blade.enabled = false;
+            yield return Stand(blade.transform.position.x - 1.35f * facing, facing);
+            for (int strike = 0; strike < 3; strike++)
+            {
+                var hits = new Sheet(6, 3, 420, 380);
+                Send(Press.Attack);
+                for (int i = 0; !hits.Full; i++)
+                {
+                    yield return null;
+                    if (i == 0)
+                        Send(null);
+                    if (i > 0)
+                        hits.Add(Grab(), HeroineCenter() + Vector2.right * 60f * facing);
+                    if (player.Frozen && !hits.Full && i > 0 && player.Chain.Index == strike)
+                        SaveClose($"4{strike}_contact{tag}", facing, body.position + new Vector2(0.5f * facing, 0.15f));
+                    // The next strike is asked for by hand, so each sheet shows one whole strike.
+                }
+                Save(hits.Finish(), $"4{strike}_strike{tag}");
+                yield return ForestRig.Until(() => player.Chain.Idle || player.Chain.Phase == StrikePhase.Recovery, 1f, "Strike stalled");
+            }
+            blade.Health.TryDamage(new HitInfo(blade.Health.Max, Vector2.zero));
+            yield return ForestRig.Until(() => poser.HeroineWeaponState == HunterPoser.WeaponState.Sheathed, 6f, "Did not sheathe");
+
+            yield return Stand(facing > 0 ? 9f : 21f, facing);
+            Send(null, facing);
+            var run = new Sheet(6, 4, 420, 380);
+            for (int i = 0; i < 62; i++)
+            {
+                yield return null;
+                if (i >= 38)
+                    run.Add(Grab(), HeroineCenter());
+                if (i is 44 or 49 or 54)
+                    SaveClose($"0{i - 40}_run_close{tag}", facing);
+            }
+            Save(run.Finish(), $"01_run{tag}");
+            Send(null);
+            var fling = new Sheet(6, 4, 420, 380);
+            for (int i = 0; i < 72; i++)
+            {
+                yield return null;
+                if (i % 3 == 0)
+                    fling.Add(Grab(), HeroineCenter());
+                if (i is 16 or 21 or 27 or 34)
+                    SaveClose($"1{i / 6}_fling_close{tag}", facing);
+            }
+            Save(fling.Finish(), $"10_fling{tag}");
+
+            yield return Stand(facing > 0 ? 9f : 21f, facing);
+            foreach (bool on in new[] { false, true })
+            {
+                if (on)
+                {
+                    yield return Stand(facing > 0 ? 7f : 23f, facing);
+                    Send(null, facing);
+                    yield return new WaitForSeconds(0.6f);
+                }
+                Send(Press.Dodge, facing);
+                var dodge = new Sheet(6, 5, 520, 380);
+                for (int i = 0; i < 30; i++)
+                {
+                    yield return null;
+                    if (i == 0)
+                        Send(null, on ? facing : 0);
+                    dodge.Add(Grab(), HeroineCenter());
+                    if (i is 6 or 13 or 16)
+                        SaveClose($"{(on ? 3 : 2)}{i / 3}_dodge_close{tag}", facing);
+                }
+                Save(dodge.Finish(), $"{(on ? "30_dodge_run" : "20_dodge")}{tag}");
+                Send(null);
+            }
+        }
+
         private IEnumerator Stand(float x, int facing)
         {
             motor.Warp(new Vector2(x, body.position.y));

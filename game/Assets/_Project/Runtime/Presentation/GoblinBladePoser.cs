@@ -15,6 +15,7 @@ namespace AIGC
 
         private Pursuer pursuer;
         private Rigidbody2D body;
+        private Vector2 velocity;
         private Pursuer.State lastState = (Pursuer.State)(-1);
 
         public Transform CleaverTip { get; private set; }
@@ -26,6 +27,7 @@ namespace AIGC
         {
             base.Awake();
             pursuer = GetComponentInParent<Pursuer>();
+            FlinchWith(pursuer.GetComponent<Health>(), () => pursuer.Facing);
             body = pursuer.GetComponent<Rigidbody2D>();
             CleaverTip = Find("Cleaver.Tip");
             if (Trail != null)
@@ -39,13 +41,16 @@ namespace AIGC
 
         private void LateUpdate()
         {
-            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
+            // A strike that lands stops the goblin for a moment, so its pose stands still with it.
+            bool frozen = pursuer.Health.Frozen;
+            float dt = frozen ? 1e-4f : Mathf.Max(Time.deltaTime, 1e-4f);
             ApplyFacing(pursuer.Facing);
-            Vector2 velocity = body.linearVelocity;
+            if (!frozen)
+                velocity = body.linearVelocity;
             float speed = Mathf.Abs(velocity.x);
             float forward = velocity.x * pursuer.Facing;
             var state = pursuer.Current;
-            float t = pursuer.StateTime + SincePhysics;
+            float t = pursuer.StateTime + (frozen ? 0f : SincePhysics);
             if (state != lastState)
             {
                 Retarget(state switch { Pursuer.State.Swing => 0.02f, Pursuer.State.Windup => 0.05f, _ => 0.1f });
@@ -91,7 +96,7 @@ namespace AIGC
                     target = loco;
                     break;
             }
-            var pose = Blend(target, dt);
+            var pose = Rocked(Blend(target, dt), dt);
             Apply(pose);
             float drag = 16f * Mathf.Clamp01(speed / 3.4f) * (forward >= 0f ? 1f : -0.4f);
             SwingFlaps(pose.HipBend, drag, dt);

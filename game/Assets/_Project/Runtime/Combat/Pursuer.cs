@@ -41,6 +41,9 @@ namespace AIGC
         private Health health;
         private CombatFeedback feedback;
         private Transform target;
+        private float gravityScale;
+        private bool held;
+        private Vector2 heldVelocity;
 
         public event Action<State> StateChanged;
         public State Current { get; private set; }
@@ -56,6 +59,7 @@ namespace AIGC
             body = GetComponent<Rigidbody2D>();
             health = GetComponent<Health>();
             feedback = GetComponent<CombatFeedback>();
+            gravityScale = body.gravityScale;
             health.Damaged += OnDamaged;
             health.Died += () => Enter(State.Defeated);
             Face(Facing);
@@ -70,6 +74,9 @@ namespace AIGC
 
         private void FixedUpdate()
         {
+            Hold(health.Frozen);
+            if (held)
+                return;
             float dt = Time.fixedDeltaTime;
             StateTime += dt;
             float desired = 0f;
@@ -119,15 +126,29 @@ namespace AIGC
             body.linearVelocity = velocity;
         }
 
+        /// <summary>Stands still while a strike is in it, then moves on with the velocity the strike gave it.</summary>
+        private void Hold(bool on)
+        {
+            if (held == on)
+                return;
+            held = on;
+            if (on)
+                heldVelocity = body.linearVelocity;
+            body.linearVelocity = on ? Vector2.zero : heldVelocity;
+            body.gravityScale = on ? 0f : gravityScale;
+        }
+
         private void OnDamaged(HitInfo hit)
         {
             if (Current == State.Defeated)
                 return;
+            Hold(false);
             var velocity = body.linearVelocity;
             velocity.x = hit.Knockback.x;
             if (hit.Staggers)
                 velocity.y = hit.Knockback.y;
             body.linearVelocity = velocity;
+            Hold(health.Frozen);
             if (hit.Staggers && !health.Dead)
                 Enter(State.Stagger);
         }
@@ -139,7 +160,11 @@ namespace AIGC
             if (state == State.Swing)
                 struck.Clear();
             if (state == State.Defeated)
+            {
+                Hold(false);
                 body.linearVelocity = new Vector2(0f, Mathf.Min(0f, body.linearVelocity.y));
+                Hold(health.Frozen);
+            }
             StateChanged?.Invoke(state);
         }
 

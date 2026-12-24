@@ -41,6 +41,23 @@ namespace AIGC.Tests
         }
 
         [Test]
+        public void TheWeaponCrossesAroundTheStartOfTheActiveTime()
+        {
+            foreach (var strike in PlayerCombat.DefaultStrikes())
+            {
+                Assert.AreEqual(0f, strike.Crossed(strike.Startup - StrikeSpec.Snap), 1e-4f, "Still wound up");
+                Assert.AreEqual(1f, strike.Crossed(strike.Startup + StrikeSpec.Snap), 1e-4f, "On the target one physics step after the hit");
+                Assert.AreEqual(0f, strike.RunOn(strike.Startup + StrikeSpec.Snap), 1e-4f);
+                Assert.AreEqual(1f, strike.RunOn(strike.ActiveEnd), 1e-4f);
+                for (float t = 0.005f; t < strike.Duration; t += 0.005f)
+                {
+                    Assert.GreaterOrEqual(strike.Crossed(t), strike.Crossed(t - 0.005f));
+                    Assert.GreaterOrEqual(strike.RunOn(t), strike.RunOn(t - 0.005f));
+                }
+            }
+        }
+
+        [Test]
         public void OnePressQueuesOneFollowUp()
         {
             chain.Press();

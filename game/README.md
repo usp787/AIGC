@@ -53,6 +53,10 @@ Tune these in the inspector. Hit detection uses Physics2D box queries in `FixedU
 - **Taking hits** — The courier has 5 health. A hit causes 0.22 s of stun with knockback, then 0.6 s of blinking invulnerability.
 - **Enemies** — The [prefabs](Assets/_Project/Prefabs) hold the values. Pursuer: 6 health, 0.5 s windup, 1 damage, 0.6 s recovery. Sentry: 4 health, 0.75 s aim, 1.25 s cooldown, 7 units/s shots. Player and enemy bodies pass through each other. Damage comes only from swings and shots.
 
+### Hit stop
+
+A strike that lands stops the courier and the target together, for 60 ms on hits one and two and 120 ms on the finisher (`strikeFreeze` and `finisherFreeze` on PlayerCombat; 0 turns it off). The combo clock, movement, knockback and poses wait. The game clock, other enemies and shots go on. Presses still count, a dodge breaks out, and being hit ends the stop. A jump keeps its speed. A miss does not stop. Damage and the windows above are unchanged, but a hit makes the chain longer by the stop.
+
 ### Combat room regeneration
 
 For normal work, open the saved scenes, run Test Runner or use **Tools > AIGC > Build Windows Player**. [WindowsBuild](Assets/_Project/Editor/WindowsBuild.cs) reads the enabled scenes without regenerating them.
@@ -71,15 +75,28 @@ Only run a deliberate reset after preserving affected work and coordinating with
 
 ## Play Phase3E-Stage
 
-Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in [ForestHeroine](Assets/_Project/Scenes/ForestHeroine.unity) with two stage passes, the heroine in her [illustrated look](#illustrated-look) and two [illustrated goblins](#illustrated-goblins). The [controls](#play-combatroom), the [forest fight](#play-forestencounter) and the heroine's moves are unchanged.
+Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in [ForestHeroine](Assets/_Project/Scenes/ForestHeroine.unity) with two stage passes, the heroine in her [illustrated look](#illustrated-look) and two [illustrated goblins](#illustrated-goblins). The [controls](#play-combatroom) and the [forest fight](#play-forestencounter) are unchanged. Her run, stop, dodge and strikes [look different](#heroine-moves), and hits have a short [stop](#hit-stop).
 
 - **Edge grass** — overlapping clumps of moss, fern and ivy break up the straight lines at the front and back of the road and the ledge. The lower rows hang over the cut faces. They stay under the feet line and have no colliders.
-- **Lighting** — an [Octopath-style pass](../docs/rendering-study.md#octopath-traveler--scale-light-and-pixel-animation). The five moonlight pools brighten and cast soft shadows while the moon dims a little. Light shafts with slow dust stand behind the road. A campfire sits at the start of the road, outside the cleaver goblin's patrol. During strikes the blade carries a small cool light. The finisher's light is warm white and casts shadows, so it stays distinct from the orange windup. A stage volume adds bloom, split toning and depth of field on the painted distance only.
+- **Lighting** — an [Octopath-style pass](../docs/rendering-study.md#octopath-traveler--scale-light-and-pixel-animation). The five moonlight pools brighten and cast soft shadows while the moon dims a little. Light shafts with slow dust stand behind the road. A campfire sits at the start of the road, outside the cleaver goblin's patrol. A stage volume adds bloom, split toning and depth of field on the painted distance only.
+- **No light from the blade** — The small light that the saber cast on the road during strikes is off, because it looked like a strange reflection. To bring it back, set `StrikeLightOn` in [ForestStage](Assets/_Project/Editor/ForestStage.cs) to true and run `InstallLighting`, or enable the `StrikeLight` component on `Scenery/Stage lighting/Strike light`.
 - **Compare** — **Esc > Lighting** switches between the stage pass and the original lights and keeps the menu open. The choice lasts until the game quits, including retries. Launch with `-stage-lighting off` to start with the original lights. The grass stays in both.
 
 **Tools > AIGC > Stage > Install stage passes** (`-executeMethod AIGC.Editor.ForestStage.Install`) replaces only the `Scenery/Stage edge grass` and `Scenery/Stage lighting` groups of ForestHeroine and the assets in [Forest/Stage/Generated](Assets/_Project/Forest/Stage/Generated). Authored objects, the Astra group, other scenes and the build list stay as they are. A second run rewrites identical assets and recreates the two groups. `InstallEdgeGrass` and `InstallLighting` run one pass each. The clump atlas comes from `tools/pipeline/build_edge_tufts.py` (see its header). **Tools > AIGC > Stage > Build Windows player** builds `Builds/Phase3E-Stage/AIGC.exe`.
 
 `-testFilter AIGC.Tests.StageCaptureTests` writes each view with the original look, with the grass only and with the full pass to `Recordings/Phase3E-Stage/`, with a strike sheet and close-ups. To measure the pass, run the forest benchmark twice, with and without `-stage-lighting off`. Add `-benchmark-uncapped` to lift the 60 FPS cap for the run, so that the average frame time shows the cost. Each report lists the frames over 25 ms in the whole run, warm-up included, with the events around them.
+
+### Heroine moves
+
+All of this is presentation in [HunterPoser](Assets/_Project/Runtime/Presentation/HunterPoser.cs). Speeds, distances, hit windows and invulnerability are the same as before. The constants named here are at the top of that file.
+
+- **Run** — The speed is still 7.2 units/s. She now takes about 3.5 steps a second and covers about 2 units with each. `RunCadence` and `WalkCadence` count strides, which are two steps.
+- **Cape fling** — When she stops after at least 0.7 s of running, with the saber sheathed, her right hand gathers the mantle and throws it back. It takes 0.85 s (`FlingSeconds`) and never holds her up: any move or attack takes over at once. Only the illustrated look has it.
+- **Dodge** — One long step forward. The right knee drives ahead and the left foot pushes off behind. The right foot lands as the dash ends, stays planted while her weight moves over it, and a small second step brings it back into her guard. If she keeps running, the planted foot is the first of the next stride. `DodgeStep` is how far ahead of her hips the foot lands.
+- **Strikes** — Each has a wind-up, a contact, an overshoot and a settle. The blade crosses in the two or three frames around the start of the hit window (`StrikeSpec.Snap` in [ComboChain](Assets/_Project/Runtime/Combat/ComboChain.cs)), so the hit stop holds the strongest pose. The other hunters use the same strikes.
+- **What a hit shows** — A crescent smear behind the blade, a spark at the point of contact ([ImpactBurst](Assets/_Project/Runtime/Presentation/ImpactBurst.cs)), and a target that shakes and is knocked back out of its pose. The shake is `RattleWidth` in [CombatFeedback](Assets/_Project/Runtime/Combat/CombatFeedback.cs).
+
+`-testFilter AIGC.Tests.HeroineCaptureTests.Capture5RunFlingDodgeAndHits` writes contact sheets and close-ups of all of these, facing both ways, to `Recordings/Phase3G-Motion/`.
 
 ### Heroine sculpt look
 
@@ -87,7 +104,7 @@ Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs
 
 - Her ponytail and the back of her capelet are skinned to the `Ponytail`, `Ponytail.Tip` and `Mantle.Back` joints, so HunterPoser's hair and mantle springs swing them as she runs, lunges and dodges.
 - A normal map baked from the full-density shape gives the cloth its folds (`_BumpScale` 0.85).
-- She stops from a run without the right-hand flick. The arm eases from the run swing straight into idle or guard.
+- She stops from a run without a flourish. The arm eases from the run swing straight into idle or guard. Only the illustrated look, with its long mantle, has the [cape fling](#heroine-moves).
 - Her head is repainted from four Gemini views, projected back by 3D position: crisp eyes, brows, nose and lips, and hair-coloured forelocks and side locks instead of the pale patches. The [head repaint README](../art/characters/heroine/ai-sculpt/face/README.md) has the views, prompts, landmarks, projection step and run record.
 
 [HeroineSculpt](Assets/_Project/Editor/HeroineSculpt.cs) installs the look:
@@ -102,8 +119,9 @@ The heroine starts in **Illustrated (AI)**: the sculpt's body drawn after [plate
 
 - **Colours** — [HeroineIllustrated.shader](Assets/_Project/Forest/Heroine/Illustrated/HeroineIllustrated.shader) chooses between two painted maps, one for light and one for shadow. The key and rim light belong to her and turn with her. The room's lamps add a share on top (`_RoomLight`).
 - **Clean shadow edges** — The import of the body stores the normals of a smoothed copy in a spare UV channel. The shader uses those, so small bumps in the generated mesh do not break up the shadows.
+- **Rim light** — The alpha of the light map says how much rim light a surface takes. It is 0 on the mantle, where the rim showed as a pale patch.
 - **Ink line** — [HeroineInk.shader](Assets/_Project/Forest/Heroine/Illustrated/HeroineInk.shader) is a second material on the same renderer. `_Width` is in pixels at 1080p.
-- **Mantle and ponytail** — [dress_heroine.py](../tools/blender/dress_heroine.py) cuts off the fused ponytail, drapes a mantle with a striped lining over the capelet, adds the new ponytail and gives each its own five joints. [SwingChain](Assets/_Project/Runtime/Presentation/SwingChain.cs) swings them from gravity, her speed and the finisher's gust. The swing is presentation only and looks the same at any frame rate.
+- **Mantle and ponytail** — [dress_heroine.py](../tools/blender/dress_heroine.py) cuts off the fused ponytail, drapes a mantle with a striped lining over the capelet, adds the new ponytail and gives each its own five joints. The mantle is the same on both sides, and so is everything she wears below the collar: the script mirrors the right half of the sculpt below the collar onto the left. Her head keeps its own two sides. [SwingChain](Assets/_Project/Runtime/Presentation/SwingChain.cs) swings them from gravity, her speed and the finisher's gust. The swing is presentation only and looks the same at any frame rate.
 
 **To tune**
 

@@ -10,12 +10,15 @@ namespace AIGC
         public readonly int Damage;
         public readonly Vector2 Knockback;
         public readonly bool Staggers;
+        /// <summary>Seconds the target stands still on contact before the knockback moves it. See <see cref="Health.Freeze"/>.</summary>
+        public readonly float Freeze;
 
-        public HitInfo(int damage, Vector2 knockback, bool staggers = false)
+        public HitInfo(int damage, Vector2 knockback, bool staggers = false, float freeze = 0f)
         {
             Damage = damage;
             Knockback = knockback;
             Staggers = staggers;
+            Freeze = freeze;
         }
     }
 
@@ -49,6 +52,19 @@ namespace AIGC
         public float InvulnerableUntil { get; private set; } = float.NegativeInfinity;
         public bool Invulnerable => Time.fixedTime + Tolerance < InvulnerableUntil;
 
+        private float frozenUntil = float.NegativeInfinity;
+
+        /// <summary>
+        /// True during the short stop on contact of a strike. Whoever owns this Health keeps its state timers, motion and
+        /// pose still meanwhile. The rest of the game runs on, so input, pausing and other enemies are not affected.
+        /// </summary>
+        public bool Frozen => Time.fixedTime + Tolerance < frozenUntil;
+
+        /// <summary>Stops the owner for the given seconds, counted from the current physics step.</summary>
+        public void Freeze(float seconds) => frozenUntil = Mathf.Max(frozenUntil, Time.fixedTime + seconds);
+
+        public void Thaw() => frozenUntil = float.NegativeInfinity;
+
         /// <summary>Ignores hits for the given seconds, counted from the current physics step.</summary>
         public void Shield(float seconds) => InvulnerableUntil = Mathf.Max(InvulnerableUntil, Time.fixedTime + seconds);
 
@@ -61,6 +77,8 @@ namespace AIGC
             LastHit = hit;
             if (hitGrace > 0f)
                 Shield(hitGrace);
+            if (hit.Freeze > 0f)
+                Freeze(hit.Freeze);
             Damaged?.Invoke(hit);
             if (Dead)
                 Died?.Invoke();
@@ -71,6 +89,7 @@ namespace AIGC
         {
             Current = max;
             InvulnerableUntil = float.NegativeInfinity;
+            Thaw();
             Restored?.Invoke();
         }
     }

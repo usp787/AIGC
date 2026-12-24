@@ -46,18 +46,23 @@ def toon(name, lit_path, shade_path):
         links.new(b, m.inputs[7]) if hasattr(b, "is_output") else setattr(m.inputs[7], "default_value", (*b, 1))
         return m.outputs[2]
 
-    maps = []
+    maps, shares = [], []
     for path in (lit_path, shade_path):
         image = node("ShaderNodeTexImage")
         image.image = bpy.data.images.load(path, check_existing=True)
+        image.image.alpha_mode = "CHANNEL_PACKED"   # the share of the rim light, not transparency
         maps.append(image.outputs[0])
+        shares.append(image.outputs[1])
     colour = mix(ramp(dot((0.62, -0.62, 0.62)), 0.18, 0.30), maps[1], maps[0])
     weight = node("ShaderNodeLayerWeight")
     weight.inputs["Blend"].default_value = 0.5
     edge = node("ShaderNodeMath", operation="MULTIPLY")
     links.new(ramp(weight.outputs["Facing"], 0.42, 0.67), edge.inputs[0])
     links.new(ramp(dot((-0.8, 0.15, 0.6)), 0.10, 0.35), edge.inputs[1])
-    colour = mix(edge.outputs[0], colour, (0.11, 0.17, 0.24), "ADD")
+    share = node("ShaderNodeMath", operation="MULTIPLY")
+    links.new(edge.outputs[0], share.inputs[0])
+    links.new(shares[0], share.inputs[1])
+    colour = mix(share.outputs[0], colour, (0.11, 0.17, 0.24), "ADD")
     emission = node("ShaderNodeEmission")
     links.new(colour, emission.inputs["Color"])
     links.new(emission.outputs[0], node("ShaderNodeOutputMaterial").inputs["Surface"])

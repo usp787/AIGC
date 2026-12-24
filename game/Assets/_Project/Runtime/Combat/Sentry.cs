@@ -89,6 +89,9 @@ namespace AIGC
 
         private void FixedUpdate()
         {
+            // A strike that lands stops it for a moment. The knockback starts afterwards.
+            if (health.Frozen)
+                return;
             StateTime += Time.fixedDeltaTime;
             switch (Current)
             {

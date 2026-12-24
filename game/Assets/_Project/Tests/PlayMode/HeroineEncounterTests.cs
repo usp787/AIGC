@@ -45,6 +45,17 @@ namespace AIGC.Tests
 #endif
 
     /// <summary>
+    /// Runs after the posers. A coroutine sees the body of this frame with the pose of the last one, which is off by the
+    /// distance of a frame.
+    /// </summary>
+    [DefaultExecutionOrder(1000)]
+    public sealed class AfterPose : MonoBehaviour
+    {
+        public Action Do;
+        private void LateUpdate() => Do?.Invoke();
+    }
+
+    /// <summary>
     /// End-to-end Play Mode verification for ForestHeroine.unity: clean startup and legacy saved-look resilience,
     /// planted locomotion, a clean stop, high ponytail & dual-face mantle physics, Plate C third-hit lunge,
     /// dodge, hurt, defeat, retry, clearing both goblins, exit lantern, pause/resume and Tab room return.
@@ -253,6 +264,7 @@ namespace AIGC.Tests
 
             Send(null);
             yield return ForestRig.Until(() => Mathf.Abs(body.linearVelocity.x) < 0.1f, 0.6f, "Did not stop");
+            yield return ForestRig.Until(() => !poser.Flinging, 1.2f, "The cape fling did not end");
             yield return new WaitForSeconds(1.3f);
             Assert.That(mantle[end], Is.InRange(-20f, 8f), "The mantle hangs again");
             Assert.That(hair[end], Is.InRange(-20f, 12f), "The ponytail hangs again");
@@ -458,18 +470,23 @@ namespace AIGC.Tests
             float tailRest = Mathf.DeltaAngle(0f, poser.Ponytail.localEulerAngles.z);
 
             var drifts = new List<float>();
-            Vector3 lastR = poser.RightBoot.position, lastL = poser.LeftBoot.position;
+            Vector3 lastR = poser.RightBall, lastL = poser.LeftBall;
             bool plantedR = false, plantedL = false;
+            int steps = 0;
+            const int frames = 60;
             float maxZ = 0f;
 
             float minShoulderR = float.PositiveInfinity, maxShoulderR = float.NegativeInfinity;
             // Unarmed run right at full speed.
             Send(null, 1);
             yield return ForestRig.Until(() => Mathf.Abs(body.linearVelocity.x) >= motor.RunSpeed - 0.01f, 0.5f, "No full speed");
-            for (int f = 0; f < 50; f++)
+            for (int f = 0; f < frames; f++)
             {
                 yield return null;
-                Vector3 r = poser.RightBoot.position, l = poser.LeftBoot.position;
+                Assert.AreEqual(motor.RunSpeed, body.linearVelocity.x, 0.01f, "The run keeps its speed");
+                Vector3 r = poser.RightBall, l = poser.LeftBall;
+                if (f > 0 && ((!plantedR && poser.RightFootPlanted) || (!plantedL && poser.LeftFootPlanted)))
+                    steps++;
                 if (plantedR && poser.RightFootPlanted)
                     drifts.Add(Mathf.Abs(r.x - lastR.x));
                 if (plantedL && poser.LeftFootPlanted)
@@ -488,26 +505,18 @@ namespace AIGC.Tests
             Assert.AreEqual(HunterPoser.WeaponState.Sheathed, poser.HeroineWeaponState, "Unarmed run keeps saber sheathed");
             Assert.Greater(maxShoulderR - minShoulderR, 40f, "Unarmed run pumps right arm through a full running swing");
             Assert.Greater(poser.Displayed.ElbowL, 70f, "Unarmed run keeps left hand on left-waist hilt");
+            // Long, slow strides: about 3.5 steps a second. It was 5.3 at the same speed.
+            Assert.That(steps / (frames / 60f), Is.InRange(3f, 4f), "Steps per second at full speed");
             Assert.Greater(drifts.Count, 12, "Planted frames recorded");
-            Assert.Less(drifts.Max(), 0.02f, "Stance boot stays planted");
-            Assert.Less(drifts.Average(), 0.006f, "Mean stance boot slide");
+            Assert.Less(drifts.Max(), 0.02f, "The ball of the foot stays planted");
+            Assert.Less(drifts.Average(), 0.006f, "Mean slide of the planted foot");
             Assert.Less(maxZ, 0.001f, "No depth drift");
             Assert.Less(mantleRun, mantleRest - 18f, $"Mantle billows back while running (rest {mantleRest:0.0}, run {mantleRun:0.0})");
             Assert.Less(tailRun, tailRest - 18f, $"High ponytail streams back while running (rest {tailRest:0.0}, run {tailRun:0.0})");
 
-            // Stop suddenly: she settles straight into the unarmed idle. The right arm moves one way only, with no
-            // flick out and back (the stop flick was removed at the user's request).
             Send(null);
             yield return ForestRig.Until(() => Mathf.Abs(body.linearVelocity.x) < 1.2f, 0.5f, "Heroine did not slow down");
-            float shoulderStart = poser.Displayed.ShoulderR, shoulderLast = shoulderStart, shoulderTravel = 0f;
-            for (float waited = 0f; waited < 0.5f; waited += Time.deltaTime)
-            {
-                yield return null;
-                shoulderTravel += Mathf.Abs(poser.Displayed.ShoulderR - shoulderLast);
-                shoulderLast = poser.Displayed.ShoulderR;
-            }
-            float backAndForth = shoulderTravel - Mathf.Abs(shoulderLast - shoulderStart);
-            Assert.Less(backAndForth, 8f, $"Right arm swings back and forth by {backAndForth:0.0} deg after stopping");
+            yield return new WaitForSeconds(0.1f);
 
             // Attack straight from the stop snaps the saber into her right hand.
             yield return Tap(Press.Attack);
@@ -543,6 +552,149 @@ namespace AIGC.Tests
             float tailSettled = Mathf.DeltaAngle(0f, poser.Ponytail.localEulerAngles.z);
             Assert.AreEqual(mantleRest, mantleSettled, 6f, "Mantle settles after stopping");
             Assert.AreEqual(tailRest, tailSettled, 8f, "Ponytail settles after stopping");
+        }
+
+        /// <summary>
+        /// Stopping from a real run, she throws the mantle back with her right hand. Anything the player does ends it at
+        /// once, and a short run or a look without the separate mantle does not start it.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheCapeFlingFollowsARealRunAndNeverHoldsHerBack([Values(1, -1)] int facing)
+        {
+            blade.Health.TryDamage(new HitInfo(blade.Health.Max, Vector2.zero));
+            archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
+            HunterLook.Instance.Select("Illustrated (AI)", false);
+            IEnumerator RunAndStop(float seconds)
+            {
+                yield return StandAt(facing > 0 ? 9f : 21f, facing, 0.3f);
+                Send(null, facing);
+                yield return new WaitForSeconds(seconds);
+                Send(null);
+                yield return ForestRig.Until(() => Mathf.Abs(body.linearVelocity.x) < 1.2f, 0.3f, "Did not slow down");
+            }
+
+            yield return RunAndStop(1.1f);
+            yield return ForestRig.Until(() => poser.Flinging, 0.1f, "No fling after a run");
+            var mantle = poser.MantleChain;
+            var hand = poser.Model.GetComponentsInChildren<Transform>().First(t => t.name == "Hand.R");
+            float fell = -180f, flew = 0f, front = 0f, back = 0f, elbow = 0f, x = body.position.x;
+            for (float t = 0f; poser.Flinging; t += Time.deltaTime)
+            {
+                Assert.Less(t, 1f, "The fling does not end");
+                yield return null;
+                float reach = (hand.position.x - body.position.x) * facing;
+                front = Mathf.Max(front, reach);
+                back = Mathf.Min(back, reach);
+                elbow = Mathf.Max(elbow, poser.Displayed.ElbowL);
+                if (t < 0.16f)
+                    fell = Mathf.Max(fell, mantle[mantle.Count - 1]);
+                else
+                    flew = Mathf.Min(flew, mantle[mantle.Count - 1]);
+            }
+            Assert.Greater(front, 0.25f, "The hand reaches in front of her for the cloth");
+            Assert.Less(back, -0.3f, "And throws it behind her");
+            Assert.Less(flew, fell - 25f, $"The mantle flies up again, from {fell:0} to {flew:0} deg");
+            Assert.That(flew, Is.InRange(-125f, -80f), "Level with her shoulders or higher, but not over her head");
+            Assert.Greater(elbow, 60f, "The left hand stays on the hilt");
+            Assert.AreEqual(x, body.position.x, 0.12f, "The body does not move because of the pose");
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsFalse(poser.Flinging, "Only once");
+
+            // Running on ends it in the same moment, and so does an attack.
+            yield return RunAndStop(1.1f);
+            yield return ForestRig.Until(() => poser.Flinging, 0.1f, "No fling after a run");
+            yield return new WaitForSeconds(0.2f);
+            Send(null, -facing);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(poser.Flinging, "Moving ends the fling");
+            yield return ForestRig.Until(() => body.linearVelocity.x * -facing > motor.RunSpeed - 0.01f, 0.3f, "The fling slowed the run");
+            Send(null);
+            yield return new WaitForSeconds(0.3f);
+            yield return RunAndStop(1.1f);
+            yield return ForestRig.Until(() => poser.Flinging, 0.1f, "No fling after a run");
+            yield return Tap(Press.Attack);
+            yield return ForestRig.Until(() => !player.Chain.Idle, 0.05f, "The fling held the attack back");
+            yield return null;
+            Assert.IsFalse(poser.Flinging, "An attack ends the fling");
+            yield return ForestRig.Until(() => poser.HeroineWeaponState == HunterPoser.WeaponState.Sheathed, 5f, "Did not sheathe");
+
+            // After a few steps she just stops: her right arm settles without swinging out and back.
+            yield return RunAndStop(0.35f);
+            float start = poser.Displayed.ShoulderR, last = start, travel = 0f;
+            for (float t = 0f; t < 0.5f; t += Time.deltaTime)
+            {
+                yield return null;
+                Assert.IsFalse(poser.Flinging, "No fling after a few steps");
+                travel += Mathf.Abs(poser.Displayed.ShoulderR - last);
+                last = poser.Displayed.ShoulderR;
+            }
+            Assert.Less(travel - Mathf.Abs(last - start), 12f, "The arm swings back and forth");
+
+            HunterLook.Instance.Select("Heroine sculpt (AI)", false);
+            yield return RunAndStop(1.1f);
+            for (float t = 0f; t < 0.3f; t += Time.deltaTime)
+            {
+                yield return null;
+                Assert.IsFalse(poser.Flinging, "This look has no cloth to throw");
+            }
+        }
+
+        /// <summary>
+        /// A strike that lands holds its contact pose with the blade on the goblin, sparks once and shakes the goblin's
+        /// picture. A miss does none of that.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ALandedStrikeStandsSparksAndShakesTheGoblin([Values(1, -1)] int facing)
+        {
+            archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
+            player.Health.Immortal = true;
+            blade.enabled = false;
+            var picture = blade.GetComponent<CombatFeedback>().VisualRoot;
+            var rest = picture.localPosition;
+            yield return StandAt(blade.transform.position.x - 1.35f * facing, facing, 0.2f);
+            for (int i = 0; i < 3; i++)
+            {
+                int strike = i, sparks = poser.Burst != null ? poser.Burst.Total : 0, held = 0;
+                yield return Tap(Press.Attack);
+                yield return ForestRig.Until(() => player.Frozen && player.Chain.Index == strike, 0.6f, $"Strike {i} did not stop");
+                // The rules stop in the physics step. The picture follows at the end of the frame.
+                yield return null;
+                Vector3 tip = poser.SaberTip.position;
+                float left = 0f, right = 0f;
+                while (player.Frozen)
+                {
+                    held++;
+                    Assert.AreEqual(tip.x, poser.SaberTip.position.x, 0.01f, $"Strike {i}: the blade stands");
+                    Assert.AreEqual(tip.y, poser.SaberTip.position.y, 0.01f, $"Strike {i}: the blade stands");
+                    float side = picture.localPosition.x - rest.x;
+                    left = Mathf.Min(left, side);
+                    right = Mathf.Max(right, side);
+                    yield return null;
+                }
+                Assert.GreaterOrEqual(held, strike == 2 ? 5 : 2, $"Strike {i} is held for several frames");
+                Assert.Greater((tip.x - blade.transform.position.x) * facing, -0.35f, $"Strike {i}: the blade has reached the goblin");
+                Assert.That(right - left, Is.InRange(0.01f, 0.12f), $"Strike {i} shakes the goblin");
+                Assert.AreEqual(sparks + 1, poser.Burst.Total, $"Strike {i} sparks once");
+                Assert.Greater(poser.Burst.Count, 0);
+                var spark = poser.Burst.GetComponent<MeshRenderer>().bounds.center;
+                Assert.Less(Vector2.Distance(spark, blade.transform.position), 1.2f, "The spark is at the goblin");
+                yield return ForestRig.Until(() => player.Chain.Idle || player.Chain.Phase == StrikePhase.Recovery, 0.5f, "Strike stalled");
+            }
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(rest.x, picture.localPosition.x, 1e-4f, "The goblin's picture is back in place");
+            Assert.AreEqual(0, poser.Burst.Count, "The sparks are gone");
+
+            int total = poser.Burst.Total;
+            yield return StandAt(blade.transform.position.x - 6f, -1, 0.5f);
+            yield return Tap(Press.Attack);
+            yield return ForestRig.Until(() => !player.Chain.Idle, 0.3f, "No strike");
+            while (!player.Chain.Idle)
+            {
+                Assert.IsFalse(player.Frozen, "A miss does not stop");
+                yield return null;
+            }
+            Assert.AreEqual(total, poser.Burst.Total, "A miss does not spark");
         }
 
         [UnityTest]
@@ -591,23 +743,50 @@ namespace AIGC.Tests
         }
 
         [UnityTest]
-        public IEnumerator UnarmedAndArmedDodgeLeanForwardWithoutBladeReversalAndSheatheInterrupts()
+        public IEnumerator UnarmedAndArmedDodgeStepForwardWithoutBladeReversalAndSheatheInterrupts()
         {
-            blade.Health.TryDamage(new HitInfo(blade.Health.Max, Vector2.zero));
-            archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
-            yield return StandAt(10f, 1, 0.25f);
+            // The dodge is one long step: the right foot reaches ahead while the left one trails, comes down when the dash
+            // ends and stays on that spot while she settles over it. She looks where she is going.
+            var feet = new List<(bool moving, bool busy, Vector3 right, float body)>();
+            new GameObject("After pose").AddComponent<AfterPose>().Do = () =>
+                feet.Add((player.Dodge.Moving, player.Dodge.Busy, poser.RightBall - poser.Model.position.y * Vector3.up, poser.Model.position.x));
+            void Planted(string name)
+            {
+                var landed = feet.SkipWhile(f => !f.moving).SkipWhile(f => f.moving).TakeWhile(f => f.busy).ToArray();
+                Assert.GreaterOrEqual(landed.Length, 5, $"{name}: frames after the landing");
+                Assert.Greater((landed[0].right.x - landed[0].body) * motor.Facing, 0.3f, $"{name}: the leading foot lands ahead of her");
+                foreach (var f in landed.Take(name == "Running" ? 4 : landed.Length))
+                {
+                    Assert.AreEqual(landed[0].right.x, f.right.x, 0.02f, $"{name}: the leading foot slides");
+                    Assert.Less(Mathf.Abs(f.right.y), 0.05f, $"{name}: the leading foot is on the ground");
+                }
+                Assert.Greater((landed[^1].body - landed[0].body) * motor.Facing, 0.15f, $"{name}: her weight moves over the foot");
+            }
+            IEnumerator Step(string name)
+            {
+                feet.Clear();
+                yield return Tap(Press.Dodge, 1);
+                Send(null);
+                yield return ForestRig.Until(() => player.Dodge.Busy, 0.2f, $"{name} dodge did not start");
+                yield return new WaitForSeconds(0.10f);
+                Assert.That(poser.Displayed.Spine, Is.InRange(-32f, -12f), $"{name} dodge leans into the step");
+                Assert.Greater(poser.Displayed.Head, -15f, $"{name} dodge keeps her eyes ahead");
+                Assert.Greater((poser.RightBoot.position.x - poser.LeftBoot.position.x) * motor.Facing, 0.45f, $"{name} dodge steps with the right foot");
+                Assert.Less((poser.LeftBoot.position.x - body.position.x) * motor.Facing, -0.20f, $"{name} dodge leaves the left foot behind");
+                if (name == "Armed")
+                {
+                    float saberForward = (poser.SaberTip.position.x - poser.Saber.position.x) * motor.Facing;
+                    Assert.Greater(saberForward, 0.35f, $"Armed dodge must not reverse the saber (forward delta {saberForward:0.00})");
+                }
+                yield return ForestRig.Until(() => !player.Dodge.Busy, 0.5f, $"{name} dodge stuck");
+                yield return null;
+                Planted(name);
+            }
 
-            // 1. Unarmed dodge: torso and head pitch downward together, left foot steps forward, right foot kicks back.
+            // 1. Unarmed.
             Assert.AreEqual(HunterPoser.WeaponState.Sheathed, poser.HeroineWeaponState);
-            yield return Tap(Press.Dodge, 1);
-            yield return ForestRig.Until(() => player.Dodge.Busy, 0.2f, "Unarmed dodge did not start");
-            yield return new WaitForSeconds(0.10f);
-            Assert.Less(poser.Displayed.Spine, -20f, "Unarmed dodge leans torso forward");
-            Assert.Less(poser.Displayed.Head, -30f, "Unarmed dodge tilts head downward with upper body");
+            yield return Step("Unarmed");
             Assert.AreEqual(HunterPoser.WeaponState.Sheathed, poser.HeroineWeaponState, "Unarmed dodge keeps saber sheathed");
-            Assert.Greater((poser.LeftBoot.position.x - poser.RightBoot.position.x) * motor.Facing, 0.45f, "Unarmed dodge steps left foot forward ahead of right foot");
-            Assert.Less((poser.RightBoot.position.x - body.position.x) * motor.Facing, -0.20f, "Unarmed dodge kicks right foot backward");
-            yield return ForestRig.Until(() => !player.Dodge.Busy, 0.8f, "Unarmed dodge stuck");
 
             // 1b. Unarmed jump takeoff: both elbows bend up first, then drive downward.
             yield return StandAt(14f, 1, 0.2f);
@@ -629,20 +808,28 @@ namespace AIGC.Tests
             Assert.IsTrue(sawDownDrive, "Unarmed jump drives both arms downward after bending elbows");
             yield return ForestRig.Until(() => motor.Grounded, 1.2f, "Unarmed jump did not land");
 
-            // 2. Draw via attack, then perform armed dodge: torso & head pitch down, left foot forward / right foot back, no blade reversal.
+            // 2. Armed, after an attack.
             yield return Tap(Press.Attack);
+            yield return ForestRig.Until(() => !player.Chain.Idle, 0.25f, "Attack did not start");
             yield return ForestRig.Until(() => player.Chain.Idle, 1.0f, "Attack did not finish");
             Assert.AreEqual(HunterPoser.WeaponState.Drawn, poser.HeroineWeaponState);
-            yield return Tap(Press.Dodge, 1);
-            yield return ForestRig.Until(() => player.Dodge.Busy, 0.2f, "Armed dodge did not start");
-            yield return new WaitForSeconds(0.10f);
-            Assert.Less(poser.Displayed.Spine, -20f, "Armed dodge leans torso forward");
-            Assert.Less(poser.Displayed.Head, -30f, "Armed dodge tilts head downward with upper body");
-            Assert.Greater((poser.LeftBoot.position.x - poser.RightBoot.position.x) * motor.Facing, 0.45f, "Armed dodge steps left foot forward ahead of right foot");
-            Assert.Less((poser.RightBoot.position.x - body.position.x) * motor.Facing, -0.20f, "Armed dodge kicks right foot backward");
-            float saberForward = (poser.SaberTip.position.x - poser.Saber.position.x) * motor.Facing;
-            Assert.Greater(saberForward, 0.35f, $"Armed dodge must not reverse the saber (forward delta {saberForward:0.00})");
-            yield return ForestRig.Until(() => !player.Dodge.Busy, 0.8f, "Armed dodge stuck");
+            yield return Step("Armed");
+
+            // 2b. A run goes on from the planted foot, without a stop in between.
+            yield return StandAt(10f, 1, 0.2f);
+            Send(null, 1);
+            yield return new WaitForSeconds(0.5f);
+            feet.Clear();
+            Send(Press.Dodge, 1);
+            yield return null;
+            Send(null, 1);
+            yield return ForestRig.Until(() => player.Dodge.Busy, 0.2f, "Running dodge did not start");
+            yield return ForestRig.Until(() => !player.Dodge.Busy, 0.5f, "Running dodge stuck");
+            Assert.AreEqual(motor.RunSpeed, body.linearVelocity.x, 0.01f, "The run goes on");
+            yield return null;
+            Planted("Running");
+            Send(null);
+            yield return new WaitForSeconds(0.3f);
 
             // 3. Wait for flourish/sheathe to start, then verify attack interrupts it immediately.
             yield return ForestRig.Until(() => poser.IsSheathing, 2.8f, "Flourish/sheathe did not begin within 3 seconds");

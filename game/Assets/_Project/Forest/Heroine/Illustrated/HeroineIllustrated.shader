@@ -4,7 +4,7 @@ Shader "AIGC/Heroine Illustrated"
     // The room's own lamps only add on top, so she keeps the same clear values everywhere on the road.
     Properties
     {
-        _BaseMap ("Lit colours (sRGB)", 2D) = "white" {}
+        _BaseMap ("Lit colours (sRGB), alpha is the share of the rim light", 2D) = "white" {}
         _ShadeMap ("Shadow colours (sRGB)", 2D) = "white" {}
         _BaseColor ("Tint", Color) = (0.96,0.96,0.96,1)
         _ShadeTint ("Shadow tint", Color) = (1,1,1,1)
@@ -119,7 +119,8 @@ Shader "AIGC/Heroine Illustrated"
                 half3 n = normalize(p.normalWS);
                 half3 view = GetWorldSpaceNormalizeViewDir(p.world);
                 half3 tint = FeedbackTint(_BaseColor.rgb) * _Brightness;
-                half3 lit = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.uv).rgb * tint;
+                half4 paint = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.uv);
+                half3 lit = paint.rgb * tint;
                 half3 shade = SAMPLE_TEXTURE2D(_ShadeMap, sampler_BaseMap, p.uv).rgb * _ShadeTint.rgb * tint;
                 // An attack warning on a dark weapon must show in its own colour. Multiplied with iron it would vanish.
                 // The resting tint of 0.96 arrives here in linear space.
@@ -135,8 +136,9 @@ Shader "AIGC/Heroine Illustrated"
                 half edge = smoothstep(_RimStart, _RimStart + 0.25h, 1.0h - saturate(dot(n, view)));
                 half behind = smoothstep(0.10h, 0.35h, dot(n, HeroDirection(_RimDirection)));
                 // Partly in the surface's own colour, so her hair catches a warm edge and not a grey one. None on a warning:
-                // the flat side of a raised blade counts as an edge, and a cool rim turns its orange white.
-                colour += _RimColor.rgb * saturate(0.5h + 2.0h * lit) * (edge * behind * (1.0h - replace));
+                // the flat side of a raised blade counts as an edge, and a cool rim turns its orange white. None on the mantle
+                // either, by the alpha of its paint: hanging cloth is nearly flat, so a whole fold would light up at once.
+                colour += _RimColor.rgb * saturate(0.5h + 2.0h * lit) * (edge * behind * paint.a * (1.0h - replace));
 
                 colour = lerp(colour, half3(1.15h, 1.15h, 1.15h), IsFlash(_BaseColor.rgb) * 0.78h);
                 return half4(MixFog(colour, p.fog), 1);

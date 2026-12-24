@@ -132,7 +132,7 @@ Starting guesses. Try the first three together on one frame, since they only cha
 
 ## Proposed order
 
-Step 1 is approved: the user played it and said it has the feel of a popular indie game. Step 2 is built, together with matching goblins, and waits for a playtest. Steps 3 and 4 have not started. Each step has a stop point.
+Step 1 is approved: the user played it and said it has the feel of a popular indie game. Step 2 is built, together with matching goblins, and was changed after the user's first look. Step 3 has a first version for all three strikes. Both wait for a playtest. Step 4 has not started. Each step has a stop point.
 
 1. **Shader test in ForestHeroine.** Add the changes as a third look beside the current two. *Pass:* you prefer it in a normal playthrough at 1080p, and the greyscale capture separates head, chest and legs from the forest. *Fail:* if she still looks wrong at game size, the design is the problem. Go to step 4.
 2. **Separate mantle and ponytail** with their own bone chains on the existing springs. Hide the fused versions. *Pass:* run, stop, turn, lunge and dodge without clipping, in both directions, and the archer's arrow stays readable.
@@ -169,9 +169,28 @@ Three starting guesses changed on the way. The rim is dimmer and wider than prop
 - **Goblins** — The same shader and ink line, on bodies fused from the old loose parts. The orange attack warnings and the archer's arrow stay readable.
 - **Cost** — No measurable change in frame rate. See the [handoff](handoff.md) for the numbers.
 
+### Third result: her moves and the first hit feel
+
+![Close views of the heroine running, flinging her cape back, stepping into a dodge and landing each of her three strikes.](character-quality-study/motion-in-game.png)
+
+*Game captures from a close camera, cropped by [motion_in_game.py](character-quality-study/motion_in_game.py). Rows: run and cape fling, dodge step, contact of the three strikes with the finisher in both directions.*
+
+| Suggested above | First version |
+| --- | --- |
+| Contact pose 1–2 frames into the active window | Within 20 ms of its start, then an overshoot that settles |
+| Freeze 3–4 frames, 6–8 on the finisher | About 4 frames (60 ms) and 7 frames (120 ms), for both sides |
+| One exaggerated frame | A crescent smear behind the blade. Her body is not stretched. |
+| Freeze the combo clock and the poser, not the time scale | Done. Presses during the freeze count, and a dodge breaks out of it. |
+
+A spark, a shake and a recoil of the target were added. Hit windows and damage are unchanged, and the combat tests pass.
+
+The user also asked for changes to step 2. Mantle and costume are now the same on both sides. The mantle lost its pale rim patch, and the saber no longer lights the road. The run keeps its speed with fewer, longer steps. A stop from a run ends with a cape fling, and the dodge is one step forward.
+
+**Still missing from the hit feel:** sound, which the game does not have at all yet, a stop when she is hit, and any camera movement on impact.
+
 ## Limits of this study
 
-- The mock-up is one still pose. The user has judged the illustrated look in play, but not yet the mantle, ponytail and goblins.
+- The mock-up is one still pose. The user has judged the illustrated look in play, and asked for changes to the mantle. The goblins, the new moves and the hit feel have not been judged yet.
 - Screen-size percentages for other games come from one or two store screenshots each, with about 5 px of error.
 - Several pages were read through a summarising tool. I checked the *Shin Megami Tensei V*, 4Gamer, Famitsu, *Dead Cells*, Steam, Hunyuan3D, SkinTokens, Kimodo and Quaternius wording against the page text.
 - The Xrd slide deck's own host was down, and it was read from an Internet Archive copy.

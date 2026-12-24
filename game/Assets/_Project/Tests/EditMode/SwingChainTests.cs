@@ -165,5 +165,34 @@ namespace AIGC.Tests
                 Assert.AreEqual(0f, Mathf.DeltaAngle(chain[i], joints[i].eulerAngles.z), 0.05f, $"Link {i}");
             Assert.Less(joints[4].position.x, joints[0].position.x - 0.3f, "The chain streams toward -X, behind her");
         }
+
+        [Test]
+        public void AThrowLiftsItOnceAndItFallsBack()
+        {
+            var chain = Make();
+            Advance(chain, Vector2.zero, 1f);
+            float rest = chain[4];
+            chain.Throw(-500f);
+            float highest = 0f;
+            for (int i = 0; i < 24; i++)
+            {
+                Advance(chain, Vector2.zero, 1f / 60f);
+                highest = Mathf.Min(highest, chain[4]);
+            }
+            Assert.Less(highest, rest - 25f);
+            Advance(chain, Vector2.zero, 3f);
+            Assert.AreEqual(rest, chain[4], 3f);
+        }
+
+        [Test]
+        public void ATwistGrowsTowardTheFreeEnd()
+        {
+            var chain = Make(out var joints, Feel);
+            chain.Pose(0f, 30f);
+            for (int i = 0; i < joints.Length; i++)
+                Assert.AreEqual(6f * (i + 1), joints[i].eulerAngles.y, 0.05f, $"Link {i}");
+            chain.Pose(0f);
+            Assert.AreEqual(0f, Mathf.DeltaAngle(0f, joints[4].eulerAngles.y), 0.01f, "And goes away without one");
+        }
     }
 }

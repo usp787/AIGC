@@ -7,16 +7,21 @@ Run with Blender 5.3:
 The AI sculpt fused a short capelet and a curl of hair to the body, so neither can stream behind her as in plate C. This
 script takes HeroineSculpt.fbx and
 1. cuts the fused ponytail off and closes the skull behind it,
-2. drapes a long mantle over the capelet: a bell-shaped sheet pushed outside the body and smoothed, with fluted folds, a
-   worn hem and a striped lining. The far side hangs lower, so the lining shows under the near side when it streams,
-3. hangs a high ponytail of overlapping locks from a tie at the crown,
-4. adds two chains of joints, Mantle.1 to Mantle.5 under the spine and Hair.1 to Hair.5 under the head, and skins the new
+2. makes the costume the same on both sides: below the collar, her right half replaces a mirror image on her left. That
+   half carries the glove and the pouch and faces the camera. The generated left hand was a bare lump. The head keeps
+   its own two sides, because its paint was fitted to them,
+3. drapes a long mantle over the capelet: a bell-shaped sheet pushed outside the body and smoothed, with fluted folds, a
+   worn hem and a striped lining, the same on both sides,
+4. hangs a high ponytail of overlapping locks from a tie at the crown,
+5. adds two chains of joints, Mantle.1 to Mantle.5 under the spine and Hair.1 to Hair.5 under the head, and skins the new
    parts to them. The top of the mantle takes the body's own weights, so it stays on the shoulders.
 HunterPoser swings both chains through SwingChain. The old swing joints lose their weights here.
 
 Writes HeroineIllustrated.fbx (the body, one mesh for mantle and hair, and the armature), HeroineTrailing_Lit.png and
 HeroineTrailing_Shade.png, by default into game/Assets/_Project/Forest/Heroine/Illustrated/. The body keeps the UVs of
-the sculpt, so the maps of paint_heroine_regions.py still fit. A second run writes the same pixels and geometry.
+the sculpt, so the maps of paint_heroine_regions.py still fit. The alpha of the lit maps is the share of the rim light:
+none on the cloth, because the side of a mantle that hangs behind her counts as one long edge. A second run writes the
+same pixels and geometry.
 """
 import math
 import os
@@ -35,6 +40,8 @@ OUT = os.path.join(paint.HEROINE, "Illustrated")
 SIZE = 1024
 LINKS = 5
 OLD_SWING = ("Ponytail", "Ponytail.Tip", "Mantle.Back")
+COLLAR = 1.452         # her two sides match below this height, just under the shirt collar
+BLEND = 0.045          # height over which the neck eases from the mirrored shape into its own
 
 # The mantle, in metres with her facing +X and her left at +Y. The camera looks at her right side, at -Y.
 COLUMNS, ROWS = 56, 48
@@ -43,10 +50,9 @@ CLEARANCE = 0.012      # between the lining and the body
 NECKLINE = 1.425       # above this height the sheet goes under the hair and the collar
 HINGE = 1.30           # below this height the cloth leaves the shoulders and follows its joints
 MANTLE_HEM = 0.66
-# Height, depth behind her, half width, and the angles of the near and far edge, measured from straight back.
-BELL = ((1.475, 0.085, 0.085, -84, 84), (1.440, 0.115, 0.140, -84, 86), (1.390, 0.135, 0.195, -82, 88),
-        (1.300, 0.155, 0.215, -74, 86), (1.200, 0.205, 0.205, -66, 84), (1.080, 0.262, 0.195, -62, 86),
-        (0.900, 0.315, 0.200, -62, 92), (MANTLE_HEM, 0.375, 0.215, -64, 98))
+# Height, depth behind her, half width, and the angle of both edges, measured from straight back.
+BELL = ((1.475, 0.085, 0.085, 84), (1.440, 0.115, 0.140, 85), (1.390, 0.135, 0.195, 85), (1.300, 0.155, 0.220, 80),
+        (1.200, 0.205, 0.225, 76), (1.080, 0.262, 0.230, 75), (0.900, 0.315, 0.245, 78), (MANTLE_HEM, 0.375, 0.265, 82))
 SKULL = -0.062         # the back of the head behind the fused ponytail
 TIE = Vector((-0.072, 0.0, 1.650))
 HAIR_LENGTH = 0.58
@@ -157,21 +163,86 @@ def cut_ponytail(body):
     return len(gone), len(caps)
 
 
+def mirror_costume(body):
+    """Replaces her left half below the collar with a mirror image of the right one: shape, weights and paint."""
+    mesh = body.data
+    to_local, to_world = body.matrix_world.inverted(), body.matrix_world.copy()
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.transform(to_world)
+    deform = bm.verts.layers.deform.verify()
+    names = [g.name for g in body.vertex_groups]
+    other = {k: names.index(n[:-2] + (".R" if n.endswith(".L") else ".L")) for k, n in enumerate(names) if n[-2:] in (".L", ".R")}
+
+    def cut(at, normal):
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=at, plane_no=normal)
+
+    cut((0, 0, 0), (0, 1, 0))
+    cut((0, 0, COLLAR), (0, 0, 1))
+    below = [f for f in bm.faces if f.calc_center_median().z < COLLAR]
+    left = [f for f in below if f.calc_center_median().y > 0]
+    right = [f for f in below if f.calc_center_median().y <= 0]
+    bmesh.ops.delete(bm, geom=left, context="FACES")
+    # Both halves meet in one line down the middle.
+    for v in {v for f in right for v in f.verts}:
+        if abs(v.co.y) < 1e-3:
+            v.co.y = 0.0
+    copy = bmesh.ops.duplicate(bm, geom=right + list({e for f in right for e in f.edges}) + list({v for f in right for v in f.verts}))["geom"]
+    faces = [g for g in copy if isinstance(g, bmesh.types.BMFace)]
+    verts = [g for g in copy if isinstance(g, bmesh.types.BMVert)]
+    for v in verts:
+        v.co.y = -v.co.y
+        weights = dict(v[deform].items())
+        v[deform].clear()
+        for k, w in weights.items():
+            v[deform][other.get(k, k)] = w
+    bmesh.ops.reverse_faces(bm, faces=faces)
+    # The left side of the neck above the cut eases into the mirrored shape under it.
+    ring = sorted({v for v in verts if abs(v.co.z - COLLAR) < 1e-4}, key=lambda v: v.index)
+    points = np.array([v.co for v in ring])
+    new = set(verts)
+    for v in bm.verts:
+        if v in new or v.co.y <= 1e-4 or not COLLAR - 1e-4 <= v.co.z < COLLAR + BLEND:
+            continue
+        gap = points - np.array(v.co)
+        gap[:, 2] = 0.0
+        near = gap[np.linalg.norm(gap, axis=1).argmin()]
+        if np.linalg.norm(near) < 0.03:
+            v.co += Vector(near) * (1.0 - float(smoothstep(np.array(v.co.z), COLLAR, COLLAR + BLEND)))
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if v.is_boundary], dist=2.5e-3)
+    bm.transform(to_local)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    for f in bm.faces:
+        f.smooth = True
+    left_open = sum(1 for e in bm.edges if e.is_boundary)
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    return len(faces), left_open
+
+
 # ----------------------------------------------------------------------------------------------------------------
 # The mantle
 
 def bell(column, z):
     """Point of the undraped bell at a column from 0 (near edge) to 1 (far edge) and a height, and its angle."""
     heights = [b[0] for b in BELL][::-1]
-    depth, width, near, far = (np.interp(z, heights, [b[k] for b in BELL][::-1]) for k in range(1, 5))
-    a = math.radians(near + (far - near) * column)
+    depth, width, edge = (np.interp(z, heights, [b[k] for b in BELL][::-1]) for k in range(1, 4))
+    a = math.radians(edge * (2.0 * column - 1.0))
     return np.array([-0.02 - depth * math.cos(a), width * math.sin(a), z]), a
+
+
+def flute(column, drop):
+    """Height of the folds across the cloth, -1 to 1, the same on both sides of the middle."""
+    side = np.abs(np.asarray(column) - 0.5)
+    return 0.62 * np.cos(side * 27.0 + 0.5) + 0.38 * np.cos(side * 43.0 + 2.0 + np.asarray(drop) * 1.6)
 
 
 def folds(column, drop):
     """Outward push of the fluted folds. They start at the shoulder blades and deepen toward the hem."""
-    wave = 0.62 * math.sin(column * 25.0 + 0.9) + 0.38 * math.sin(column * 41.0 + 2.1 + drop * 1.6)
-    return 0.034 * float(smoothstep(np.array(drop), 0.10, 1.0)) * wave
+    return 0.034 * float(smoothstep(np.array(drop), 0.10, 1.0)) * float(flute(column, drop))
 
 
 def drape(body):
@@ -180,13 +251,13 @@ def drape(body):
     outward = np.zeros_like(grid)
     rng = np.random.default_rng(11)
     ragged = np.convolve(rng.uniform(-1, 1, COLUMNS + 9), np.ones(3) / 3, "same")[4:4 + COLUMNS + 1]
+    ragged = (ragged + ragged[::-1]) * 0.75
     for i in range(COLUMNS + 1):
         c = i / COLUMNS
         _, a = bell(c, MANTLE_HEM)
-        hem = MANTLE_HEM + 0.10 * abs(math.sin(a)) ** 3 - 0.05 * c + 0.022 * ragged[i]
-        # Two short tears, as in the plate.
-        for at, wide, deep in ((0.30, 0.030, 0.055), (0.71, 0.035, 0.045)):
-            hem += deep * max(0.0, 1.0 - abs(c - at) / wide)
+        hem = MANTLE_HEM - 0.03 + 0.10 * abs(math.sin(a)) ** 3 + 0.022 * ragged[i]
+        # A short tear on each side, as in the plate.
+        hem += 0.05 * max(0.0, 1.0 - abs(abs(c - 0.5) - 0.205) / 0.032)
         top = BELL[0][0] - 0.012 * abs(math.sin(a))
         for j in range(ROWS + 1):
             s = j / ROWS
@@ -223,6 +294,7 @@ def drape(body):
         smooth[1:-1] = (push[:-2] + 2 * push[1:-1] + push[2:]) / 4
         smooth[:, 1:-1] = (smooth[:, :-2] + 2 * smooth[:, 1:-1] + smooth[:, 2:]) / 4
         push = np.maximum(smooth, needed)
+    push = np.maximum(push, push[:, ::-1])
     return grid + outward * push[:, :, None]
 
 
@@ -486,7 +558,7 @@ def paint_maps(out_dir):
 
     # Valleys of the folds are darker, as a painter would place them, and brush marks run down the cloth.
     c, d = local(CLOTH)
-    wave = 0.62 * np.sin(c * 25.0 + 0.9) + 0.38 * np.sin(c * 41.0 + 2.1 + d * 1.6)
+    wave = flute(c, d)
     valley = smoothstep(-wave, 0.25, 0.95) * smoothstep(d, 0.18, 0.75)
     value = 1.0 - 0.30 * valley + 0.05 * noise(90, 9, 1) + 0.05 * noise(14, 10, 2)
     value *= 1.0 - 0.24 * smoothstep(d + 0.03 * noise(60, 6, 3), 0.90, 0.99)
@@ -504,17 +576,9 @@ def paint_maps(out_dir):
     value = 1.02 + strands - 0.16 * smoothstep(d, 0.0, -0.02) + 0.18 * smoothstep(d, 0.55, 1.0)
     fill(inside(HAIR), paint.PALETTE["hair"], value)
     fill(inside(BAND, 0.012), TIE_COLOUR, 1.0 + 0.10 * noise(120, 4, 8))
-    for name, image in (("Lit", lit), ("Shade", shade)):
-        save(os.path.join(out_dir, f"HeroineTrailing_{name}.png"), image)
-
-
-def save(path, linear):
-    image = bpy.data.images.new(os.path.basename(path), SIZE, SIZE, alpha=False)
-    px = np.ones((SIZE, SIZE, 4), np.float32)
-    px[:, :, :3] = paint.to_srgb(linear)
-    image.pixels.foreach_set(px.ravel())
-    image.filepath_raw, image.file_format = path, "PNG"
-    image.save()
+    rim = np.where(v < (HAIR[3] + CLOTH[2]) / 2, 1.0, 0.0)
+    paint.write(os.path.join(out_dir, "HeroineTrailing_Lit.png"), lit, rim)
+    paint.write(os.path.join(out_dir, "HeroineTrailing_Shade.png"), shade)
 
 
 def export(path, objects, rig):
@@ -535,6 +599,7 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     body, rig = load()
     gone, caps = cut_ponytail(body)
+    mirrored, loose = mirror_costume(body)
     body.name = body.data.name = "HeroineIllustratedBody"
     grid = drape(body)
     verts, faces, uvs = sheet(grid, CLOTH, INNER)
@@ -550,7 +615,7 @@ def main():
         import preview_illustrated
         preview_illustrated.heroine(preview, body, part, rig, out_dir)
     export(os.path.join(out_dir, "HeroineIllustrated.fbx"), (body, part), rig)
-    print(f"[dress] ponytail vertices cut {gone}, cap triangles {caps}, "
+    print(f"[dress] ponytail vertices cut {gone}, cap triangles {caps}, mirrored faces {mirrored}, open edges {loose}, "
           f"mantle and hair {sum(len(p.vertices) - 2 for p in part.data.polygons)} triangles, "
           f"body {sum(len(p.vertices) - 2 for p in body.data.polygons)} triangles")
 

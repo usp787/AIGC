@@ -30,6 +30,7 @@ namespace AIGC
         {
             base.Awake();
             sentry = GetComponentInParent<Sentry>();
+            FlinchWith(sentry.GetComponent<Health>(), () => sentry.Facing);
             bow = Joint("Bow");
             limbUpper = Joint("BowLimb.Upper");
             limbLower = Joint("BowLimb.Lower");
@@ -46,10 +47,12 @@ namespace AIGC
 
         private void LateUpdate()
         {
-            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
+            // A strike that lands stops the goblin for a moment, so its pose stands still with it.
+            bool frozen = sentry.Health.Frozen;
+            float dt = frozen ? 1e-4f : Mathf.Max(Time.deltaTime, 1e-4f);
             ApplyFacing(sentry.Facing);
             var state = sentry.Current;
-            float t = sentry.StateTime + SincePhysics;
+            float t = sentry.StateTime + (frozen ? 0f : SincePhysics);
             if (state != lastState)
             {
                 Retarget(state == Sentry.State.Cooldown ? 0.03f : state == Sentry.State.Stagger ? 0.04f : 0.08f);
@@ -103,7 +106,7 @@ namespace AIGC
                     break;
             }
             Draw = draw;
-            var pose = Blend(target, dt);
+            var pose = Rocked(Blend(target, dt), dt);
             Apply(pose);
             SwingFlaps(pose.HipBend, 0f, dt);
             PoseBowAndDrawArm(pose, aimAngle, raise, draw, handBack);

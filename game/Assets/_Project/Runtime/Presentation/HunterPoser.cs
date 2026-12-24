@@ -5,9 +5,9 @@ namespace AIGC
 {
     /// <summary>
     /// Procedural poses for the hunter model, driven by the motor and combat state on the parent body. Strike
-    /// poses follow the chain's startup, active and recovery times exactly, so the saber is at full extension
-    /// during the active window that PlayerCombat uses for hits. The legs use a distance-driven gait with IK, so
-    /// the planted foot does not slide. Coat tails follow the thighs, and optional trailing pieces (a scarf tail,
+    /// poses follow the chain's startup, active and recovery times exactly, so the saber is on the target from
+    /// the start of the active window that PlayerCombat uses for hits. While a strike that landed holds still, the
+    /// pose does too. The legs use a distance-driven gait with IK, so the planted foot does not slide. Coat tails follow the thighs, and optional trailing pieces (a scarf tail,
     /// a helmet crest, a hat feather or a ponytail) lag behind. Presentation only: the body never moves because of
     /// a pose.
     /// </summary>
@@ -23,11 +23,31 @@ namespace AIGC
         private const float SlideDuration = 0.24f;
         private const float SheatheDuration = FlourishDuration + AlignDuration + SlideDuration;
         private const float ScabbardAngleDeg = -148f;
+        /// <summary>The bend of the left wrist that lays the glove over the hilt. Any lower and the fingers dangle beside it.</summary>
+        private const float HiltHand = 22f;
+        /// <summary>Strides per second of the heroine at a slow walk and at full speed. A stride is two steps.</summary>
+        private const float WalkCadence = 0.9f, RunCadence = 1.75f;
+        /// <summary>
+        /// How far ahead of her hips the leading foot comes down at the end of a dodge. A run takes that foot over as the
+        /// first of its stride. When she stops, a small second step brings it back into her guard.
+        /// </summary>
+        private const float DodgeStep = 0.49f;
+        /// <summary>Seconds of that second step.</summary>
+        private const float DodgeReturn = 0.18f;
+        /// <summary>The cape fling: its length, and when the hand has gathered the cloth, thrown it and starts to sink.</summary>
+        private const float FlingSeconds = 0.85f, FlingGathered = 0.15f, FlingThrown = 0.31f, FlingHeld = 0.48f;
+        /// <summary>
+        /// Degrees the free end of the mantle turns when it is thrown. Against the turn of her chest, so the cloth flies
+        /// across the picture and not away from the camera.
+        /// </summary>
+        private const float FlingTwist = -36f;
 
         public BladeTrail Trail;
         [SerializeField] private Color strikeTrail = new(0.8f, 0.93f, 1f, 0.8f);
         [SerializeField] private Color finisherTrail = new(1f, 0.64f, 0.2f, 0.9f);
         [SerializeField] private Color flourishTrail = new(0.86f, 0.95f, 1f, 0.30f);
+        /// <summary>The spark of the first two strikes. Warm, so it stands out from the cool forest and the pale smear.</summary>
+        private static readonly Color StrikeSpark = new(1f, 0.86f, 0.48f);
         // In code and not in the prefab, so that tuning them reaches every saved room.
         /// <summary>The mantle: heavy cloth, slow, with a long travel.</summary>
         private static readonly SwingChain.Feel MantleFeel = new()
@@ -52,6 +72,12 @@ namespace AIGC
         private Action lastAction;
         private int lastStrike = -1;
         private float stance = 0.6f;
+        private Vector2 lastVelocity, ball;
+        private Vector2 dodgeFrom;
+        private float dodgeTime = float.PositiveInfinity, dodgePush, dodgePlant, dodgeFooting, sinceDodge = 1f;
+        private float ranFor, sinceRun, flingTime = -1f, clothTwist;
+        private bool clothThrown;
+        private ImpactBurst burst;
 
         private Transform saber, scabbard, saberHolster, saberRestParent;
         private Vector3 saberRestPos;
@@ -67,6 +93,13 @@ namespace AIGC
         public bool LeftFootPlanted { get; private set; }
         public Transform RightBoot => footR.Transform;
         public Transform LeftBoot => footL.Transform;
+        /// <summary>The ball of each foot, which stays on its spot while the heel rises at the end of a step.</summary>
+        public Vector3 RightBall => Ball(footR);
+        public Vector3 LeftBall => Ball(footL);
+        /// <summary>True while she throws the mantle back after a run.</summary>
+        public bool Flinging => flingTime >= 0f;
+        /// <summary>The spark of the last strikes that landed. Null until the first one.</summary>
+        public ImpactBurst Burst => burst;
         public Transform Headwear { get; private set; }
         public Transform MantleBack => mantleBack.Transform;
         public Transform MantleTail => mantleTail.Transform;
@@ -88,6 +121,27 @@ namespace AIGC
             motor = GetComponentInParent<PlayerMotor>();
             combat = GetComponentInParent<PlayerCombat>();
             body = motor.GetComponent<Rigidbody2D>();
+            combat.StrikeLanded += OnStrikeLanded;
+        }
+
+        private void OnDestroy()
+        {
+            if (combat != null)
+                combat.StrikeLanded -= OnStrikeLanded;
+            if (burst != null)
+                Destroy(burst.gameObject);
+        }
+
+        private void OnStrikeLanded(int strike, Vector2 point)
+        {
+            if (Trail == null)
+                return;
+            if (burst == null)
+                burst = ImpactBurst.Create(Trail.GetComponent<MeshRenderer>().sharedMaterial);
+            // Along the path of the blade: down through the target, back up through it, or straight ahead.
+            float along = strike switch { 0 => -38f, 1 => 52f, _ => 0f };
+            bool finisher = combat.Chain.IsFinisher;
+            burst.Spark(point, motor.Facing > 0 ? along : 180f - along, finisher ? 1.5f : 1f, finisher ? finisherTrail : StrikeSpark);
         }
 
         /// <summary>Switches to another hunter model and its own blade trail. Both models share the joint names.</summary>
@@ -125,6 +179,10 @@ namespace AIGC
             mantleChain = Chain("Mantle", MantleFeel);
             hairChain = Chain("Hair", HairFeel);
             chainFacing = 0;
+            ball = new Vector2(0.13f, 0.02f - ankleHeight);
+            dodgeTime = float.PositiveInfinity;
+            flingTime = -1f;
+            ranFor = clothTwist = 0f;
             coatFrontAngle = coatFrontVelocity = coatBackAngle = coatBackVelocity = scarfAngle = scarfVelocity = 0f;
             crestAngle = crestVelocity = featherAngle = featherVelocity = ponytailAngle = ponytailVelocity = 0f;
             ponytailTipAngle = ponytailTipVelocity = mantleBackAngle = mantleBackVelocity = mantleTailAngle = mantleTailVelocity = 0f;
@@ -174,8 +232,9 @@ namespace AIGC
 
         private void LateUpdate()
         {
-            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
-            Vector2 velocity = body.linearVelocity;
+            bool frozen = combat.Frozen;
+            float dt = frozen ? 1e-4f : Mathf.Max(Time.deltaTime, 1e-4f);
+            Vector2 velocity = lastVelocity = frozen ? lastVelocity : body.linearVelocity;
             float forward = velocity.x * motor.Facing;
             float speed = Mathf.Abs(velocity.x);
             bool grounded = motor.Grounded;
@@ -207,8 +266,9 @@ namespace AIGC
 
                 // Bloodstained-style 3/4 turn toward the camera during unarmed idle, returning smoothly to the
                 // standard 18-deg run yaw as soon as she moves, jumps, attacks or dodges so planted feet stay exact.
+                // The cape fling is thrown in profile, where the cloth shows best, and the turn follows it.
                 bool unarmedIdle = weaponState == WeaponState.Sheathed && action == Action.None && grounded && !motor.Dashing
-                                && speed < 0.35f;
+                                && speed < 0.35f && !(Flinging && flingTime < FlingHeld);
                 float wantYaw = unarmedIdle ? 28f : 0f;
                 if (speed > 1.0f || action != Action.None)
                 {
@@ -226,13 +286,19 @@ namespace AIGC
                 ApplyFacing(motor.Facing);
             }
 
+            UpdateFling(action, grounded, speed, dt);
+            if (action != Action.Dodge)
+                dodgeTime = float.PositiveInfinity;
             var loco = Locomotion(grounded && !motor.Dashing, forward, speed, velocity.y, dt);
             int strike = combat.Chain.Started;
             if (action != lastAction || (action == Action.Strike && strike != lastStrike))
             {
-                Retarget(action switch
+                bool stepped = IsHeroine && lastAction == Action.Dodge && action == Action.None && grounded;
+                if (stepped)
+                    sinceDodge = 0f;
+                Retarget(stepped ? (motor.MoveInput != 0f ? 0f : DodgeReturn) : action switch
                 {
-                    Action.Strike => Mathf.Max(combat.Chain.Current.Startup, 0.03f),
+                    Action.Strike => Mathf.Max(combat.Chain.Current.Startup - StrikeSpec.Snap, 0.02f),
                     Action.None => 0.12f,
                     Action.Dead => 0.2f,
                     Action.Hurt => 0.04f,
@@ -245,11 +311,15 @@ namespace AIGC
             var target = action switch
             {
                 Action.Strike => StrikePose(loco, time, grounded, speed),
-                Action.Dodge => DodgePose(loco, time, grounded),
+                Action.Dodge => DodgePose(loco, time, grounded, dt),
                 Action.Hurt => HurtPose(loco),
                 Action.Dead => DeadPose(loco),
-                _ => (IsHeroine && weaponState == WeaponState.Sheathing) ? SheathePose(loco, sheatheTime) : loco
+                _ => IsHeroine && weaponState == WeaponState.Sheathing ? SheathePose(loco, sheatheTime)
+                    : Flinging ? FlingPose(loco, flingTime) : loco
             };
+            sinceDodge += dt;
+            if (action == Action.None && grounded && sinceDodge < DodgeReturn && speed < 0.5f)
+                target.FootR.y += 0.10f * Mathf.Sin(Mathf.PI * sinceDodge / DodgeReturn);
             var pose = Blend(target, dt);
             Apply(pose);
             if (IsHeroine)
@@ -262,7 +332,7 @@ namespace AIGC
                 {
                     var spec = combat.Chain.Current;
                     Trail.Pivot = upperR.Transform;
-                    Trail.Emitting = time >= spec.Startup - 0.02f && time <= spec.ActiveEnd + 0.04f;
+                    Trail.Emitting = time >= spec.Startup - StrikeSpec.Snap - 0.012f && time <= spec.ActiveEnd + 0.04f;
                     Trail.Color = combat.Chain.IsFinisher ? finisherTrail : strikeTrail;
                 }
                 else if (IsHeroine && action == Action.None && weaponState == WeaponState.Sheathing)
@@ -276,8 +346,47 @@ namespace AIGC
                     Trail.Pivot = upperR.Transform;
                     Trail.Emitting = false;
                 }
-                Trail.Sample();
+                Trail.Sample(frozen);
             }
+        }
+
+        /// <summary>
+        /// She throws the mantle back when she stops from a real run with her hands free, and only on the looks whose
+        /// mantle is separate cloth. Anything she does next ends it at once.
+        /// </summary>
+        private void UpdateFling(Action action, bool grounded, float speed, float dt)
+        {
+            bool free = action == Action.None && grounded && mantleChain != null && weaponState == WeaponState.Sheathed;
+            bool still = Mathf.Abs(motor.MoveInput) < 0.1f && speed < 0.2f * motor.RunSpeed;
+            if (Flinging)
+            {
+                flingTime += dt;
+                if (free && still && flingTime < FlingSeconds)
+                    return;
+                flingTime = -1f;
+                Retarget(0.1f);
+                return;
+            }
+
+            if (!free)
+            {
+                ranFor = 0f;
+                return;
+            }
+            if (speed > 0.7f * motor.RunSpeed)
+            {
+                ranFor += dt;
+                sinceRun = 0f;
+                return;
+            }
+            sinceRun += dt;
+            if (sinceRun > 0.25f)
+                ranFor = 0f;
+            if (ranFor < 0.7f || !still)
+                return;
+            ranFor = 0f;
+            flingTime = 0f;
+            clothThrown = false;
         }
 
         private void UpdateHeroineWeapon(Action action, float dt)
@@ -407,7 +516,7 @@ namespace AIGC
             if (combat.Dodge.Busy)
                 return (Action.Dodge, combat.Dodge.Elapsed + SincePhysics);
             if (!combat.Chain.Idle)
-                return (Action.Strike, combat.Chain.Elapsed + SincePhysics);
+                return (Action.Strike, combat.StrikeTime);
             return (Action.None, 0f);
         }
 
@@ -439,7 +548,7 @@ namespace AIGC
                         ShoulderL = -18f,
                         ShoulderRollL = -4f,
                         ElbowL = 76f,
-                        WristL = -18f,
+                        WristL = HiltHand,
                         FootR = new Vector2(0.14f, ankleHeight), FootL = new Vector2(-0.15f, ankleHeight)
                     };
                 }
@@ -478,15 +587,21 @@ namespace AIGC
             {
                 float k = Mathf.Clamp01(speed / motor.RunSpeed);
                 float run = RigMath.Ease(speed / 1.4f);
-                // Athletic forward-leaning jog at the same gameplay speed: calmer cadence, compact knee lift,
-                // forward-pitched torso and controlled arm carriage.
                 float halfStep = Mathf.Lerp(0.2f, 0.43f, k);
                 stance = Mathf.Lerp(0.6f, 0.3f, k);
+                if (IsHeroine)
+                {
+                    // The speed is the motor's. The number of steps is chosen here, and the time a foot stays down
+                    // follows from both. At full speed that is short, so most of a stride is spent in the air.
+                    halfStep = Mathf.Lerp(0.16f, 0.45f, RigMath.EaseOut(k / 0.35f));
+                    float ground = Mathf.Max(speed / Mathf.Cos(activeYaw * Mathf.Deg2Rad), 0.1f);
+                    stance = Mathf.Clamp(2f * halfStep * Mathf.Lerp(WalkCadence, RunCadence, k) / ground, 0.18f, 0.62f);
+                }
                 AdvanceGait(speed, halfStep, stance, dt);
                 float lift = 0.05f + 0.12f * k;
                 float dir = forward >= 0f ? 1f : -1f;
-                var r = GaitFoot(gaitPhase + 0.5f, halfStep, stance, lift);
-                var l = GaitFoot(gaitPhase, halfStep, stance, lift);
+                var r = IsHeroine ? StrideFoot(gaitPhase + 0.5f, halfStep, stance, k) : GaitFoot(gaitPhase + 0.5f, halfStep, stance, lift);
+                var l = IsHeroine ? StrideFoot(gaitPhase, halfStep, stance, k) : GaitFoot(gaitPhase, halfStep, stance, lift);
                 p.FootR = Vector2.Lerp(p.FootR, new Vector2(r.x * dir, ankleHeight + r.y), run);
                 p.FootL = Vector2.Lerp(p.FootL, new Vector2(l.x * dir, ankleHeight + l.y), run);
                 p.FootAngleR = r.z * run;
@@ -495,10 +610,11 @@ namespace AIGC
                 LeftFootPlanted = run > 0.99f && InStance(gaitPhase, stance);
 
                 float cycle = gaitPhase * 2f * Mathf.PI;
-                float bob = -Mathf.Cos(2f * cycle - stance * 2f * Mathf.PI) * 0.024f * k;
+                // Lowest over the planted foot. The longer steps of the heroine carry her higher in between.
+                float bob = -Mathf.Cos(2f * cycle - stance * 2f * Mathf.PI) * (IsHeroine ? 0.042f : 0.024f) * k;
                 if (IsHeroine)
                 {
-                    p.Hip = new Vector2(0.055f * k, Mathf.Lerp(p.Hip.y, -0.085f + bob, run));
+                    p.Hip = new Vector2(0.055f * k, Mathf.Lerp(p.Hip.y, -0.09f + bob, run));
                     p.HeadYaw = Mathf.Lerp(p.HeadYaw, 0f, run);
                     if (weaponState == WeaponState.Sheathed)
                     {
@@ -508,14 +624,14 @@ namespace AIGC
                         p.Spine = Mathf.Lerp(p.Spine, -18f, run * k);
                         p.SpineTwist = Mathf.Lerp(p.SpineTwist, -6f * Mathf.Cos(cycle), run * k);
                         p.Head = Mathf.Lerp(p.Head, -2f, run * k);
-                        p.ShoulderR = Mathf.Lerp(p.ShoulderR, 4f + 36f * Mathf.Cos(cycle), run * k);
+                        p.ShoulderR = Mathf.Lerp(p.ShoulderR, 2f + 42f * Mathf.Cos(cycle - 0.2f), run * k);
                         p.ShoulderRollR = Mathf.Lerp(p.ShoulderRollR, 6f, run);
-                        p.ElbowR = Mathf.Lerp(p.ElbowR, 76f + 16f * Mathf.Cos(cycle), run * k);
+                        p.ElbowR = Mathf.Lerp(p.ElbowR, 78f + 18f * Mathf.Cos(cycle - 0.2f), run * k);
                         p.WristR = Mathf.Lerp(p.WristR, 4f, run * k);
                         p.ShoulderL = Mathf.Lerp(p.ShoulderL, -34f + 4f * Mathf.Cos(cycle), run * k);
                         p.ShoulderRollL = Mathf.Lerp(p.ShoulderRollL, -4f, run);
                         p.ElbowL = Mathf.Lerp(p.ElbowL, 96f - 4f * Mathf.Cos(cycle), run * k);
-                        p.WristL = Mathf.Lerp(p.WristL, -22f, run * k);
+                        p.WristL = Mathf.Lerp(p.WristL, HiltHand - 4f, run * k);
                     }
                     else
                     {
@@ -645,6 +761,76 @@ namespace AIGC
             return p;
         }
 
+        /// <summary>
+        /// The heroine's running foot. The heel rises and rolls over the ball of the foot, kicks up behind her, and the
+        /// foot swings through under the bent knee and reaches out before it comes down again.
+        /// </summary>
+        private Vector3 StrideFoot(float phase, float halfStep, float stance, float k)
+        {
+            const float push = -34f;
+            phase = Mathf.Repeat(phase, 1f);
+            if (phase < stance)
+            {
+                float t = phase / stance;
+                float roll = push * RigMath.Ease((t - 0.45f) / 0.55f);
+                Vector2 heel = OnBall(roll);
+                return new Vector3(halfStep - 2f * halfStep * t + heel.x, heel.y, Mathf.Lerp(7f * k, 0f, t / 0.2f) + roll);
+            }
+
+            float q = (phase - stance) / (1f - stance), q2 = q * q, q3 = q2 * q;
+            Vector2 off = OnBall(push);
+            // Both ends of the swing move backward with the ground, so the foot leaves and meets it without a jerk.
+            float drag = -0.4f * 2f * halfStep * (1f - stance) / stance;
+            float x = (2f * q3 - 3f * q2 + 1f) * (off.x - halfStep) + (q3 - 2f * q2 + q) * drag
+                    + (3f * q2 - 2f * q3) * halfStep + (q3 - q2) * drag * 0.8f;
+            float y = Mathf.Lerp(off.y, 0f, RigMath.Ease(q / 0.5f))
+                    + (0.05f + 0.20f * k) * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.PI * Mathf.Pow(q, 0.75f))), 1.2f);
+            float angle = q < 0.28f ? Mathf.Lerp(push, push - 34f * k, RigMath.Ease(q / 0.28f))
+                : Mathf.Lerp(push - 34f * k, 7f * k, RigMath.Ease((q - 0.28f) / 0.6f));
+            return new Vector3(x, y, angle);
+        }
+
+        /// <summary>Where the ankle goes when the foot turns about its ball, relative to the flat foot.</summary>
+        private Vector2 OnBall(float angle) => ball + Rotate(-ball, angle);
+
+        private Vector3 Ball(RigJoint foot)
+        {
+            // The boots point along the model's X at rest and the pose turns them in its plane only.
+            Vector2 at = InModel(foot.Transform);
+            float angle = foot.Transform == footR.Transform ? Displayed.FootAngleR : Displayed.FootAngleL;
+            Vector2 point = at + Rotate(ball, angle);
+            return Model.TransformPoint(new Vector3(point.x, point.y, Model.InverseTransformPoint(foot.Transform.position).z));
+        }
+
+        /// <summary>
+        /// The cape fling, over the upper body only: the right hand reaches across for the edge of the mantle and throws it
+        /// out and back, while the left hand stays on the hilt.
+        /// </summary>
+        private static BodyPose FlingPose(in BodyPose loco, float t)
+        {
+            static BodyPose Arm(BodyPose p, float shoulder, float roll, float elbow, float wrist, float twist, float lean, float head)
+            {
+                p.ShoulderR = shoulder;
+                p.ShoulderRollR = roll;
+                p.ElbowR = elbow;
+                p.WristR = wrist;
+                p.SpineTwist = twist;
+                p.Spine += lean;
+                p.Head += head;
+                return p;
+            }
+
+            var gather = Arm(loco, 46f, -16f, 92f, 12f, -14f, -5f, -4f);
+            var thrown = Arm(loco, -62f, 50f, 8f, -28f, 24f, 4f, 3f);
+            if (t < FlingGathered)
+                return BodyPose.Lerp(loco, gather, RigMath.EaseOut(t / FlingGathered));
+            if (t < FlingThrown)
+                return BodyPose.Lerp(gather, thrown, RigMath.Ease((t - FlingGathered) / (FlingThrown - FlingGathered)));
+            if (t < FlingHeld)
+                return thrown;
+            return BodyPose.Lerp(thrown, loco, RigMath.Ease((t - FlingHeld) / (FlingSeconds - FlingHeld)));
+        }
+
         private BodyPose SheathePose(in BodyPose loco, float t)
         {
             // Upper-body flourish & sheathe overlay so it works smoothly both standing and on the move:
@@ -666,7 +852,7 @@ namespace AIGC
                 p.ShoulderL = Mathf.Lerp(loco.ShoulderL, -12f, e);
                 p.ShoulderRollL = -4f;
                 p.ElbowL = Mathf.Lerp(loco.ElbowL, 84f, e);
-                p.WristL = -24f;
+                p.WristL = HiltHand - 6f;
                 return p;
             }
 
@@ -682,7 +868,7 @@ namespace AIGC
                 p.ShoulderL = -18f;
                 p.ShoulderRollL = -4f;
                 p.ElbowL = 76f;
-                p.WristL = -18f;
+                p.WristL = HiltHand;
                 return p;
             }
 
@@ -698,7 +884,7 @@ namespace AIGC
             p.ShoulderL = -18f;
             p.ShoulderRollL = -4f;
             p.ElbowL = 76f;
-            p.WristL = -18f;
+            p.WristL = HiltHand;
             return p;
         }
 
@@ -722,21 +908,41 @@ namespace AIGC
             return p;
         }
 
+        /// <summary>
+        /// Each strike has four poses: the wind-up, the contact, the run-on past the target and the way back. The blade
+        /// crosses from the wind-up to the contact in two or three frames around the start of the active time. The contact
+        /// pose is the one that stands while a strike that landed is held, so it is the strongest of the four.
+        /// </summary>
         private BodyPose StrikePose(in BodyPose loco, float t, bool grounded, float speed)
         {
             var spec = combat.Chain.Current;
-            BodyPose antic, follow;
+            float settle = grounded ? 1f - Mathf.Clamp01(speed / 2.2f) : 0f;
+            // Standing, the feet step into the strike. On the move they keep running.
+            BodyPose Feet(BodyPose p, float hipX, float hipY, float right, float left, float leftAngle = 0f)
+            {
+                p.Hip = Vector2.Lerp(p.Hip, new Vector2(hipX, hipY), settle);
+                p.FootR = Vector2.Lerp(p.FootR, new Vector2(right, ankleHeight), settle);
+                p.FootL = Vector2.Lerp(p.FootL, new Vector2(left, ankleHeight) + OnBall(leftAngle), settle);
+                p.FootAngleR = Mathf.Lerp(p.FootAngleR, 0f, settle);
+                p.FootAngleL = Mathf.Lerp(p.FootAngleL, leftAngle, settle);
+                return p;
+            }
+
+            BodyPose antic, contact, over;
             switch (combat.Chain.Index)
             {
                 case 0:
-                    // Overhead slash: blade behind the head, then over the top to forward-down.
-                    antic = Upper(loco, 8f, 25f, 4f, 160f, 40f, 170f, 60f, 40f);
-                    follow = Upper(loco, -18f, -20f, -8f, 25f, 5f, -30f, -35f, 20f, -0.03f);
+                    // Overhead slash: from behind the head over the top and down through the target.
+                    antic = Feet(Upper(loco, 10f, 26f, 6f, 162f, 42f, 150f, 62f, 42f), -0.03f, -0.03f, 0.18f, -0.18f);
+                    contact = Feet(Upper(loco, -14f, -14f, -4f, 70f, 8f, 2f, -25f, 22f, -0.04f), 0.07f, -0.07f, 0.31f, -0.24f, -8f);
+                    over = Feet(Upper(loco, -20f, -22f, -9f, 20f, 5f, -42f, -38f, 20f, -0.05f), 0.09f, -0.09f, 0.31f, -0.24f, -12f);
                     break;
                 case 1:
-                    // Rising backhand: blade low behind, then up through the front.
-                    antic = Upper(loco, -15f, -20f, -4f, -20f, 30f, -110f, 40f, 30f, -0.04f);
-                    follow = Upper(loco, 8f, 20f, 6f, 150f, 10f, 160f, -20f, 25f);
+                    // Rising backhand: the hand drawn back past the hip, then up through the target. The point starts low in
+                    // front, because a smear that sweeps along the road looks like a reflection of the blade.
+                    antic = Feet(Upper(loco, -17f, -24f, -6f, -48f, 34f, -56f, 42f, 30f, -0.05f), 0.02f, -0.09f, 0.31f, -0.24f, -6f);
+                    contact = Feet(Upper(loco, -4f, 8f, 0f, 78f, 6f, 16f, -8f, 26f, -0.03f), 0.08f, -0.06f, 0.31f, -0.24f, -10f);
+                    over = Feet(Upper(loco, 7f, 22f, 6f, 138f, 10f, 122f, -24f, 25f), 0.06f, -0.03f, 0.31f, -0.24f, -14f);
                     break;
                 default:
                     // Finisher lunge: chambered at the hip, then a full extension thrust.
@@ -744,115 +950,137 @@ namespace AIGC
                     {
                         // Plate C court-fencing lunge: planted front boot, long extended rear leg, level saber point
                         // and bare free arm sweeping straight back as counterweight.
-                        antic = Upper(loco, -4f, 30f, 3f, -26f, 118f, 8f, 44f, 56f, -0.08f);
-                        follow = Upper(loco, -14f, -26f, 5f, 88f, 0f, 0f, -92f, 6f);
-                        if (grounded && speed < 2.2f)
-                        {
-                            float settle = 1f - Mathf.Clamp01(speed / 2.2f);
-                            antic.FootR = Vector2.Lerp(antic.FootR, new Vector2(0.28f, ankleHeight), settle);
-                            antic.FootL = Vector2.Lerp(antic.FootL, new Vector2(-0.32f, ankleHeight), settle);
-                            follow.Hip = Vector2.Lerp(follow.Hip, new Vector2(0.16f, -0.22f), settle);
-                            follow.FootR = Vector2.Lerp(follow.FootR, new Vector2(0.70f, ankleHeight), settle);
-                            follow.FootL = Vector2.Lerp(follow.FootL, new Vector2(-0.58f, ankleHeight), settle);
-                            follow.FootAngleL = -24f * settle;
-                        }
+                        antic = Feet(Upper(loco, -2f, 32f, 3f, -28f, 120f, 8f, 46f, 58f, -0.08f), -0.06f, -0.10f, 0.26f, -0.32f);
+                        contact = Feet(Upper(loco, -14f, -26f, 5f, 88f, 0f, 0f, -92f, 6f), 0.16f, -0.22f, 0.70f, -0.58f, -24f);
+                        over = Feet(Upper(loco, -18f, -30f, 4f, 91f, 0f, 0f, -98f, 4f), 0.20f, -0.25f, 0.70f, -0.58f, -28f);
                         break;
                     }
-                    antic = Upper(loco, -5f, 30f, 0f, -30f, 120f, 10f, 50f, 60f, -0.08f);
-                    follow = Upper(loco, -22f, -25f, -6f, 88f, 0f, 0f, -70f, 15f);
-                    if (grounded && speed < 2f)
-                    {
-                        float settle = 1f - Mathf.Clamp01(speed / 2f);
-                        antic.FootR = Vector2.Lerp(antic.FootR, new Vector2(0.26f, ankleHeight), settle);
-                        antic.FootL = Vector2.Lerp(antic.FootL, new Vector2(-0.3f, ankleHeight), settle);
-                        follow.Hip = Vector2.Lerp(follow.Hip, new Vector2(0.17f, -0.15f), settle);
-                        follow.FootR = Vector2.Lerp(follow.FootR, new Vector2(0.62f, ankleHeight), settle);
-                        follow.FootL = Vector2.Lerp(follow.FootL, new Vector2(-0.46f, ankleHeight), settle);
-                        follow.FootAngleL = -18f * settle;
-                    }
+                    antic = Feet(Upper(loco, -3f, 32f, 0f, -30f, 122f, 10f, 52f, 60f, -0.08f), -0.05f, -0.09f, 0.26f, -0.30f);
+                    contact = Feet(Upper(loco, -20f, -25f, -5f, 88f, 0f, 0f, -70f, 15f), 0.16f, -0.14f, 0.62f, -0.46f, -18f);
+                    over = Feet(Upper(loco, -24f, -28f, -7f, 91f, 0f, 0f, -78f, 12f), 0.19f, -0.17f, 0.62f, -0.46f, -22f);
                     break;
             }
 
-            if (t < spec.Startup)
-                return antic;
+            if (t < spec.Startup + StrikeSpec.Snap)
+                return BodyPose.Lerp(antic, contact, spec.Crossed(t));
             if (t < spec.ActiveEnd)
-                return BodyPose.Lerp(antic, follow, RigMath.Ease((t - spec.Startup) / spec.Active));
+                return BodyPose.Lerp(contact, over, spec.RunOn(t));
             float recover = Mathf.Clamp01((t - spec.ActiveEnd) / Mathf.Max(spec.Recovery, 0.01f));
-            return BodyPose.Lerp(follow, loco, RigMath.Ease((recover - 0.35f) / 0.65f));
+            return BodyPose.Lerp(over, loco, RigMath.Ease((recover - 0.35f) / 0.65f));
         }
 
-        private BodyPose DodgePose(in BodyPose loco, float t, bool grounded)
+        private BodyPose DodgePose(in BodyPose loco, float t, bool grounded, float dt)
         {
             var spec = combat.Dodge.Spec;
-            BodyPose p;
             if (IsHeroine)
+                return DodgeStepPose(loco, t, grounded, dt);
+            var p = Upper(loco, -32f, 0f, 18f, -40f, 20f, 180f, -50f, 30f);
+            if (grounded)
             {
-                float d = Mathf.Clamp01(t / Mathf.Max(spec.Duration, 0.01f));
-                float stepIn = RigMath.EaseOut(Mathf.Clamp01(d / 0.45f));
-                float extend = RigMath.EaseOut(Mathf.Clamp01(d / 0.55f));
-                float kickLift = Mathf.Sin(Mathf.PI * Mathf.Clamp01(d / 0.88f));
-
-                if (weaponState == WeaponState.Sheathed)
-                {
-                    // Unarmed forward-leaning dash: torso and head pitch downward together in one aerodynamic line,
-                    // left hand steadying waist hilt, right arm swept cleanly open-and-back.
-                    p = loco;
-                    p.HipBend = -12f;
-                    p.Spine = -38f;
-                    p.SpineTwist = 8f;
-                    p.Head = -46f;
-                    p.HeadYaw = 0f;
-                    p.ShoulderR = -58f;
-                    p.ShoulderRollR = 26f;
-                    p.ElbowR = 16f;
-                    p.WristR = -12f;
-                    p.ShoulderL = -30f;
-                    p.ShoulderRollL = -4f;
-                    p.ElbowL = 94f;
-                    p.WristL = -22f;
-                }
-                else
-                {
-                    // Armed forward-leaning dash without reversing the saber: blade stays angled forward-low
-                    // in a natural fencing grip while both torso and head pitch downward together.
-                    p = Upper(loco, -38f, -10f, -46f, -26f, 46f, -22f, -60f, 22f);
-                    p.HipBend = -12f;
-                    p.ShoulderRollR = 10f;
-                }
-
-                // Both armed and unarmed dodges step the left foot boldly forward while kicking the right foot
-                // explosively backward off the ground.
-                if (grounded)
-                {
-                    p.Hip = new Vector2(0.08f, -0.20f);
-                    p.FootL = new Vector2(Mathf.Lerp(0.24f, 0.44f, stepIn), ankleHeight + 0.03f * Mathf.Sin(Mathf.PI * stepIn));
-                    p.FootAngleL = Mathf.Lerp(10f, 0f, stepIn);
-                    p.FootR = new Vector2(Mathf.Lerp(-0.24f, -0.56f, extend), ankleHeight + 0.12f * kickLift);
-                    p.FootAngleR = Mathf.Lerp(-22f, -48f, extend);
-                }
-                else
-                {
-                    Vector2 hip = hipsRest + new Vector2(0.06f, -0.05f);
-                    p.Hip = new Vector2(0.06f, -0.05f);
-                    p.FootL = hip + new Vector2(0.36f, -0.56f);
-                    p.FootAngleL = 12f;
-                    p.FootR = hip + new Vector2(-0.44f, -0.60f + 0.08f * kickLift);
-                    p.FootAngleR = -44f;
-                }
-            }
-            else
-            {
-                p = Upper(loco, -32f, 0f, 18f, -40f, 20f, 180f, -50f, 30f);
-                if (grounded)
-                {
-                    p.Hip = new Vector2(0.04f, -0.2f);
-                    p.FootR = new Vector2(0.32f, ankleHeight);
-                    p.FootL = new Vector2(-0.46f, ankleHeight + 0.03f);
-                    p.FootAngleL = -30f;
-                }
+                p.Hip = new Vector2(0.04f, -0.2f);
+                p.FootR = new Vector2(0.32f, ankleHeight);
+                p.FootL = new Vector2(-0.46f, ankleHeight + 0.03f);
+                p.FootAngleL = -30f;
             }
             float recover = (t - spec.Duration) / Mathf.Max(spec.Recovery, 0.01f);
             return recover <= 0f ? p : BodyPose.Lerp(p, loco, RigMath.Ease(recover));
+        }
+
+        /// <summary>
+        /// The heroine dodges with one long step forward. The left foot pushes off from the spot where it stands, the right
+        /// foot reaches ahead and comes down as the dash ends, and her weight settles over it while the left foot is drawn
+        /// in. A run that goes on after the dodge starts from that planted foot.
+        /// </summary>
+        private BodyPose DodgeStepPose(in BodyPose loco, float t, bool grounded, float dt)
+        {
+            var spec = combat.Dodge.Spec;
+            float x = Model.position.x, across = motor.Facing * Mathf.Cos(activeYaw * Mathf.Deg2Rad);
+            float Ahead(float world) => (world - x) / across;
+            if (t < dodgeTime)
+            {
+                dodgeFrom = Displayed.FootR;
+                dodgePush = x + Mathf.Clamp(Displayed.FootL.x, -0.35f, 0.1f) * across;
+                dodgeFooting = grounded ? 1f : 0f;
+                gaitPhase = 0.5f;
+            }
+            if (t >= spec.Duration && (dodgeTime < spec.Duration || t < dodgeTime))
+                dodgePlant = x + DodgeStep * across;
+            dodgeTime = t;
+            dodgeFooting = Mathf.MoveTowards(dodgeFooting, grounded ? 1f : 0f, dt / 0.06f);
+
+            float d = Mathf.Clamp01(t / Mathf.Max(spec.Duration, 0.01f));
+            float after = t - spec.Duration;
+            float push = RigMath.EaseOut(d / 0.35f);
+            float land = RigMath.Ease(after / 0.05f);
+            BodyPose p;
+            if (weaponState == WeaponState.Sheathed)
+            {
+                // Left hand on the hilt, right arm swept back against the leading leg.
+                p = loco;
+                p.SpineTwist = Mathf.Lerp(6f, -8f, push);
+                p.HeadYaw = 0f;
+                p.ShoulderR = Mathf.Lerp(-20f, -54f, push) + 22f * land;
+                p.ShoulderRollR = 22f;
+                p.ElbowR = Mathf.Lerp(14f, 24f, push);
+                p.WristR = -12f;
+                p.ShoulderL = -30f;
+                p.ShoulderRollL = -4f;
+                p.ElbowL = 92f;
+                p.WristL = HiltHand - 4f;
+            }
+            else
+            {
+                // The saber stays low in front, and the free arm balances it.
+                p = Upper(loco, 0f, -8f, 0f, Mathf.Lerp(-34f, -16f, land), 52f, -20f, Mathf.Lerp(20f, 46f, push), Mathf.Lerp(40f, 18f, push));
+                p.ShoulderRollR = 10f;
+            }
+            p.HipBend = Mathf.Lerp(-9f, -4f, land);
+            p.Spine = Mathf.Lerp(-22f, -10f, land);
+            p.Head = -5f;
+
+            // On the ground. The ankle of the trailing foot rises with its heel, so the toes never sink into the road.
+            float left = Ahead(dodgePush);
+            float heel = -38f * RigMath.Ease((-0.1f - left) / 0.4f);
+            float drag = RigMath.Ease((d - 0.25f) / 0.75f);
+            bool pushing = left > -0.56f && d < 0.5f;
+            if (!pushing)
+                heel = Mathf.Lerp(-42f, -54f, drag);
+            Vector2 raised = OnBall(heel);
+            var footL = pushing
+                ? new Vector2(Mathf.Max(left, -0.56f) + 0.6f * raised.x, raised.y)
+                : new Vector2(Mathf.Lerp(-0.54f, -0.48f, drag), raised.y + 0.05f * Mathf.Sin(Mathf.PI * drag));
+            // The knee drives up first, then the leg reaches out and the foot comes down.
+            var footR = new Vector2(Mathf.Lerp(dodgeFrom.x, DodgeStep, RigMath.EaseOut(d / 0.95f)), 0.24f * Mathf.Sin(Mathf.PI * Mathf.Pow(d, 0.7f)));
+            float toe = Mathf.Lerp(-6f, 14f, RigMath.Ease(d / 0.5f)) * (1f - RigMath.Ease((d - 0.85f) / 0.15f));
+            if (after >= 0f)
+                footR = new Vector2(Mathf.Clamp(Ahead(dodgePlant), -0.4f, DodgeStep), 0f);
+            float dip = Mathf.Sin(Mathf.PI * Mathf.Clamp01(after / 0.10f));
+            var hipOnGround = new Vector2(Mathf.Lerp(0f, 0.10f, push) - 0.02f * land, -0.10f - 0.06f * push - 0.05f * dip);
+
+            // In the air she takes the same step without a floor.
+            var hipInAir = new Vector2(0.06f, -0.04f);
+            Vector2 below = hipsRest + hipInAir - new Vector2(0f, ankleHeight);
+            p.Hip = Vector2.Lerp(hipInAir, hipOnGround, dodgeFooting);
+            p.FootR = new Vector2(0f, ankleHeight) + Vector2.Lerp(below + new Vector2(0.38f, -0.56f), footR, dodgeFooting);
+            p.FootL = new Vector2(0f, ankleHeight) + Vector2.Lerp(below + new Vector2(-0.46f, -0.58f), footL, dodgeFooting);
+            p.FootAngleR = Mathf.Lerp(12f, toe, dodgeFooting);
+            p.FootAngleL = Mathf.Lerp(-46f, heel, dodgeFooting);
+            if (after <= 0f)
+                return p;
+
+            // The body moves on over the planted foot. Only the left foot lifts, to come in from behind. A run takes the
+            // planted foot over before the dodge ends, so its stride goes on without a blend.
+            float recover = after / Mathf.Max(spec.Recovery, 0.01f);
+            float settle = RigMath.Ease((recover - 0.15f) / 0.85f);
+            var pose = BodyPose.Lerp(p, loco, settle);
+            if (grounded)
+            {
+                float release = motor.MoveInput != 0f ? RigMath.Ease((recover - 0.6f) / 0.4f) : 0f;
+                pose.FootR = Vector2.Lerp(p.FootR, loco.FootR, release);
+                pose.FootAngleR = Mathf.Lerp(p.FootAngleR, loco.FootAngleR, release);
+                pose.FootL.y += 0.07f * Mathf.Sin(Mathf.PI * settle);
+            }
+            return pose;
         }
 
         private BodyPose HurtPose(in BodyPose loco)
@@ -1007,8 +1235,21 @@ namespace AIGC
 
             if (mantleChain != null)
             {
-                mantleChain.Step(Wind(mantleChain, ref mantleRoot, ref mantleWind), back + 4f, trailingThigh + 8f, dt);
-                mantleChain.Pose(back);
+                var wind = Wind(mantleChain, ref mantleRoot, ref mantleWind);
+                // The hand throws the cloth out and back, and it swings to rest.
+                float thrown = flingTime - FlingGathered, open = 0f;
+                if (Flinging && thrown > 0f)
+                {
+                    if (!clothThrown)
+                        mantleChain.Throw(-480f);
+                    clothThrown = true;
+                    wind += new Vector2(30f, -10f) * Mathf.Sin(Mathf.PI * Mathf.Clamp01(thrown / 0.30f));
+                    float swing = Mathf.Max(0f, thrown - 0.14f);
+                    open = FlingTwist * RigMath.Ease(thrown / 0.14f) * Mathf.Exp(-5f * swing) * Mathf.Cos(7f * swing);
+                }
+                clothTwist = Mathf.Lerp(clothTwist, open, 1f - Mathf.Exp(-dt / 0.04f));
+                mantleChain.Step(wind, back + 4f, trailingThigh + 8f, dt);
+                mantleChain.Pose(back, clothTwist);
             }
             if (hairChain != null)
             {

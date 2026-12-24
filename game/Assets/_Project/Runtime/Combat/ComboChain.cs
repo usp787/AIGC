@@ -23,8 +23,28 @@ namespace AIGC
         public Vector2 HitboxOffset;
         public Vector2 HitboxSize;
 
+        /// <summary>
+        /// Seconds before and after the start of the active time in which the weapon crosses from the wind-up to the
+        /// target. That is two or three frames, so the strongest pose stands when a hit freezes it.
+        /// </summary>
+        public const float Snap = 0.02f;
+
         public float ActiveEnd => Startup + Active;
         public float Duration => Startup + Active + Recovery;
+
+        /// <summary>For poses: how far the weapon has crossed at a time, 0 in the wind-up and 1 at contact.</summary>
+        public float Crossed(float time)
+        {
+            float t = Mathf.InverseLerp(Startup - Snap, Startup + Snap, time);
+            return t * t;
+        }
+
+        /// <summary>For poses: how far the weapon has run on after contact, 0 to 1 at the end of the active time.</summary>
+        public float RunOn(float time)
+        {
+            float t = 1f - Mathf.InverseLerp(Startup + Snap, ActiveEnd, time);
+            return 1f - t * t;
+        }
     }
 
     /// <summary>

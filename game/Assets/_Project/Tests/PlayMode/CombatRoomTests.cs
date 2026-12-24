@@ -197,6 +197,145 @@ namespace AIGC.Tests
             Assert.AreEqual(0, player.Chain.NextIndex, "The chain restarts after the finisher");
         }
 
+        /// <summary>What one physics step looked like after it ran.</summary>
+        private struct Step
+        {
+            public bool Mine, Theirs;
+            public float Elapsed, X, TargetX;
+            public int Index;
+        }
+
+        /// <summary>Presses attack once and records every physics step until the strike is over.</summary>
+        private IEnumerator Record(List<Step> steps, Health target)
+        {
+            var next = new WaitForFixedUpdate();
+            bool moves = target.TryGetComponent<Rigidbody2D>(out var targetBody);
+            int started = player.Chain.Started;
+            Send(Button.Attack);
+            yield return null;
+            Send(null);
+            for (int i = 0; i < 90 && (player.Chain.Started == started || !player.Chain.Idle); i++)
+            {
+                yield return next;
+                Assert.AreEqual(1f, Time.timeScale, "The stop belongs to the two fighters only");
+                steps.Add(new Step
+                {
+                    Mine = player.Frozen, Theirs = target.Frozen, Elapsed = player.Chain.Elapsed, Index = player.Chain.Index,
+                    X = body.position.x, TargetX = moves ? targetBody.position.x : target.transform.position.x
+                });
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AStrikeThatLandsStopsBothFightersAndThenLetsGo([Values(30, 60, 144)] int fps)
+        {
+            Time.captureDeltaTime = 1f / fps;
+            var pursuer = room.Encounters[0].Enemies[0].GetComponent<Pursuer>();
+            yield return StandAt(pursuer.transform.position.x - 1.2f, 1);
+            var steps = new List<Step>();
+            yield return Record(steps, pursuer.Health);
+            Assert.AreEqual(1, pursuer.Health.HitsTaken);
+
+            // The target stops on the step of the hit and she stops one step later, with the blade on it. They go on together.
+            int hit = steps.FindIndex(s => s.Theirs), stop = steps.FindIndex(s => s.Mine);
+            Assert.AreEqual(hit + 1, stop);
+            Assert.AreEqual(4, steps.Count(s => s.Theirs), "0.06 s and the step before");
+            Assert.AreEqual(3, steps.Count(s => s.Mine), "0.06 s");
+            Assert.AreEqual(steps.FindLastIndex(s => s.Theirs), steps.FindLastIndex(s => s.Mine));
+            foreach (var step in steps.Where(s => s.Mine))
+            {
+                Assert.AreEqual(player.Strikes[0].Startup + StrikeSpec.Snap, step.Elapsed, 1e-4f, "The strike waits in its contact pose");
+                Assert.AreEqual(steps[stop].X, step.X, 1e-3f, "She stands still");
+            }
+            foreach (var step in steps.Where(s => s.Theirs))
+                Assert.AreEqual(steps[hit].TargetX, step.TargetX, 1e-3f, "The target stands still");
+            Assert.Greater(steps[^1].TargetX, steps[hit].TargetX + 0.03f, "The knockback follows the stop");
+        }
+
+        [UnityTest]
+        public IEnumerator TheFinisherStopsLongerAndAMissDoesNotStop()
+        {
+            var counts = new List<int>();
+            yield return StandAt(dummy.transform.position.x - 1f, 1);
+            for (int i = 0; i < 3; i++)
+            {
+                var steps = new List<Step>();
+                yield return Record(steps, dummy.Health);
+                Assert.AreEqual(i, steps.Max(s => s.Index));
+                counts.Add(steps.Count(s => s.Mine));
+            }
+            CollectionAssert.AreEqual(new[] { 3, 3, 6 }, counts);
+
+            yield return new WaitForSeconds(0.4f);
+            yield return StandAt(dummy.transform.position.x - 5f, -1);
+            var miss = new List<Step>();
+            yield return Record(miss, dummy.Health);
+            Assert.AreEqual(3, dummy.Health.HitsTaken);
+            Assert.IsFalse(miss.Any(s => s.Mine || s.Theirs), "Nothing stops on a miss");
+            Assert.AreEqual(player.Strikes[0].Duration, miss.Count(s => s.Index == 0) * Time.fixedDeltaTime, 0.021f, "A miss keeps its old length");
+        }
+
+        [UnityTest]
+        public IEnumerator PressesCountDuringTheStopAndADodgeOrAHitEndsIt()
+        {
+            yield return StandAt(dummy.transform.position.x - 1f, 1);
+
+            // An attack pressed during the stop queues the next strike.
+            yield return Tap(Button.Attack);
+            yield return Until(() => player.Frozen, 0.3f, "No stop");
+            yield return Tap(Button.Attack);
+            yield return Until(() => player.Chain.Index == 1, 0.4f, "The press during the stop was lost");
+            yield return Until(() => player.Chain.Idle, 1f, "The chain did not end");
+            yield return new WaitForSeconds(0.5f);
+
+            // A dodge leaves at once, at full speed.
+            yield return Tap(Button.Attack);
+            yield return Until(() => player.Frozen, 0.3f, "No stop");
+            float x = body.position.x;
+            Send(Button.Dodge, -1);
+            yield return Until(() => player.Dodge.Moving, 0.05f, "The stop held the dodge back");
+            Send(null);
+            Assert.IsFalse(player.Frozen);
+            Assert.IsTrue(player.Chain.Idle);
+            Assert.IsTrue(dummy.Health.Frozen, "The target still stands");
+            yield return Until(() => !player.Dodge.Busy, 1f, "Dodge did not end");
+            Assert.Less(body.position.x, x - 2.5f, "The dodge covers its distance");
+
+            // So does being hit.
+            yield return StandAt(dummy.transform.position.x - 1f, 1);
+            yield return new WaitForSeconds(0.4f);
+            yield return Tap(Button.Attack);
+            yield return Until(() => player.Frozen, 0.3f, "No stop");
+            Assert.IsTrue(player.Health.TryDamage(new HitInfo(1, new Vector2(-3f, 2f))));
+            Assert.IsFalse(player.Frozen);
+            Assert.AreEqual(-3f, body.linearVelocity.x, 1e-3f);
+            Assert.Greater(body.gravityScale, 0f);
+        }
+
+        [UnityTest]
+        public IEnumerator AStopInTheAirKeepsTheJump()
+        {
+            yield return StandAt(dummy.transform.position.x - 1f, 1);
+            float scale = body.gravityScale;
+            Send(Button.Attack);
+            yield return new WaitForSeconds(0.03f);
+            Send(Button.Jump);
+            var next = new WaitForFixedUpdate();
+            var speeds = new List<(bool held, float vy, float y)>();
+            for (int i = 0; i < 16; i++)
+            {
+                yield return next;
+                speeds.Add((player.Frozen, body.linearVelocity.y, body.position.y));
+            }
+            Send(null);
+            int stop = speeds.FindIndex(s => s.held), last = speeds.FindLastIndex(s => s.held);
+            Assert.Greater(stop, 0, "The strike did not land");
+            Assert.Greater(speeds[stop - 1].vy, 5f, "She was rising");
+            Assert.AreEqual(speeds[stop].y, speeds[last].y, 1e-3f, "She hangs in the air");
+            Assert.AreEqual(speeds[stop - 1].vy, speeds[last + 1].vy, 1.2f, "And rises on at the same speed");
+            Assert.AreEqual(scale, body.gravityScale, 1e-4f);
+        }
+
         [UnityTest]
         public IEnumerator HeldAttackDoesNotRepeatAndInterruptionsResetChain([Values] bool gamepad)
         {

@@ -69,6 +69,7 @@ namespace AIGC
         private float blendElapsed;
         private float blendDuration;
         private bool posed;
+        private float flinch, flinchSide;
 
         /// <summary>Pose shown last frame.</summary>
         public BodyPose Displayed { get; private set; }
@@ -227,6 +228,29 @@ namespace AIGC
 
         /// <summary>True during the stance part of a gait phase.</summary>
         protected static bool InStance(float phase, float stance) => Mathf.Repeat(phase, 1f) < stance;
+
+        /// <summary>Every hit on this Health rocks the pose, also one that does not interrupt an attack.</summary>
+        protected void FlinchWith(Health health, System.Func<int> facing) => health.Damaged += hit =>
+        {
+            flinch = 1f;
+            // Away from the blow: backward from the front, forward from behind.
+            flinchSide = hit.Knockback.x * facing() > 0f ? -0.6f : 1f;
+        };
+
+        /// <summary>
+        /// Adds the rock of the last hit. It is at its widest while the strike holds the body still. The right arm stays
+        /// out of it, so a raised weapon keeps warning.
+        /// </summary>
+        protected BodyPose Rocked(BodyPose pose, float deltaTime)
+        {
+            float f = flinch * flinch * flinchSide;
+            flinch = Mathf.Max(0f, flinch - deltaTime / 0.24f);
+            pose.Hip.x -= 0.07f * f;
+            pose.Spine += 20f * f;
+            pose.Head += 26f * f;
+            pose.ShoulderL += 25f * Mathf.Abs(f);
+            return pose;
+        }
 
         protected void Apply(in BodyPose target)
         {

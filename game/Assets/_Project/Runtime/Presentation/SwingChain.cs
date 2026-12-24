@@ -95,6 +95,13 @@ namespace AIGC
             }
         }
 
+        /// <summary>Gives the links a push, in degrees per second. The free end takes the most of it.</summary>
+        public void Throw(float speed)
+        {
+            for (int i = 0; i < links.Length; i++)
+                velocities[i] += speed * Mathf.Lerp(0.7f, 1.3f, Along(i));
+        }
+
         /// <summary>
         /// Lets the chain fall back toward the body when the character turns around. The model is mirrored in one
         /// frame, and a chain that kept its angle would jump from one side to the other at full length.
@@ -108,12 +115,15 @@ namespace AIGC
             }
         }
 
-        /// <summary>Applies the angles to the joints, given the absolute angle of the part the chain hangs from.</summary>
-        public void Pose(float parentAngle)
+        /// <summary>
+        /// Applies the angles to the joints, given the absolute angle of the part the chain hangs from. A twist turns the
+        /// chain about its own length, a share of it at every link, so the free end turns furthest.
+        /// </summary>
+        public void Pose(float parentAngle, float twist = 0f)
         {
             for (int i = 0; i < links.Length; i++)
             {
-                links[i].Pose(shown[i] - parentAngle);
+                links[i].Pose(shown[i] - parentAngle, twist / links.Length);
                 parentAngle = shown[i];
             }
         }

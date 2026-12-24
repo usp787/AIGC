@@ -1,8 +1,35 @@
 # Development handoff
 
-## Illustrated mantle, ponytail and goblins (ready for user playtest)
+## Heroine moves and the first hit feel (ready for user playtest)
 
-**Build: `game/Builds/Phase3E-Stage/AIGC.exe`** (rebuilt on 2026-12-23). Claude Code was the Unity integrator and releases ownership here. The illustrated shading is committed (`Add illustrated heroine assets and shader materials`). The work below is not.
+**Build: `game/Builds/Phase3E-Stage/AIGC.exe`** (rebuilt on 2026-12-23). Claude Code was the Unity integrator and releases ownership here. This work is not committed.
+
+- **What changed** — After trying the mantle, the user asked for seven things. How each works and where to tune it is in the game README under [heroine moves](../game/README.md#heroine-moves) and [hit stop](../game/README.md#hit-stop). See [all of them in the game](character-quality-study/motion-in-game.png).
+  - Mantle and costume are the same on both sides below the collar. "Symmetric body" was read as the costume. Her head keeps the user's own repaint.
+  - A cape fling with the right hand after a run.
+  - No pale patch on the mantle, and no light from the saber on the road. The second is a trial: `ForestStage.StrikeLightOn` brings it back.
+  - The same run speed with fewer steps.
+  - A dodge that is one step forward. Its tint is paler, because the old one turned the illustrated look green.
+  - A first version of the hit feel, which is step 3 of the [character quality study](character-quality-study.md#third-result-her-moves-and-the-first-hit-feel).
+- **Changed files**
+  - Combat rules: `PlayerCombat`, `ComboChain`, `Health`, `HitQuery`, `PlayerMotor`, `Pursuer`, `Sentry`, `TargetDummy`. These act in every combat room.
+  - Presentation: `HunterPoser`, both goblin posers, `BlockoutPoser`, `BladeTrail`, `SwingChain`, `StrikeLight`, `CombatFeedback` and the new `ImpactBurst.cs`.
+  - Art: `dress_heroine.py`, `paint_heroine_regions.py`, `preview_illustrated.py`, and the FBX, three maps and shader in `Forest/Heroine/Illustrated/`.
+  - `Heroine.prefab`, and one line of `ForestHeroine.unity` that disables the strike light.
+- **Verification**
+  - Edit Mode, 112 of 112 (`game/Logs/Motion1Edit.xml`). Play Mode, 71 of 71 (`Motion1PlayA.xml`, `Motion1PlayB.xml`). The explicit captures ran separately (`Motion1Cap.xml`, `Motion1CapForest.xml`).
+  - The new symmetry and rim tests fail on the previous art, as they should (`Motion1OldArt.xml`).
+  - The hit stop was tested at three frame rates, on a miss, in the air, and when a dodge or a hit ends it.
+  - Both installers ran again in a scratch copy. Generated assets, prefab and materials came out identical. `ForestStage.Install` only gave the scene's two generated groups new IDs.
+  - Player, RTX 4060 Laptop, Direct3D 12, 1080p window: 60.0 FPS, p95 16.76 ms, max 17.58 ms, no frame over 20 ms (`Motion1Benchmark.txt`). The benchmark bot mostly misses, with 3 hits in 62 strikes. An older build gave 3 in 61, so the new code did not cause that, but the run says little about frames with a hit.
+  - Settings re-serialized by batch runs were restored.
+- **Known limits** — No sound in the game yet. No stop when she is hit, and no camera movement. In a close view the fingers of the saber hand still splay instead of gripping, because the rig has no finger bones.
+- **Untested** — The user's playtest, a physical gamepad, native fullscreen.
+- **Next check** — The user plays the build and judges the length of the stop, the spark, the new run and dodge, the fling, and whether the road looks better without the blade's light. Then sound for swings, hits and steps is the next step for the hit feel.
+
+## Illustrated mantle, ponytail and goblins
+
+Committed, and superseded by the section above for the mantle's shape and the current build.
 
 - **What changed** — The user approved the illustrated look and asked for the mantle, ponytail and both goblins to match. It is now the default look. It has a long mantle and a high ponytail on joint chains of their own, and both goblins in ForestHeroine are drawn the same way. This is step 2 of the [character quality study](character-quality-study.md#proposed-order). See [all of them in the game](character-quality-study/cast-in-game.png), and the game README for the [look](../game/README.md#illustrated-look) and the [goblins](../game/README.md#illustrated-goblins).
 - **New files**
@@ -18,9 +45,7 @@
   - A second run of the look and goblin installers left `Assets/_Project` byte-identical. A second run of both Blender scripts gave the same images and geometry.
   - Player, RTX 4060 Laptop, Direct3D 12, 1080p window: 59.9 FPS, p95 16.77 ms, max 17.57 ms, no frame over 20 ms (`Dress2Benchmark.txt`). Before the warning fix, a cold start had no spike after the first 3 s, and the uncapped rate was 349 FPS against 343 without the new parts.
   - Settings re-serialized by batch runs were restored.
-- **Known limits** — The mantle hangs mostly behind her when she stands still. A faint cool patch shows on her shoulder cape. The defeated melee goblin squashes in midair, as the old model did. Her legs stay close to the ground in value.
-- **Untested** — The user's playtest, a physical gamepad, native fullscreen.
-- **Next check** — The user plays the build and judges how the mantle and ponytail swing, and whether the goblins fit her. Then step 3 of the study, "One strike, done properly", which is also a [known issue](../README.md#known-issues).
+- **Known limits** — The mantle hangs mostly behind her when she stands still. The defeated melee goblin squashes in midair, as the old model did. Her legs stay close to the ground in value.
 
 ## Character quality and level design research
 

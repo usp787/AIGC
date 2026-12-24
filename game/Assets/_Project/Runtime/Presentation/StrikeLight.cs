@@ -96,7 +96,7 @@ namespace AIGC
             {
                 Finisher = chain.IsFinisher;
                 var spec = chain.Current;
-                float t = chain.Elapsed + Mathf.Clamp(Time.time - Time.fixedTime, 0f, Time.fixedDeltaTime);
+                float t = Player.StrikeTime;
                 float rise = Mathf.InverseLerp(spec.Startup * 0.4f, spec.Startup + spec.Active * 0.35f, t);
                 float fall = 1f - Mathf.InverseLerp(spec.ActiveEnd, spec.ActiveEnd + (Finisher ? 0.26f : 0.12f), t);
                 envelope = Mathf.SmoothStep(0f, 1f, Mathf.Min(rise, fall));

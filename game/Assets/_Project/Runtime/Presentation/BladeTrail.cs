@@ -5,6 +5,7 @@ namespace AIGC
 {
     /// <summary>
     /// Presentation-only smear behind a swung weapon. The owner calls <see cref="Sample"/> after posing each frame.
+    /// The smear is a crescent: as wide as the blade at the blade, and narrowing along the path of the tip behind it.
     /// Samples are stored in this object's local space, which should be the model root, so running does not smear
     /// the arc. Between frames the blade is interpolated around a pivot (the shoulder), so a fast swing still draws
     /// a smooth arc at 30 to 144 FPS. Hit detection never reads this component.
@@ -54,13 +55,25 @@ namespace AIGC
                 mesh.Clear();
         }
 
-        /// <summary>Records the blade this frame while emitting, drops old points and rebuilds the mesh.</summary>
-        public void Sample()
+        /// <summary>
+        /// Records the blade this frame while emitting, drops old points and rebuilds the mesh. While a strike that landed
+        /// holds still, the smear stands with it and does not age.
+        /// </summary>
+        public void Sample(bool held = false)
         {
             if (mesh == null || Base == null || Tip == null)
                 return;
             float now = UnityEngine.Time.time;
-            if (Emitting)
+            if (held)
+            {
+                for (int i = 0; i < points.Count; i++)
+                {
+                    var p = points[i];
+                    p.Time += UnityEngine.Time.deltaTime;
+                    points[i] = p;
+                }
+            }
+            if (Emitting && !(held && points.Count > 0 && (points[^1].Tip - transform.InverseTransformPoint(Tip.position)).sqrMagnitude < 1e-6f))
             {
                 points.Add(new Point
                 {
@@ -95,7 +108,10 @@ namespace AIGC
                     Vector3 tip = pivot + Vector3.Slerp(a.Tip - a.Pivot, b.Tip - b.Pivot, t);
                     Vector3 root = pivot + Vector3.Slerp(a.Base - a.Pivot, b.Base - b.Pivot, t);
                     float age = Mathf.Clamp01((now - Mathf.Lerp(a.Time, b.Time, t)) / life);
-                    float alpha = Color.a * (1f - age) * (1f - age);
+                    // From the blade at 0 to the oldest point at 1.
+                    float behind = 1f - (i + t) / (points.Count - 1f);
+                    root = Vector3.Lerp(root, tip, 0.92f * behind);
+                    float alpha = Color.a * (1f - age) * (1f - age) * (1f - 0.6f * behind);
                     vertices.Add(root);
                     vertices.Add(tip);
                     colors.Add(new Color(Color.r, Color.g, Color.b, alpha * baseAlpha));

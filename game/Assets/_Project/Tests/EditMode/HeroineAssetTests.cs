@@ -367,6 +367,85 @@ namespace AIGC.Tests
                 Assert.Less(mat.GetColor("_BaseColor").maxColorComponent, 0.99f, $"{mat.name} rests below the flash");
         }
 
+        /// <summary>
+        /// Below the collar every point of the body and of the mantle has a twin on the other side. The generated body had a
+        /// lump for a left hand and a pouch on one hip only, up to 9 cm apart.
+        /// </summary>
+        [TestCase("HeroineIllustratedBody")]
+        [TestCase("HeroineTrailing")]
+        public void HerTwoSidesMatchBelowTheCollar(string part)
+        {
+            const float Collar = 1.40f, Cell = 0.02f, Near = 0.004f;
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(IllustratedModel);
+            var skin = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(s => s.sharedMesh.name == part);
+            // The locks of the ponytail hang below the collar too, each in its own way.
+            var weights = skin.sharedMesh.boneWeights;
+            var points = skin.sharedMesh.vertices.Where((_, i) => !skin.bones[weights[i].boneIndex0].name.StartsWith("Hair."))
+                .Select(p => model.transform.InverseTransformPoint(skin.transform.TransformPoint(p))).Where(p => p.y <= Collar).ToArray();
+            Assert.Greater(points.Length, 1000);
+            static Vector3Int Key(Vector3 p) => Vector3Int.FloorToInt(p / Cell);
+            var cells = points.ToLookup(Key);
+            int alone = 0;
+            for (int i = 0; i < points.Length; i += 3)
+            {
+                var twin = new Vector3(points[i].x, points[i].y, -points[i].z);
+                var key = Key(twin);
+                bool found = false;
+                for (int n = 0; n < 27 && !found; n++)
+                    found = cells[key + new Vector3Int(n % 3 - 1, n / 3 % 3 - 1, n / 9 - 1)].Any(p => (p - twin).sqrMagnitude < Near * Near);
+                if (!found)
+                    alone++;
+            }
+            Assert.Less(alone, points.Length / 3 * 0.005f, $"{alone} points have no twin");
+        }
+
+        /// <summary>
+        /// The alpha of the lit maps keeps the rim light off the cloth of the mantle, which it turned pink, and leaves it on
+        /// the ponytail.
+        /// </summary>
+        [Test]
+        public void TheRimLightLeavesTheMantleOut()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            var model = prefab.GetComponentInChildren<HunterLook>(true).Looks.First(l => l.Name == IllustratedLook).Model;
+            foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                string path = AssetDatabase.GetAssetPath(skin.sharedMaterials[0].GetTexture("_BaseMap"));
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                Assert.IsTrue(importer.DoesSourceTextureHaveAlpha(), path);
+                Assert.AreEqual(TextureImporterAlphaSource.FromInput, importer.alphaSource, path);
+                Assert.IsFalse(importer.alphaIsTransparency, $"{path}: transparent texels would lose their colour");
+                var paint = new Texture2D(2, 2);
+                try
+                {
+                    Assert.IsTrue(paint.LoadImage(System.IO.File.ReadAllBytes(path)));
+                    var mesh = skin.sharedMesh;
+                    var uvs = mesh.uv;
+                    var weights = mesh.boneWeights;
+                    float Share(System.Func<string, bool> bone)
+                    {
+                        var picked = Enumerable.Range(0, uvs.Length).Where(i => weights[i].weight0 > 0.5f && bone(skin.bones[weights[i].boneIndex0].name));
+                        return picked.Average(i => paint.GetPixelBilinear(uvs[i].x, uvs[i].y).a);
+                    }
+                    if (mesh.name == "HeroineTrailing")
+                    {
+                        Assert.Less(Share(b => b.StartsWith("Mantle.")), 0.02f, "The mantle");
+                        Assert.Greater(Share(b => b.StartsWith("Hair.")), 0.98f, "The ponytail");
+                    }
+                    else
+                    {
+                        Assert.Greater(Share(b => b == "Head"), 0.95f, "Her head");
+                        Assert.Greater(Share(b => b is "Boot.R" or "Shin.R"), 0.98f, "Her legs");
+                        Assert.Less(Share(b => b == "Spine"), 0.8f, "The capelet over her chest and shoulders is left out");
+                    }
+                }
+                finally
+                {
+                    Object.DestroyImmediate(paint);
+                }
+            }
+        }
+
         [Test]
         public void TheIllustratedMantleAndPonytailHangOnTheirOwnChains()
         {

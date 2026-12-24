@@ -11,8 +11,9 @@ smoothed over the mesh, then made again for each texel, so region borders are sm
 of quilting, folds and hair strands. The face keeps its paint, because it carries the eyes and brows.
 
 Writes HeroineIllustrated_Lit.png and HeroineIllustrated_Shade.png on the sculpt's UVs, by default into
-game/Assets/_Project/Forest/Heroine/Illustrated/. Both are plain sRGB images. Paint over them by hand if you like, but
-a new run overwrites that. A second run writes the same pixels.
+game/Assets/_Project/Forest/Heroine/Illustrated/. Both are plain sRGB images. The alpha of the lit map is the share of
+the rim light, none on the capelet. Paint over them by hand if you like, but a new run overwrites that. A second run
+writes the same pixels.
 """
 import os
 import sys
@@ -85,10 +86,15 @@ def read(path):
     return px.reshape(h, w, 4)[:, :, :3]
 
 
-def write(path, linear):
-    image = bpy.data.images.new(os.path.basename(path), SIZE, SIZE, alpha=False)
-    px = np.ones((SIZE, SIZE, 4), np.float32)
+def write(path, linear, alpha=None):
+    """Saves a square map. The alpha is stored as it is."""
+    size = linear.shape[0]
+    image = bpy.data.images.new(os.path.basename(path), size, size, alpha=alpha is not None)
+    image.alpha_mode = "CHANNEL_PACKED" if alpha is not None else "NONE"
+    px = np.ones((size, size, 4), np.float32)
     px[:, :, :3] = to_srgb(linear)
+    if alpha is not None:
+        px[:, :, 3] = alpha
     image.pixels.foreach_set(px.ravel())
     image.filepath_raw, image.file_format = path, "PNG"
     image.save()
@@ -267,9 +273,11 @@ def main():
     lit[face] = linear[face] * np.array(FACE_LIT)
     shade[face] = linear[face] * np.array(FACE_SHADE)
 
-    for name, colours in (("Lit", lit), ("Shade", shade)):
+    # The rim light leaves out the capelet, like the mantle that hangs from it. Soft at the border of the two.
+    rim = 1.0 - blur((region == NAMES.index("mantle")).astype(np.float32), covered, 3)[:, :, None]
+    for name, colours in (("Lit", np.concatenate([lit, rim], -1)), ("Shade", shade)):
         filled, _ = grow(colours.astype(np.float32) * covered[:, :, None], covered, MARGIN)
-        write(os.path.join(out_dir, f"HeroineIllustrated_{name}.png"), filled)
+        write(os.path.join(out_dir, f"HeroineIllustrated_{name}.png"), filled[:, :, :3], filled[:, :, 3] if name == "Lit" else None)
     share = np.bincount(region[covered], minlength=len(NAMES)) / covered.sum()
     print("[regions] " + ", ".join(f"{n} {s:.0%}" for n, s in zip(NAMES, share)) + f", face {face[covered].mean():.1%}")
 

@@ -878,10 +878,12 @@ MonoBehaviour:
     Recovery: 0.12
     Cooldown: 0.45
   hurtStun: 0.22
+  strikeFreeze: 0.06
+  finisherFreeze: 0.12
   Blade: {fileID: 0}
   BladeEdge: {fileID: 0}
   FinisherMaterial: {fileID: 0}
-  dodgeTint: {r: 0.55, g: 0.95, b: 1, a: 1}
+  dodgeTint: {r: 0.76, g: 0.93, b: 1, a: 1}
 --- !u!114 &5052063379500674794
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1129,8 +1131,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 1865823719814449270}
   m_AABB:
-    m_Center: {x: -0.1841063, y: 0.17536211, z: 0.002774641}
-    m_Extent: {x: 0.6155242, y: 0.9378871, z: 0.6388627}
+    m_Center: {x: -0.2155068, y: 0.17243111, z: 0.00000020861626}
+    m_Extent: {x: 0.5864065, y: 0.9408181, z: 0.67642486}
   m_DirtyAABB: 0
 --- !u!1 &8945066010667939820
 GameObject:
@@ -1362,8 +1364,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 5526624758090990892}
   m_AABB:
-    m_Center: {x: -0.026525915, y: -0.05564338, z: -0.0034551919}
-    m_Extent: {x: 0.6256374, y: 1.2656431, z: 0.6478338}
+    m_Center: {x: -0.0075633973, y: -0.05564338, z: 0.00000014901161}
+    m_Extent: {x: 0.6066749, y: 1.2656431, z: 0.6512891}
   m_DirtyAABB: 0
 --- !u!1001 &984061360252934563
 PrefabInstance:

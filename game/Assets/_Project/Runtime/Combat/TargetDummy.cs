@@ -34,7 +34,8 @@ namespace AIGC
 
         private void LateUpdate()
         {
-            wobble = Mathf.MoveTowards(wobble, 0f, Time.deltaTime * 3f);
+            if (!health.Frozen)
+                wobble = Mathf.MoveTowards(wobble, 0f, Time.deltaTime * 3f);
             if (Visual != null)
                 Visual.localRotation = Quaternion.Euler(0f, 0f, -wobble * 18f);
         }

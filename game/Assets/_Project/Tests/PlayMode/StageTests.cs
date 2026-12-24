@@ -166,10 +166,39 @@ namespace AIGC.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheRoadStaysDarkUnderTheBladeWhileTheStrikeLightIsOff()
+        {
+            var strike = Object.FindAnyObjectByType<StrikeLight>();
+            Assert.IsFalse(strike.enabled, "Off on trial since 2026-12-23");
+            var glow = strike.GetComponent<Light>();
+            var blade = Object.FindAnyObjectByType<Pursuer>();
+            blade.enabled = false;
+            player.Motor.Warp(new Vector2(blade.transform.position.x - 1.3f, player.transform.position.y));
+            player.Motor.Face(1);
+            yield return new WaitForSeconds(0.2f);
+            int hits = blade.Health.HitsTaken;
+            for (int i = 0; i < 3; i++)
+            {
+                int index = i;
+                yield return TapKey(Key.J);
+                yield return ForestRig.Until(() => player.Chain.Index == index, 0.5f, $"Strike {i} did not start");
+                while (player.Chain.Index == index && player.Chain.Phase != StrikePhase.Recovery)
+                {
+                    Assert.IsFalse(glow.enabled, $"Strike {i} lights the road");
+                    yield return null;
+                }
+            }
+            Assert.AreEqual(3, blade.Health.HitsTaken - hits, "The strikes landed");
+        }
+
+        /// <summary>The light is off in the room, but it must still work for the day it is switched on again.</summary>
+        [UnityTest]
         public IEnumerator StrikeLightFollowsTheChainAndPulsesOnHits()
         {
             var strike = Object.FindAnyObjectByType<StrikeLight>();
             Assert.IsNotNull(strike);
+            strike.enabled = true;
+            yield return null;
             var glow = strike.GetComponent<Light>();
             var blade = Object.FindAnyObjectByType<Pursuer>();
             var archer = Object.FindAnyObjectByType<Sentry>();
