@@ -1,5 +1,15 @@
 # Development handoff
 
+## Character quality and level design research
+
+Documentation only, by Claude Code on 2026-12-23. No Unity changes, playtest or scene ownership. Heroine polish stays on hold until the user picks a next step.
+
+- [Character quality study](character-quality-study.md) — why the AI heroine still looks like a doll, how strong hand-made characters are built, how far AI tools get in December 2026 and which routes we can reproduce. An [offline Blender mock-up](character-quality-study/gap_test.py) keeps the same mesh and the finisher pose, and changes only the shading, then adds a separate mantle and ponytail.
+- [Level design study](level-design-study.md) — developer rules, room sizes from our own jump and dodge, and a 12-room gray-box slice.
+- **Release blocker to resolve** — the Hunyuan3D 2.0 licence, section 5(c), forbids using or distributing its output in the EU, the UK and South Korea. That covers the current default heroine.
+- **Found while reading the code, not fixed** — the archer can start shooting about 18 units away while the player sees about 9. Strike poses reach full extension only as the hit window closes.
+- **Next check, if the user agrees** — the shader changes as a third look in ForestHeroine, judged at 1080p in motion and in greyscale.
+
 ## Starting village concepts
 
 Heroine polish is on hold. Keep the current character and the accepted forest lighting as the baseline. The [village gallery](../art/concepts/border-village/README.md) proposes a walk from the fields past the cottage, church, tavern and forge to the forest gate. The gallery includes the overview and six street views. See the [asset manifest](asset-manifest.md) for provenance.
