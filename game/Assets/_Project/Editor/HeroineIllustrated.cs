@@ -6,12 +6,12 @@ using UnityEngine;
 namespace AIGC.Editor
 {
     /// <summary>
-    /// The illustrated heroine look: the mesh of <see cref="HeroineSculpt"/> drawn after plate C instead of lit like a
-    /// real material. Each area of her costume has a lit and a shadow colour, a key light that belongs to her chooses
-    /// between them on smoothed normals, and a cool rim and an ink line separate her from the forest. See
-    /// docs/character-quality-study.md, route 1.
-    /// The two colour maps come from tools/blender/paint_heroine_regions.py. The look is one more model under the
-    /// heroine's Visual and the last choice of the pause menu's Hunter option. The default look does not change.
+    /// The illustrated heroine look: the sculpt drawn after plate C instead of lit like a real material. Each area of her
+    /// costume has a lit and a shadow colour, a key light that belongs to her chooses between them on smoothed normals,
+    /// and a cool rim and an ink line separate her from the forest. See docs/character-quality-study.md, route 1.
+    /// HeroineIllustrated.fbx comes from tools/blender/dress_heroine.py. It holds the sculpt without its fused ponytail,
+    /// and a separate mantle and ponytail on two chains of joints that HunterPoser swings through SwingChain. The body's
+    /// colour maps come from tools/blender/paint_heroine_regions.py. It is the default look.
     /// Writes only Forest/Heroine/Illustrated/ and the illustrated look in Heroine.prefab.
     /// </summary>
     public static class HeroineIllustrated
@@ -19,12 +19,23 @@ namespace AIGC.Editor
         public const string Folder = HeroineForest.RootFolder + "/Illustrated";
         public const string LitPath = Folder + "/HeroineIllustrated_Lit.png";
         public const string ShadePath = Folder + "/HeroineIllustrated_Shade.png";
+        public const string ModelPath = Folder + "/HeroineIllustrated.fbx";
+        public const string TrailingLitPath = Folder + "/HeroineTrailing_Lit.png";
+        public const string TrailingShadePath = Folder + "/HeroineTrailing_Shade.png";
         public const string BodyPath = Folder + "/HeroineIllustrated.mat";
         public const string InkPath = Folder + "/HeroineInk.mat";
+        public const string TrailingPath = Folder + "/HeroineTrailing.mat";
+        public const string TrailingInkPath = Folder + "/HeroineTrailingInk.mat";
         public const string BodyShaderPath = Folder + "/HeroineIllustrated.shader";
         public const string InkShaderPath = Folder + "/HeroineInk.shader";
         public const string LookName = "Illustrated (AI)";
         public const string ModelName = "Heroine illustrated";
+        public const string BodyMesh = "HeroineIllustratedBody";
+        public const string TrailingMesh = "HeroineTrailing";
+        public const string TrailingSkinName = "Trailing skin";
+
+        /// <summary>First joint of each swinging chain in the model file, and the joint of Heroine.fbx it hangs from.</summary>
+        private static readonly (string chain, string parent)[] Chains = { ("Mantle", "Spine"), ("Hair", "Head") };
 
         /// <summary>Materials of the original saber and scabbard that get an illustrated version, by name.</summary>
         private static readonly string[] PropMaterials = { "HeroineMetal", "HeroineClothLeather" };
@@ -32,8 +43,8 @@ namespace AIGC.Editor
         /// <summary>The mesh UV channel that holds the smoothed normals, TEXCOORD3 in the shaders.</summary>
         public const int SmoothNormalChannel = 3;
 
-        public static bool Available => HeroineSculpt.Available && AssetDatabase.LoadAssetAtPath<Texture2D>(LitPath) != null
-            && AssetDatabase.LoadAssetAtPath<Texture2D>(ShadePath) != null;
+        public static bool Available => AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath) != null
+            && AssetDatabase.LoadAssetAtPath<Texture2D>(LitPath) != null;
 
         [MenuItem("Tools/AIGC/Heroine/Install Illustrated Look")]
         public static void Install()
@@ -59,26 +70,23 @@ namespace AIGC.Editor
 
         public static void ConfigureImports()
         {
-            foreach (string path in new[] { LitPath, ShadePath })
+            HeroineSculpt.ConfigureSkinnedModel(ModelPath);
+            foreach (string path in new[] { LitPath, ShadePath, TrailingLitPath, TrailingShadePath })
                 HeroineSculpt.ConfigureTexture(path, isNormal: false);
         }
 
-        /// <summary>Creates or updates the body, ink and saber materials.</summary>
+        /// <summary>Creates or updates the body, mantle, ink and saber materials.</summary>
         public static void BuildMaterials()
         {
-            var lit = Load<Texture2D>(LitPath);
-            var shade = Load<Texture2D>(ShadePath);
-
-            var body = Prepare(BodyPath, BodyShaderPath);
-            body.SetTexture("_BaseMap", lit);
-            body.SetTexture("_ShadeMap", shade);
-            body.SetColor("_ShadeTint", Color.white);
-            Save(body);
-
-            // The line takes the shadow colour under it, darker and cooler. Pure black would sink into the forest.
-            var ink = Prepare(InkPath, InkShaderPath);
-            ink.SetTexture("_BaseMap", shade);
-            Save(ink);
+            Paint(BodyPath, LitPath, ShadePath);
+            Ink(InkPath, ShadePath);
+            // The hanging hair and the back of the mantle face the rim light with their whole side, not only an edge. At
+            // full strength it washes their colour out.
+            var trailing = Paint(TrailingPath, TrailingLitPath, TrailingShadePath);
+            trailing.SetColor("_RimColor", new Color(0.06f, 0.09f, 0.125f));
+            trailing.SetFloat("_RimStart", 0.6f);
+            Save(trailing);
+            Ink(TrailingInkPath, TrailingShadePath);
 
             // The saber and scabbard keep their own textures. Their shadow is the same colour through a cool tint.
             foreach (string name in PropMaterials)
@@ -92,17 +100,43 @@ namespace AIGC.Editor
             }
         }
 
+        /// <summary>Creates or updates a material that draws a lit and a shadow map.</summary>
+        internal static Material Paint(string path, string litPath, string shadePath)
+        {
+            var material = Prepare(path, BodyShaderPath);
+            material.SetTexture("_BaseMap", Load<Texture2D>(litPath));
+            material.SetTexture("_ShadeMap", Load<Texture2D>(shadePath));
+            material.SetColor("_ShadeTint", Color.white);
+            Save(material);
+            return material;
+        }
+
+        /// <summary>
+        /// Creates or updates an ink material. The line takes the shadow colour under it, darker and cooler. Pure black
+        /// would sink into the forest.
+        /// </summary>
+        internal static Material Ink(string path, string shadePath)
+        {
+            var material = Prepare(path, InkShaderPath);
+            material.SetTexture("_BaseMap", Load<Texture2D>(shadePath));
+            Save(material);
+            return material;
+        }
+
         private static string PropPath(string original) => $"{Folder}/{original}Illustrated.mat";
 
         /// <summary>
-        /// Adds the illustrated look after the others, or updates the one already there in place. The Visual must
-        /// already hold the original look. The active look and the default stay as they are.
+        /// Adds the illustrated look, or updates the one already there in place. The Visual must already hold the
+        /// original look.
         /// </summary>
         public static void AddLook(Transform visual)
         {
-            var look = visual.GetComponent<HunterLook>()
-                ?? throw new InvalidOperationException("The heroine Visual has no HunterLook.");
-            var illustrated = HeroineSculpt.BuildModel(visual, look, LookName, ModelName, Load<Material>(BodyPath), Load<Material>(InkPath));
+            var illustrated = HeroineSculpt.BuildModel(visual, LookName, ModelName);
+            AddChains(illustrated.Model);
+            HeroineSculpt.AddSkin(illustrated.Model, HeroineSculpt.SkinName, ModelPath, BodyMesh, "Hips",
+                Load<Material>(BodyPath), Load<Material>(InkPath));
+            HeroineSculpt.AddSkin(illustrated.Model, TrailingSkinName, ModelPath, TrailingMesh, "Spine",
+                Load<Material>(TrailingPath), Load<Material>(TrailingInkPath));
             var original = Load<GameObject>(HeroineForest.ModelPath).GetComponentsInChildren<MeshRenderer>(true)
                 .ToDictionary(r => r.name, r => r.sharedMaterials);
             foreach (var r in illustrated.Model.GetComponentsInChildren<MeshRenderer>(true))
@@ -110,14 +144,34 @@ namespace AIGC.Editor
                 if (r.enabled && HeroineSculpt.KeptParts.Any(part => HeroineSculpt.Within(r.transform, part, illustrated.Model)))
                     r.sharedMaterials = original[r.name].Select(m => Load<Material>(PropPath(m.name))).ToArray();
             }
-            illustrated.Model.gameObject.SetActive(false);
-            look.Looks = look.Looks.Where(l => l.Name != LookName && l.Model != null).Append(illustrated).ToArray();
+            HeroineForest.RegisterLook(visual, illustrated);
         }
 
-        private static T Load<T>(string path) where T : UnityEngine.Object =>
+        /// <summary>Adds the joints of the mantle and the ponytail, which Heroine.fbx does not have, at their rest places.</summary>
+        private static void AddChains(Transform model)
+        {
+            var asset = Load<GameObject>(ModelPath).transform;
+            var bones = RigMath.Index(asset);
+            var joints = RigMath.Index(model);
+            foreach (var (chain, parent) in Chains)
+            {
+                var above = joints[parent];
+                int link = 1;
+                for (; bones.TryGetValue($"{chain}.{link}", out var bone); link++)
+                {
+                    var joint = HeroineSculpt.Child(above, bone.name).transform;
+                    joint.SetPositionAndRotation(model.TransformPoint(asset.InverseTransformPoint(bone.position)), model.rotation);
+                    above = joint;
+                }
+                if (link == 1)
+                    throw new InvalidOperationException($"{ModelPath} has no {chain}.1.");
+            }
+        }
+
+        internal static T Load<T>(string path) where T : UnityEngine.Object =>
             AssetDatabase.LoadAssetAtPath<T>(path) ?? throw new InvalidOperationException($"Missing asset: {path}");
 
-        private static Material Prepare(string path, string shaderPath)
+        internal static Material Prepare(string path, string shaderPath)
         {
             var shader = Load<Shader>(shaderPath);
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -132,7 +186,7 @@ namespace AIGC.Editor
             return material;
         }
 
-        private static void Save(Material material)
+        internal static void Save(Material material)
         {
             EditorUtility.SetDirty(material);
             AssetDatabase.SaveAssetIfDirty(material);

@@ -13,7 +13,7 @@ namespace AIGC.Editor
     /// Isolated Phase 3D heroine integration and Windows build entry.
     /// Configures Heroine.fbx + UV-mapped sRGB/Linear textures + AIGC/Heroine Surface materials under
     /// Assets/_Project/Forest/Heroine/, builds Heroine.prefab (heroine looks only, so legacy PlayerPrefs cannot restore
-    /// Knight/Duelist; the <see cref="HeroineSculpt"/> look comes first when its assets are present), seeds ForestHeroine.unity once from the saved ForestAstra.unity without touching existing
+    /// Knight/Duelist; see <see cref="LookOrder"/>), seeds ForestHeroine.unity once from the saved ForestAstra.unity without touching existing
     /// scenes, prefabs, Astra/Generated assets or EditorBuildSettings, and builds Builds/Phase3D-Heroine/AIGC.exe.
     /// </summary>
     public static class HeroineForest
@@ -29,6 +29,11 @@ namespace AIGC.Editor
         public const string SourceHunterPrefab = "Assets/_Project/Forest/Prefabs/Hunter.prefab";
         public const string TrailMaterialPath = "Assets/_Project/Forest/Materials/Trail.mat";
         public const string LookName = "Princess (Phase 3D)";
+
+        /// <summary>
+        /// Every heroine look in the order of the pause menu's Hunter option. The first one installed is the default.
+        /// </summary>
+        public static readonly string[] LookOrder = { HeroineIllustrated.LookName, HeroineSculpt.LookName, LookName };
 
         private struct MatSpec
         {
@@ -234,13 +239,12 @@ namespace AIGC.Editor
             {
                 new HunterLook.Look { Name = LookName, Model = modelInstance.transform, Trail = trail }
             };
-            // The AI-sculpted look becomes the first and default look when its assets are installed.
+            // The skinned looks join when their assets are installed. LookOrder decides which one is the default.
             if (HeroineSculpt.Available)
             {
                 HeroineSculpt.ConfigureImports();
                 HeroineSculpt.BuildMaterial();
                 HeroineSculpt.AddLook(visual);
-                // The same sculpt with drawn shading follows as a further choice.
                 if (HeroineIllustrated.Available)
                 {
                     HeroineIllustrated.ConfigureImports();
@@ -256,6 +260,24 @@ namespace AIGC.Editor
             var saved = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             Object.DestroyImmediate(root);
             return saved;
+        }
+
+        /// <summary>
+        /// Adds a look to the heroine, or replaces the one with its name. Installing one look alone keeps the order and
+        /// the default of <see cref="LookOrder"/>: the first look is active and bound to the poser.
+        /// </summary>
+        internal static void RegisterLook(Transform visual, HunterLook.Look added)
+        {
+            var poser = visual.GetComponent<HunterPoser>()
+                ?? throw new InvalidOperationException("The heroine Visual has no HunterPoser.");
+            var look = visual.GetComponent<HunterLook>()
+                ?? throw new InvalidOperationException("The heroine Visual has no HunterLook.");
+            look.Looks = look.Looks.Where(l => l.Name != added.Name && l.Model != null).Append(added)
+                .OrderBy(l => Array.IndexOf(LookOrder, l.Name)).ToArray();
+            for (int i = 0; i < look.Looks.Length; i++)
+                look.Looks[i].Model.gameObject.SetActive(i == 0);
+            poser.Model = look.Looks[0].Model;
+            poser.Trail = look.Looks[0].Trail;
         }
 
         private static void InstallScene(GameObject heroinePrefab)

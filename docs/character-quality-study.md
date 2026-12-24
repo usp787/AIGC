@@ -132,7 +132,7 @@ Starting guesses. Try the first three together on one frame, since they only cha
 
 ## Proposed order
 
-Step 1 is built and waits for a playtest. The other steps have not started. Each step has a stop point.
+Step 1 is approved: the user played it and said it has the feel of a popular indie game. Step 2 is built, together with matching goblins, and waits for a playtest. Steps 3 and 4 have not started. Each step has a stop point.
 
 1. **Shader test in ForestHeroine.** Add the changes as a third look beside the current two. *Pass:* you prefer it in a normal playthrough at 1080p, and the greyscale capture separates head, chest and legs from the forest. *Fail:* if she still looks wrong at game size, the design is the problem. Go to step 4.
 2. **Separate mantle and ponytail** with their own bone chains on the existing springs. Hide the fused versions. *Pass:* run, stop, turn, lunge and dodge without clipping, in both directions, and the archer's arrow stays readable.
@@ -158,9 +158,20 @@ Step 1 is built and waits for a playtest. The other steps have not started. Each
 
 Three starting guesses changed on the way. The rim is dimmer and wider than proposed, because a thin bright rim beside the ink line broke into dots at game size. The baked normal map is gone, not just weaker. The light colours are about 20% darker than in the mock-up, because the game's grading brightens it.
 
+### Second result: mantle, ponytail and goblins
+
+![Close views of the heroine from both sides and of both goblins, the heroine starting, running and stopping, and the goblins' attack warnings, chop and defeat.](character-quality-study/cast-in-game.png)
+
+*Game captures at 1080p, cropped by [cast_in_game.py](character-quality-study/cast_in_game.py). The top row is a close camera. The rows below are enlarged from the game's own camera.*
+
+- **Silhouette** — The mantle and ponytail stream behind her in a run and a lunge, and settle after a stop. Captures of run, stop, turn, lunge, dodge, jump and fall show no clipping that stands out at game size, in either direction.
+- **Idle** — The mantle hangs mostly behind her, so she gains less when she stands still. Plate C shows more of it.
+- **Goblins** — The same shader and ink line, on bodies fused from the old loose parts. The orange attack warnings and the archer's arrow stay readable.
+- **Cost** — No measurable change in frame rate. See the [handoff](handoff.md) for the numbers.
+
 ## Limits of this study
 
-- The mock-up is one still pose. The game captures add motion, fog and bloom, but nobody has judged the look in a playthrough yet.
+- The mock-up is one still pose. The user has judged the illustrated look in play, but not yet the mantle, ponytail and goblins.
 - Screen-size percentages for other games come from one or two store screenshots each, with about 5 px of error.
 - Several pages were read through a summarising tool. I checked the *Shin Megami Tensei V*, 4Gamer, Famitsu, *Dead Cells*, Steam, Hunyuan3D, SkinTokens, Kimodo and Quaternius wording against the page text.
 - The Xrd slide deck's own host was down, and it was read from an Internet Archive copy.

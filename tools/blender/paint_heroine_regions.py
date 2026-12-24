@@ -274,4 +274,5 @@ def main():
     print("[regions] " + ", ".join(f"{n} {s:.0%}" for n, s in zip(NAMES, share)) + f", face {face[covered].mean():.1%}")
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -15,8 +15,8 @@ namespace AIGC.Editor
     /// HeroineSculpt_Normal.png carries the full-density shape's folds, baked onto the game mesh.
     /// The look is a second Heroine.fbx instance under the heroine's Visual. Its rigid body meshes are hidden, but the
     /// saber and scabbard stay. A SkinnedMeshRenderer under it uses that instance's joints as bones, so HunterPoser
-    /// drives the sculpt like the original model. The sculpt look comes first, so it is the default, and the pause
-    /// menu's Hunter option switches back to the original.
+    /// drives the sculpt like the original model. <see cref="HeroineForest.LookOrder"/> gives its place among the looks.
+    /// The illustrated look and the illustrated goblins put their skins on their joints with the same helpers.
     /// Writes only Forest/Heroine/Sculpt/ import settings, HeroineSculpt.mat and the sculpt look in Heroine.prefab.
     /// </summary>
     public static class HeroineSculpt
@@ -67,20 +67,24 @@ namespace AIGC.Editor
         /// <summary>Sets the import settings of the sculpt model and texture, reimporting only what changed.</summary>
         public static void ConfigureImports()
         {
-            var model = AssetImporter.GetAtPath(ModelPath) as ModelImporter
-                ?? throw new InvalidOperationException($"Missing model: {ModelPath}");
+            ConfigureSkinnedModel(ModelPath);
+            ConfigureTexture(AlbedoPath, isNormal: false);
+            ConfigureTexture(NormalPath, isNormal: true);
+        }
+
+        internal static void ConfigureSkinnedModel(string path)
+        {
+            var model = AssetImporter.GetAtPath(path) as ModelImporter
+                ?? throw new InvalidOperationException($"Missing model: {path}");
             ForestModelImport.Configure(model);
-            // Keep the skin and bones. The look uses only the mesh, so no avatar and no imported materials.
+            // Keep the skin and bones. Only the meshes are used, so no avatar and no imported materials.
             model.animationType = ModelImporterAnimationType.Generic;
             model.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
             model.materialImportMode = ModelImporterMaterialImportMode.None;
             model.importTangents = ModelImporterTangents.CalculateMikk;
             model.skinWeights = ModelImporterSkinWeights.Standard;
-            if (AssetDatabase.WriteImportSettingsIfDirty(ModelPath))
-                AssetDatabase.ImportAsset(ModelPath, ImportAssetOptions.ForceUpdate);
-
-            ConfigureTexture(AlbedoPath, isNormal: false);
-            ConfigureTexture(NormalPath, isNormal: true);
+            if (AssetDatabase.WriteImportSettingsIfDirty(path))
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
         }
 
         internal static void ConfigureTexture(string path, bool isNormal)
@@ -133,44 +137,31 @@ namespace AIGC.Editor
         }
 
         /// <summary>
-        /// Adds the sculpt look to a heroine Visual as the first and default look, or updates the one already there in
-        /// place, so a second run leaves the prefab unchanged. The Visual must already hold the original look, named
-        /// <see cref="HeroineForest.LookName"/>.
+        /// Adds the sculpt look to a heroine Visual, or updates the one already there in place, so a second run leaves
+        /// the prefab unchanged. The Visual must already hold the original look, named <see cref="HeroineForest.LookName"/>.
         /// </summary>
         public static void AddLook(Transform visual)
         {
-            var poser = visual.GetComponent<HunterPoser>()
-                ?? throw new InvalidOperationException("The heroine Visual has no HunterPoser.");
-            var look = visual.GetComponent<HunterLook>()
-                ?? throw new InvalidOperationException("The heroine Visual has no HunterLook.");
             var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath) ?? BuildMaterial();
-            var sculpt = BuildModel(visual, look, LookName, ModelName, material);
-            sculpt.Model.gameObject.SetActive(true);
-            look.Looks = look.Looks.Where(l => l.Name != LookName && l.Model != null).Prepend(sculpt).ToArray();
-            foreach (var other in look.Looks.Skip(1))
-                other.Model.gameObject.SetActive(false);
-            poser.Model = sculpt.Model;
-            poser.Trail = sculpt.Trail;
+            var sculpt = BuildModel(visual, LookName, ModelName);
+            AddSkin(sculpt.Model, SkinName, ModelPath, null, "Hips", material);
+            HeroineForest.RegisterLook(visual, sculpt);
         }
 
         /// <summary>
-        /// Builds a skinned model of the sculpt under the Visual, or updates the one already there in place: a
-        /// Heroine.fbx instance that shows only the saber and scabbard, the sculpt's skin on its joints with the given
-        /// materials, and a blade trail. The caller registers the returned look and chooses which model is active.
+        /// Builds the model of a skinned look under the Visual, or updates the one already there in place: a
+        /// Heroine.fbx instance that shows only the saber and scabbard, with a blade trail. The caller adds the skins.
         /// </summary>
-        internal static HunterLook.Look BuildModel(Transform visual, HunterLook look, string lookName, string modelName,
-            params Material[] skinMaterials)
+        internal static HunterLook.Look BuildModel(Transform visual, string lookName, string modelName)
         {
+            var look = visual.GetComponent<HunterLook>()
+                ?? throw new InvalidOperationException("The heroine Visual has no HunterLook.");
             var original = look.Looks.FirstOrDefault(l => l.Name == HeroineForest.LookName);
             if (original.Model == null)
                 throw new InvalidOperationException($"The heroine Visual has no '{HeroineForest.LookName}' look.");
 
             var rigAsset = AssetDatabase.LoadAssetAtPath<GameObject>(HeroineForest.ModelPath)
                 ?? throw new InvalidOperationException($"Missing model: {HeroineForest.ModelPath}");
-            var sculptAsset = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath)
-                ?? throw new InvalidOperationException($"Missing model: {ModelPath}");
-            var source = sculptAsset.GetComponentInChildren<SkinnedMeshRenderer>(true)
-                ?? throw new InvalidOperationException($"{ModelPath} has no skinned mesh.");
             var trailMaterial = AssetDatabase.LoadAssetAtPath<Material>(HeroineForest.TrailMaterialPath)
                 ?? throw new InvalidOperationException($"Missing trail material: {HeroineForest.TrailMaterialPath}");
 
@@ -191,10 +182,29 @@ namespace AIGC.Editor
             foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.GetComponent<BladeTrail>() == null))
                 r.enabled = KeptParts.Any(part => Within(r.transform, part, model.transform));
 
-            var joints = RigMath.Index(model.transform);
-            var skinObject = Child(model.transform, SkinName, typeof(SkinnedMeshRenderer));
-            // The skin sits where the mesh sat in HeroineSculpt.fbx, so the bind poses fit without changing vertices.
-            var placement = sculptAsset.transform.worldToLocalMatrix * source.transform.localToWorldMatrix;
+            var trailObject = Child(model.transform, "Blade trail", typeof(MeshFilter), typeof(MeshRenderer), typeof(BladeTrail));
+            var trailRenderer = trailObject.GetComponent<MeshRenderer>();
+            trailRenderer.sharedMaterial = trailMaterial;
+            trailRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            trailRenderer.receiveShadows = false;
+            return new HunterLook.Look { Name = lookName, Model = model.transform, Trail = trailObject.GetComponent<BladeTrail>() };
+        }
+
+        /// <summary>
+        /// Puts a skinned mesh of a model file on the joints of a posed model, or updates the one already there. The
+        /// joints are found by the names of the file's bones. Without a mesh name, the file's only skin is used.
+        /// </summary>
+        internal static SkinnedMeshRenderer AddSkin(Transform model, string name, string path, string meshName, string rootBone,
+            params Material[] materials)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path)
+                ?? throw new InvalidOperationException($"Missing model: {path}");
+            var source = asset.GetComponentsInChildren<SkinnedMeshRenderer>(true).SingleOrDefault(s => meshName == null || s.name == meshName)
+                ?? throw new InvalidOperationException($"{path} has no skinned mesh {meshName}.");
+            var joints = RigMath.Index(model);
+            var skinObject = Child(model, name, typeof(SkinnedMeshRenderer));
+            // The skin sits where the mesh sat in its file, so the bind poses fit without changing vertices.
+            var placement = asset.transform.worldToLocalMatrix * source.transform.localToWorldMatrix;
             skinObject.transform.SetLocalPositionAndRotation(placement.GetPosition(), placement.rotation);
             skinObject.transform.localScale = placement.lossyScale;
 
@@ -202,25 +212,17 @@ namespace AIGC.Editor
             skin.sharedMesh = source.sharedMesh;
             skin.bones = source.bones.Select(b => joints.TryGetValue(b.name, out var joint)
                 ? joint
-                : throw new InvalidOperationException($"{ModelPath} bone {b.name} is not a joint of Heroine.fbx.")).ToArray();
-            skin.rootBone = joints["Hips"];
-            skin.sharedMaterials = skinMaterials;
+                : throw new InvalidOperationException($"{path} bone {b.name} is not a joint of {model.name}.")).ToArray();
+            skin.rootBone = joints[rootBone];
+            skin.sharedMaterials = materials;
             skin.shadowCastingMode = ShadowCastingMode.On;
             skin.updateWhenOffscreen = false;
             skin.localBounds = RootBounds(skin);
-
-            var trailObject = Child(model.transform, "Blade trail", typeof(MeshFilter), typeof(MeshRenderer), typeof(BladeTrail));
-            var trailRenderer = trailObject.GetComponent<MeshRenderer>();
-            trailRenderer.sharedMaterial = trailMaterial;
-            trailRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            trailRenderer.receiveShadows = false;
-            var trail = trailObject.GetComponent<BladeTrail>();
-
-            return new HunterLook.Look { Name = lookName, Model = model.transform, Trail = trail };
+            return skin;
         }
 
         /// <summary>The named child with the given components, created when missing.</summary>
-        private static GameObject Child(Transform parent, string name, params Type[] components)
+        internal static GameObject Child(Transform parent, string name, params Type[] components)
         {
             var existing = parent.Find(name);
             if (existing != null && components.All(c => existing.GetComponent(c) != null))
@@ -259,31 +261,46 @@ namespace AIGC.Editor
     }
 
     /// <summary>
-    /// Gives the bones of HeroineSculpt.fbx the rest frames of the Heroine.fbx joints, which have no rotation, and
-    /// recomputes the bind poses to match. The joints keep their positions, so the rest mesh does not move.
-    /// A SkinnedMeshRenderer that uses the Heroine.fbx joints as bones then shows the rest mesh unchanged.
+    /// Gives the bones of the skinned look files the rest frames of the joints they will follow, which have no rotation,
+    /// and recomputes the bind poses to match. The joints keep their positions, so the rest mesh does not move.
+    /// A SkinnedMeshRenderer that uses the original model's joints as bones then shows the rest mesh unchanged.
     /// Also stores the normals of a smoothed copy of the mesh in a spare UV channel, for the illustrated look.
     /// </summary>
-    internal sealed class HeroineSculptImport : AssetPostprocessor
+    internal sealed class SkinnedLookImport : AssetPostprocessor
     {
-        // Raise to reimport the sculpt after changing this postprocessor.
-        public override uint GetVersion() => 3;
+        // Raise to reimport the skinned looks after changing this postprocessor.
+        public override uint GetVersion() => 4;
+
+        /// <summary>
+        /// Rounds of smoothing for the normals of each file's skins. The sculpted surface is bumpy. The goblins were
+        /// built smooth and only need their sharpest creases calmed.
+        /// </summary>
+        private static readonly Dictionary<string, int> Files = new(StringComparer.OrdinalIgnoreCase)
+        {
+            { HeroineSculpt.ModelPath, 30 },
+            { HeroineIllustrated.ModelPath, 30 },
+            { GoblinIllustrated.SkinPath("GoblinBlade"), 6 },
+            { GoblinIllustrated.SkinPath("GoblinArcher"), 6 },
+        };
 
         private void OnPostprocessModel(GameObject root)
         {
-            if (!string.Equals(assetPath, HeroineSculpt.ModelPath, StringComparison.OrdinalIgnoreCase))
+            if (!Files.TryGetValue(assetPath, out int rounds))
                 return;
-            foreach (var skin in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            var skins = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            var bones = new HashSet<Transform>(skins.SelectMany(s => s.bones));
+            // Parents come before children, and every bone keeps its position as its parent turns.
+            var ordered = root.GetComponentsInChildren<Transform>(true).Where(bones.Contains).ToArray();
+            var positions = ordered.Select(t => t.position).ToArray();
+            for (int i = 0; i < ordered.Length; i++)
+                ordered[i].SetPositionAndRotation(positions[i], root.transform.rotation);
+            foreach (var skin in skins)
             {
-                var bones = skin.bones;
-                // Parents come before children, and every bone keeps its position as its parent turns.
-                var ordered = root.GetComponentsInChildren<Transform>(true).Where(bones.Contains).ToArray();
-                var positions = ordered.Select(t => t.position).ToArray();
-                for (int i = 0; i < ordered.Length; i++)
-                    ordered[i].SetPositionAndRotation(positions[i], root.transform.rotation);
                 var mesh = skin.sharedMesh;
-                mesh.bindposes = bones.Select(b => b.worldToLocalMatrix * skin.transform.localToWorldMatrix).ToArray();
-                mesh.SetUVs(HeroineIllustrated.SmoothNormalChannel, SmoothNormals(mesh));
+                mesh.bindposes = skin.bones.Select(b => b.worldToLocalMatrix * skin.transform.localToWorldMatrix).ToArray();
+                // Thin locks of hair and the edge of the mantle would shrink away in a smoothed copy.
+                if (skin.name != HeroineIllustrated.TrailingMesh)
+                    mesh.SetUVs(HeroineIllustrated.SmoothNormalChannel, SmoothNormals(mesh, rounds));
             }
         }
 
@@ -292,9 +309,8 @@ namespace AIGC.Editor
         /// The generated surface is full of small bumps, and a hard shadow edge drawn from its own normals turns
         /// into spots. The smoothed copy keeps only the large forms.
         /// </summary>
-        private static List<Vector3> SmoothNormals(Mesh mesh)
+        private static List<Vector3> SmoothNormals(Mesh mesh, int rounds)
         {
-            const int rounds = 30;
             const float step = 0.3f;
             var vertices = mesh.vertices;
             var normals = mesh.normals;

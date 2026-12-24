@@ -8,7 +8,7 @@ An original side-scrolling action game for Windows. The player explores connecte
 
 **Current state** — The Windows build starts in [ForestEncounter](game/Assets/_Project/Scenes/ForestEncounter.unity), the Phase 3A blockout of the selected Neon V1 art direction. A hunter faces a cleaver goblin and a ledge archer on a misty forest road. Follow the [forest steps](game/README.md#play-forestencounter). Tab cycles to [CombatRoom](game/Assets/_Project/Scenes/CombatRoom.unity), the Unity 6.7 LTS combat graybox. There, practise a three-hit chain and a dodge, then fight a pursuer and a sentry separately and together. See the [controls and combat route](game/README.md#play-combatroom). [FirstRoom](game/Assets/_Project/Scenes/FirstRoom.unity) keeps the traversal route with five platforms and a return trip. The [flight experiment](experiments/flight/flight.html) is a separate browser prototype.
 
-**[Phase3E-Stage playtest](game/README.md#play-phase3e-stage)** — Run `game/Builds/Phase3E-Stage/AIGC.exe` for the newest forest room and heroine. **Esc > Hunter** switches between her three looks, including the new [Illustrated (AI)](game/README.md#illustrated-look) shading.
+**[Phase3E-Stage playtest](game/README.md#play-phase3e-stage)** — Run `game/Builds/Phase3E-Stage/AIGC.exe` for the newest forest room. The heroine starts in the drawn [Illustrated (AI)](game/README.md#illustrated-look) look with a long mantle and a high ponytail, and both [goblins](game/README.md#illustrated-goblins) match it. **Esc > Hunter** switches to her two earlier looks.
 
 ## Known issues
 

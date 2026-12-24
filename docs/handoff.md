@@ -1,21 +1,26 @@
 # Development handoff
 
-## Illustrated heroine look (ready for user playtest)
+## Illustrated mantle, ponytail and goblins (ready for user playtest)
 
-**Build: `game/Builds/Phase3E-Stage/AIGC.exe`** (rebuilt on 2026-12-23). Press **Esc > Hunter** until it reads **Illustrated (AI)**. The default look is still the sculpt. Claude Code was the Unity integrator and releases ownership here. Nothing is committed.
+**Build: `game/Builds/Phase3E-Stage/AIGC.exe`** (rebuilt on 2026-12-23). Claude Code was the Unity integrator and releases ownership here. The illustrated shading is committed (`Add illustrated heroine assets and shader materials`). The work below is not.
 
-- **What it is** — step 1 of the [character quality study](character-quality-study.md#proposed-order), approved by the user: the sculpt's mesh, rig and moves with drawn shading. The mantle and ponytail are still the short, fused ones. See the [game README](../game/README.md#illustrated-look) for its parts and installer, and the [comparison](character-quality-study/looks-in-game.png).
-- **Files** — new folder `game/Assets/_Project/Forest/Heroine/Illustrated/`, [HeroineIllustrated.cs](../game/Assets/_Project/Editor/HeroineIllustrated.cs) and [paint_heroine_regions.py](../tools/blender/paint_heroine_regions.py). `HeroineSculpt.cs` now shares its model builder and stores smoothed normals in the imported mesh. `Heroine.prefab` only gained the third look. No scene changed.
-- **Bug fixed on the way** — After her first hit, the sculpt look showed the original model's skirt, mantle and ponytail through the sculpt for the rest of the room. The blink in [CombatFeedback](../game/Assets/_Project/Runtime/Combat/CombatFeedback.cs) switched every renderer on again. A new test covers all three looks and fails on the old code (26 parts shown where 3 belong).
+- **What changed** — The user approved the illustrated look and asked for the mantle, ponytail and both goblins to match. It is now the default look. It has a long mantle and a high ponytail on joint chains of their own, and both goblins in ForestHeroine are drawn the same way. This is step 2 of the [character quality study](character-quality-study.md#proposed-order). See [all of them in the game](character-quality-study/cast-in-game.png), and the game README for the [look](../game/README.md#illustrated-look) and the [goblins](../game/README.md#illustrated-goblins).
+- **New files**
+  - Blender scripts [dress_heroine.py](../tools/blender/dress_heroine.py), [illustrate_goblins.py](../tools/blender/illustrate_goblins.py) and [preview_illustrated.py](../tools/blender/preview_illustrated.py).
+  - [SwingChain.cs](../game/Assets/_Project/Runtime/Presentation/SwingChain.cs), [GoblinIllustrated.cs](../game/Assets/_Project/Editor/GoblinIllustrated.cs), `Forest/Goblins/`, and an FBX with its trailing maps and materials in `Forest/Heroine/Illustrated/`.
+- **Changed files**
+  - `HunterPoser.cs`, the three heroine installers, both illustrated shaders and `Heroine.prefab`.
+  - `ForestHeroine.unity`, only its two goblin instances.
+  - The pipeline warmup trace, retraced to 97 states.
+- **Fixed on the way** — The rim light washed the raised cleaver's orange warning out to a pale pink. A new test measures the blade's pixels in the rendered frame. It fails on the old shader (405 of 410 pixels washed out) and passes now.
 - **Verification**
-  - Edit Mode, 88 of 88 (`game/Logs/IllusEditMode.xml`), and again after `HeroineForest.RefreshAssetsOnly` in a copy of the project.
-  - Play Mode, 55 passed with 13 explicit captures skipped (`IllusPlayMode.xml`).
-  - Three installer runs in a row left the prefab and materials byte-identical. The colour maps repeat byte for byte.
-  - Player, RTX 4060 Laptop, Direct3D 12, 1080p window: 59.9 FPS, p95 16.77 ms, max 17.57 ms. Uncapped, 343 FPS against 340 for the sculpt look, measured before the last rim colour change.
-  - Re-serialized URP and project settings were restored.
-- **Known limits** — The legs stay close to the ground in value. The goblins have no ink line, so she and they now differ in style. The pipeline warmup was not retraced: a cold start with this look saved had one extra 66 ms frame just after the room loaded.
+  - Edit Mode, 106 of 106 (`game/Logs/Dress2Edit.xml`). Play Mode, 60 of 60 (`Dress2PlayA.xml`, `Dress2PlayB.xml`). The explicit captures ran separately (`Dress2Cap.xml`).
+  - A second run of the look and goblin installers left `Assets/_Project` byte-identical. A second run of both Blender scripts gave the same images and geometry.
+  - Player, RTX 4060 Laptop, Direct3D 12, 1080p window: 59.9 FPS, p95 16.77 ms, max 17.57 ms, no frame over 20 ms (`Dress2Benchmark.txt`). Before the warning fix, a cold start had no spike after the first 3 s, and the uncapped rate was 349 FPS against 343 without the new parts.
+  - Settings re-serialized by batch runs were restored.
+- **Known limits** — The mantle hangs mostly behind her when she stands still. A faint cool patch shows on her shoulder cape. The defeated melee goblin squashes in midair, as the old model did. Her legs stay close to the ground in value.
 - **Untested** — The user's playtest, a physical gamepad, native fullscreen.
-- **Next check** — The user plays both looks and picks one. If the illustrated look wins, make it the default, retrace the warmup and go on to step 2, the separate mantle and ponytail. If she still looks wrong at game size, the design is the problem: go to step 4.
+- **Next check** — The user plays the build and judges how the mantle and ponytail swing, and whether the goblins fit her. Then step 3 of the study, "One strike, done properly", which is also a [known issue](../README.md#known-issues).
 
 ## Character quality and level design research
 

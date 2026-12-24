@@ -38,6 +38,7 @@ Material:
     - _KeySoftness: 0.12
     - _RimStart: 0.42
     - _RoomLight: 0.35
+    - _TintReplaces: 0
     m_Colors:
     - _BaseColor: {r: 0.96, g: 0.96, b: 0.96, a: 1}
     - _KeyDirection: {r: 0.62, g: 0.62, b: 0.62, a: 0}

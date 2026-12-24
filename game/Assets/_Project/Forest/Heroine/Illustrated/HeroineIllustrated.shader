@@ -9,6 +9,7 @@ Shader "AIGC/Heroine Illustrated"
         _BaseColor ("Tint", Color) = (0.96,0.96,0.96,1)
         _ShadeTint ("Shadow tint", Color) = (1,1,1,1)
         _Brightness ("Brightness", Range(0,2)) = 1
+        [Toggle] _TintReplaces ("Feedback colour replaces the paint", Float) = 0
         [Header(Key light)]
         _KeyDirection ("Toward it: forward, up, to the camera", Vector) = (0.62,0.62,0.62,0)
         _KeyEdge ("Shadow edge", Range(-1,1)) = 0.18
@@ -46,6 +47,7 @@ Shader "AIGC/Heroine Illustrated"
             half _KeySoftness;
             half _RimStart;
             half _RoomLight;
+            half _TintReplaces;
         CBUFFER_END
 
         struct Pixel
@@ -119,6 +121,12 @@ Shader "AIGC/Heroine Illustrated"
                 half3 tint = FeedbackTint(_BaseColor.rgb) * _Brightness;
                 half3 lit = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.uv).rgb * tint;
                 half3 shade = SAMPLE_TEXTURE2D(_ShadeMap, sampler_BaseMap, p.uv).rgb * _ShadeTint.rgb * tint;
+                // An attack warning on a dark weapon must show in its own colour. Multiplied with iron it would vanish.
+                // The resting tint of 0.96 arrives here in linear space.
+                half3 change = abs(_BaseColor.rgb - 0.912h);
+                half replace = _TintReplaces * step(0.03h, max(change.r, max(change.g, change.b)));
+                lit = lerp(lit, _BaseColor.rgb, replace);
+                shade = lerp(shade, _BaseColor.rgb * 0.62h, replace);
 
                 half key = smoothstep(_KeyEdge, _KeyEdge + _KeySoftness, dot(n, HeroDirection(_KeyDirection)));
                 half3 colour = lerp(shade, lit, key);
@@ -126,8 +134,9 @@ Shader "AIGC/Heroine Illustrated"
 
                 half edge = smoothstep(_RimStart, _RimStart + 0.25h, 1.0h - saturate(dot(n, view)));
                 half behind = smoothstep(0.10h, 0.35h, dot(n, HeroDirection(_RimDirection)));
-                // Partly in the surface's own colour, so her hair catches a warm edge and not a grey one.
-                colour += _RimColor.rgb * saturate(0.5h + 2.0h * lit) * (edge * behind);
+                // Partly in the surface's own colour, so her hair catches a warm edge and not a grey one. None on a warning:
+                // the flat side of a raised blade counts as an edge, and a cool rim turns its orange white.
+                colour += _RimColor.rgb * saturate(0.5h + 2.0h * lit) * (edge * behind * (1.0h - replace));
 
                 colour = lerp(colour, half3(1.15h, 1.15h, 1.15h), IsFlash(_BaseColor.rgb) * 0.78h);
                 return half4(MixFog(colour, p.fog), 1);

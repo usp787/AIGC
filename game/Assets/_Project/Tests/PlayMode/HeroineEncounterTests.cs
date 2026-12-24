@@ -6,6 +6,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 #if UNITY_EDITOR
@@ -174,28 +175,244 @@ namespace AIGC.Tests
 
             Assert.AreEqual("ForestHeroine", SceneManager.GetActiveScene().name);
             Assert.IsTrue(poser.IsHeroine, "Heroine remains active despite legacy PlayerPrefs");
-            Assert.AreEqual("Heroine sculpt (AI)", HunterLook.Instance.Current, "The sculpt is the default heroine look");
+            Assert.AreEqual("Illustrated (AI)", HunterLook.Instance.Current, "The illustrated look is the default heroine look");
             Assert.AreEqual("Duelist (Opus)", PlayerPrefs.GetString(HunterLook.PrefsKey), "Legacy PlayerPrefs must not be erased");
 
-            // The sculpt skin follows the joints the poser drives.
-            var skin = poser.Model.GetComponentInChildren<SkinnedMeshRenderer>(false);
-            Assert.IsNotNull(skin, "The sculpt look shows its skinned mesh");
-            Assert.IsTrue(skin.enabled, "The sculpt skin renders");
-            foreach (var bone in skin.bones)
-                Assert.IsTrue(bone.IsChildOf(poser.Model), $"{bone.name} belongs to the posed model");
+            // Both skins follow the joints the poser drives.
+            var skins = poser.Model.GetComponentsInChildren<SkinnedMeshRenderer>(false);
+            Assert.AreEqual(2, skins.Length, "The body, and the mantle with the ponytail");
+            foreach (var skin in skins)
+            {
+                Assert.IsTrue(skin.enabled, $"{skin.name} renders");
+                foreach (var bone in skin.bones)
+                    Assert.IsTrue(bone.IsChildOf(poser.Model), $"{bone.name} belongs to the posed model");
+            }
+            Assert.IsNotNull(poser.MantleChain, "The mantle swings on its own chain");
+            Assert.IsNotNull(poser.HairChain, "The ponytail swings on its own chain");
 
-            // Confirm every shown renderer on the heroine uses our dedicated UV-color shader & textures.
-            var meshRenderers = poser.Model.GetComponentsInChildren<Renderer>(false)
+            // Everything shown is drawn with the illustrated shaders and has its colour map.
+            var shown = poser.Model.GetComponentsInChildren<Renderer>(false)
                 .Where(r => r.enabled && r.GetComponent<BladeTrail>() == null)
                 .ToArray();
-            Assert.GreaterOrEqual(meshRenderers.Length, 3, "Sculpt, saber and scabbard");
-            foreach (var r in meshRenderers)
+            Assert.AreEqual(4, shown.Length, "Body, mantle and ponytail, saber and scabbard");
+            foreach (var r in shown)
             {
+                Assert.AreEqual("AIGC/Heroine Illustrated", r.sharedMaterials[0].shader.name, r.name);
                 foreach (var mat in r.sharedMaterials)
-                {
-                    Assert.AreEqual("AIGC/Heroine Surface", mat.shader.name, r.name);
                     Assert.IsNotNull(mat.GetTexture("_BaseMap"), $"{r.name} _BaseMap");
+            }
+
+            // The other looks have no chains, and the poser copes with the change in both directions.
+            foreach (var look in new[] { "Heroine sculpt (AI)", "Illustrated (AI)" })
+            {
+                Assert.IsTrue(HunterLook.Instance.Select(look, false));
+                yield return new WaitForSeconds(0.1f);
+                Assert.AreEqual(look == "Illustrated (AI)", poser.MantleChain != null, look);
+            }
+        }
+
+        /// <summary>
+        /// The mantle and the ponytail stream behind her at speed, follow the third strike, fly up in a fall, never enter
+        /// her back and hang still again soon after she stops, in both directions.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator MantleAndPonytailSwingWithHerAndSettle([Values(1, -1)] int facing)
+        {
+            blade.Health.TryDamage(new HitInfo(blade.Health.Max, Vector2.zero));
+            archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
+            HunterLook.Instance.Select("Illustrated (AI)", false);
+            yield return StandAt(facing > 0 ? 11f : 19f, facing, 1.2f);
+            var mantle = poser.MantleChain;
+            var hair = poser.HairChain;
+            int end = mantle.Count - 1;
+            Transform hem = poser.Model.GetComponentsInChildren<Transform>().First(t => t.name == "Mantle.5");
+            Transform shoulders = poser.Model.GetComponentsInChildren<Transform>().First(t => t.name == "Mantle.1");
+            float Behind() => (shoulders.position.x - hem.position.x) * facing;
+
+            Assert.That(mantle[end], Is.InRange(-20f, 8f), "Hangs at rest");
+            Assert.That(hair[end], Is.InRange(-20f, 12f), "Hangs at rest");
+            float restBehind = Behind();
+
+            Send(null, facing);
+            yield return new WaitForSeconds(0.7f);
+            float low = 0f, high = -180f;
+            for (int f = 0; f < 40; f++)
+            {
+                yield return null;
+                low = Mathf.Min(low, mantle[end]);
+                high = Mathf.Max(high, mantle[end]);
+                float back = poser.Displayed.HipBend + poser.Displayed.Spine;
+                for (int i = 0; i < mantle.Count; i++)
+                    Assert.LessOrEqual(mantle[i], back + 4.01f, $"Mantle link {i} enters her back");
+            }
+            Assert.Less(high, -40f, "The mantle streams for the whole run");
+            Assert.Greater(low, -112f, "And stays below her head");
+            Assert.Greater(high - low, 3f, "It flutters");
+            Assert.Less(hair[end], -40f, "The ponytail streams");
+            Assert.Greater(Behind(), restBehind + 0.15f, "The hem trails behind her on screen");
+
+            Send(null);
+            yield return ForestRig.Until(() => Mathf.Abs(body.linearVelocity.x) < 0.1f, 0.6f, "Did not stop");
+            yield return new WaitForSeconds(1.3f);
+            Assert.That(mantle[end], Is.InRange(-20f, 8f), "The mantle hangs again");
+            Assert.That(hair[end], Is.InRange(-20f, 12f), "The ponytail hangs again");
+            Assert.AreEqual(restBehind, Behind(), 0.06f, "The hem is back where it was");
+
+            // The third strike throws them back while she lunges.
+            float lunge = 0f;
+            for (int i = 0; i < 3; i++)
+            {
+                yield return Tap(Press.Attack);
+                int strike = i;
+                yield return ForestRig.Until(() => player.Chain.Index == strike && player.Chain.Phase == StrikePhase.Active, 0.6f, $"Strike {i} not active");
+            }
+            for (int f = 0; f < 14; f++)
+            {
+                yield return null;
+                lunge = Mathf.Min(lunge, mantle[end]);
+            }
+            Assert.Less(lunge, -35f, "The lunge throws the mantle back");
+            yield return ForestRig.Until(() => player.Chain.Idle, 1.5f, "Chain did not finish");
+
+            // A fall lifts them.
+            motor.Warp(body.position + Vector2.up * 4f);
+            float lifted = 0f;
+            yield return ForestRig.Until(() => !motor.Grounded, 0.2f, "Not in the air");
+            while (!motor.Grounded)
+            {
+                yield return null;
+                lifted = Mathf.Min(lifted, mantle[end]);
+            }
+            Assert.Less(lifted, -70f, "The fall lifts the mantle");
+        }
+
+        /// <summary>
+        /// The warning must show in the picture, not only in a property: the rim light once washed the raised cleaver out
+        /// to a pale pink.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheRaisedCleaverLooksOrangeFromBothSides([Values(1, -1)] int side)
+        {
+            archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
+            player.Health.Immortal = true;
+            var cleaver = blade.GetComponentsInChildren<Renderer>().Single(r => r.name == "Cleaver");
+            var target = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var frame = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            var block = new MaterialPropertyBlock();
+            Color32[] Shot()
+            {
+                RenderPipeline.SubmitRenderRequest(cam, new RenderPipeline.StandardRequest { destination = target });
+                var active = RenderTexture.active;
+                RenderTexture.active = target;
+                frame.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                RenderTexture.active = active;
+                return frame.GetPixels32();
+            }
+            cam.targetTexture = target;
+            cam.aspect = 16f / 9f;
+            try
+            {
+                yield return StandAt(blade.transform.position.x - 1.9f * side, side, 0.05f);
+                yield return ForestRig.Until(() => blade.Current == Pursuer.State.Windup, 5f, "No windup");
+                int seen = 0;
+                for (int f = 0; blade.Current == Pursuer.State.Windup; f++)
+                {
+                    yield return null;
+                    if (f % 5 != 3 || blade.Current != Pursuer.State.Windup)
+                        continue;
+                    // The warning blinks between orange and half white. Only the orange is judged.
+                    cleaver.GetPropertyBlock(block);
+                    if (block.GetColor("_BaseColor").b > 0.3f)
+                        continue;
+                    // The blade is whatever changes when it is left out of the same moment.
+                    var with = Shot();
+                    cleaver.enabled = false;
+                    var without = Shot();
+                    cleaver.enabled = true;
+                    int all = 0, washed = 0;
+                    for (int i = 0; i < with.Length; i++)
+                    {
+                        Color32 c = with[i], o = without[i];
+                        if (Mathf.Abs(c.r - o.r) + Mathf.Abs(c.g - o.g) + Mathf.Abs(c.b - o.b) < 40 || c.r < 120)
+                            continue;
+                        all++;
+                        if (c.b > 0.35f * c.r)
+                            washed++;
+                    }
+                    Assert.Greater(all, 100, $"Frame {f} of the windup shows the cleaver");
+                    Assert.Less(washed, all * 0.2f, $"Frame {f} of the windup washes out {washed} of {all} pixels");
+                    seen++;
                 }
+                Assert.Greater(seen, 3, "Looked at several moments of the windup");
+            }
+            finally
+            {
+                cam.targetTexture = null;
+                cam.ResetAspect();
+                Object.Destroy(target);
+                Object.Destroy(frame);
+            }
+        }
+
+        /// <summary>
+        /// The illustrated goblins keep the warning before an attack: the weapon turns orange through the windup and the
+        /// aim, and shows its own colour again afterwards. A hit flashes the whole goblin and a defeat darkens it.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator GoblinsWarnWithTheirWeaponsAndReactAsAWhole()
+        {
+            player.Health.Immortal = true;
+            var block = new MaterialPropertyBlock();
+            Color Tint(Renderer r)
+            {
+                r.GetPropertyBlock(block);
+                return block.isEmpty ? r.sharedMaterial.GetColor("_BaseColor") : block.GetColor("_BaseColor");
+            }
+            static bool Orange(Color c) => c.r > 0.95f && c.g < 0.75f && c.b < 0.6f;
+            Renderer Part(Component goblin, string name) =>
+                goblin.GetComponentsInChildren<Renderer>(true).Single(r => r.name == name);
+
+            var cleaver = Part(blade, "Cleaver");
+            var bow = Part(archer, "Bow");
+            foreach (var weapon in new[] { cleaver, bow })
+            {
+                Assert.IsTrue(weapon.enabled && weapon.gameObject.activeInHierarchy, $"{weapon.name} shows");
+                Assert.AreEqual(1f, weapon.sharedMaterials[0].GetFloat("_TintReplaces"), $"{weapon.name} shows the warning in its own colour");
+            }
+            var skins = new[] { blade.GetComponentInChildren<SkinnedMeshRenderer>(), archer.GetComponentInChildren<SkinnedMeshRenderer>() };
+            foreach (var skin in skins)
+                Assert.AreEqual(0f, skin.sharedMaterials[0].GetFloat("_TintReplaces"), "The body keeps its paint");
+
+            yield return StandAt(blade.transform.position.x - 2f, 1, 0.05f);
+            yield return ForestRig.Until(() => blade.Current == Pursuer.State.Windup, 3f, "No windup");
+            yield return null;
+            yield return null;
+            Assert.IsTrue(Orange(Tint(cleaver)), $"The cleaver warns, {Tint(cleaver)}");
+            Assert.IsFalse(Orange(Tint(skins[0])), "The goblin itself does not turn orange");
+            yield return ForestRig.Until(() => blade.Current == Pursuer.State.Recover, 2f, "No recovery");
+            yield return null;
+            yield return null;
+            Assert.IsFalse(Orange(Tint(cleaver)), "The warning ends");
+
+            yield return ForestRig.Until(() => archer.Current == Sentry.State.Aim && Orange(Tint(bow)), 5f, "The bow never warned");
+            Projectile shot = null;
+            archer.Fired += p => shot = p;
+            yield return ForestRig.Until(() => shot != null, 3f, "No arrow");
+            var arrow = shot.GetComponentInChildren<MeshRenderer>();
+            Assert.AreEqual("AIGC/Heroine Illustrated", arrow.sharedMaterials[0].shader.name, "The flying arrow matches the nocked one");
+            Assert.AreEqual(arrow.sharedMaterials[0], Part(archer, "NockedArrow").sharedMaterials[0]);
+
+            foreach (var (goblin, skin) in new[] { (blade.Health, skins[0]), (archer.Health, skins[1]) })
+            {
+                goblin.TryDamage(new HitInfo(1, Vector2.zero));
+                yield return null;
+                Assert.AreEqual(Color.white, Tint(skin), $"{goblin.name} flashes");
+                yield return new WaitForSeconds(0.3f);
+                Assert.Less(Tint(skin).maxColorComponent, 0.99f, $"{goblin.name} shows its paint again");
+                Assert.Greater(Tint(skin).maxColorComponent, 0.9f, $"{goblin.name} shows its paint again");
+                goblin.TryDamage(new HitInfo(goblin.Max, Vector2.zero));
+                yield return new WaitForSeconds(0.2f);
+                Assert.Less(Tint(skin).maxColorComponent, 0.6f, $"{goblin.name} darkens on defeat");
             }
         }
 

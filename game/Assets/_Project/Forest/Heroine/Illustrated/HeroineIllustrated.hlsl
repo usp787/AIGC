@@ -2,6 +2,7 @@
 #define AIGC_HEROINE_ILLUSTRATED_INCLUDED
 
 // Shared by AIGC/Heroine Illustrated and AIGC/Heroine Ink, so the body and its outline always move together.
+// The illustrated goblins use both shaders too. What is said here about her also holds for them.
 
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/PackNormalsTexture.hlsl"
@@ -12,9 +13,12 @@ struct Vertex
     float3 normal : NORMAL;
     float4 tangent : TANGENT;
     float2 uv : TEXCOORD0;
-    // Normal of a smoothed copy of the sculpt in this vertex's tangent space, written by HeroineSculptImport.
+    // Normal of a smoothed copy of the sculpt in this vertex's tangent space, written by SkinnedLookImport.
     // Zero on meshes without it, such as the saber.
     float3 smoothNormal : TEXCOORD3;
+    // Object-space direction in which the ink shell of a hard-edged weapon grows, the same for every vertex at a corner,
+    // so the shell has no gaps. Written by GoblinIllustrated. Zero on other meshes.
+    float3 hullNormal : TEXCOORD4;
 };
 
 // The game mirrors her model when she faces left. The sign follows the mirroring, so light that belongs to her can too.

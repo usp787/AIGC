@@ -494,6 +494,174 @@ namespace AIGC.Tests
             }
         }
 
+        /// <summary>
+        /// The separate mantle and ponytail in every kind of move and in both directions, then both illustrated goblins
+        /// through an attack, a hit and a defeat. Writes to game/Recordings/Phase3F-Illustrated/.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Capture4MantlePonytailAndGoblins()
+        {
+            folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Recordings", "Phase3F-Illustrated"));
+            Directory.CreateDirectory(folder);
+            Assert.IsTrue(HunterLook.Instance.Select("Illustrated (AI)", false));
+            player.Health.Immortal = true;
+
+            // The goblins first, while they are alive. She stands to the left and then to the right of the first one.
+            foreach (int side in new[] { 1, -1 })
+            {
+                string tag = side > 0 ? "" : "_mirrored";
+                yield return Stand(blade.transform.position.x - 1.9f * side, side);
+                yield return ForestRig.Until(() => blade.Current == Pursuer.State.Windup, 6f, "No windup");
+                var attack = new Sheet(4, 2, 480, 400);
+                for (int i = 0; i < 90 && !attack.Full; i++)
+                {
+                    if (i % 6 == 2)
+                        attack.Add(Grab(), ScreenPoint(blade.transform.position + Vector3.up * 0.3f));
+                    if (i == 26)
+                        SaveClose($"20_blade_windup{tag}", -side, blade.transform.position + Vector3.up * 0.2f);
+                    yield return null;
+                }
+                Save(attack.Finish(), $"21_blade_attack{tag}");
+            }
+            yield return Stand(blade.transform.position.x - 3.2f, 1);
+            SaveClose("22_blade_guard", -1, blade.transform.position + Vector3.up * 0.1f);
+            Save(Grab(), "23_blade_room");
+            var hurt = new Sheet(4, 1, 480, 400);
+            blade.Health.TryDamage(new HitInfo(1, new Vector2(3f, 2f)));
+            yield return null;
+            hurt.Add(Grab(), ScreenPoint(blade.transform.position + Vector3.up * 0.3f));
+            yield return new WaitForSeconds(0.2f);
+            hurt.Add(Grab(), ScreenPoint(blade.transform.position + Vector3.up * 0.3f));
+            blade.Health.TryDamage(new HitInfo(blade.Health.Max, Vector2.zero));
+            yield return new WaitForSeconds(0.14f);
+            hurt.Add(Grab(), ScreenPoint(blade.transform.position + Vector3.up * 0.3f));
+            yield return new WaitForSeconds(0.2f);
+            hurt.Add(Grab(), ScreenPoint(blade.transform.position + Vector3.up * 0.3f));
+            Save(hurt.Finish(), "24_blade_hit_defeat");
+
+            yield return Stand(archer.transform.position.x - 6.5f, 1);
+            SaveClose("30_archer_rest", -1, archer.transform.position + Vector3.up * 0.75f);
+            yield return ForestRig.Until(() => archer.Current == Sentry.State.Aim, 6f, "No aim");
+            var aim = new Sheet(4, 2, 480, 400);
+            bool closeTaken = false;
+            for (int i = 0; i < 120 && !aim.Full; i++)
+            {
+                if (i % 9 == 3)
+                    aim.Add(Grab(), ScreenPoint(archer.transform.position + Vector3.up * 0.8f));
+                if (!closeTaken && archer.Current == Sentry.State.Aim && archer.StateTime > archer.AimSeconds * 0.8f)
+                {
+                    SaveClose("31_archer_aim", -1, archer.transform.position + Vector3.up * 0.75f);
+                    closeTaken = true;
+                }
+                yield return null;
+            }
+            Save(aim.Finish(), "32_archer_attack");
+            Projectile shot = null;
+            archer.Fired += p => shot = p;
+            yield return ForestRig.Until(() => shot != null, 5f, "No arrow fired");
+            yield return new WaitForSeconds(0.25f);
+            Save(Grab(), "33_archer_arrow_room");
+            var fallen = new Sheet(3, 1, 480, 400);
+            archer.Health.TryDamage(new HitInfo(1, new Vector2(3f, 2f)));
+            yield return new WaitForSeconds(0.15f);
+            fallen.Add(Grab(), ScreenPoint(archer.transform.position + Vector3.up * 0.8f));
+            archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
+            yield return new WaitForSeconds(0.14f);
+            fallen.Add(Grab(), ScreenPoint(archer.transform.position + Vector3.up * 0.8f));
+            yield return new WaitForSeconds(0.2f);
+            fallen.Add(Grab(), ScreenPoint(archer.transform.position + Vector3.up * 0.8f));
+            Save(fallen.Finish(), "34_archer_hit_defeat");
+            yield return new WaitForSeconds(1.2f);
+
+            foreach (int facing in new[] { 1, -1 })
+            {
+                string tag = facing > 0 ? "" : "_left";
+                yield return Stand(14f, facing);
+                yield return new WaitForSeconds(0.5f);
+                Save(Grab(), $"10_idle{tag}");
+                SaveClose($"11_close{tag}", facing);
+
+                yield return Stand(facing > 0 ? 10f : 20f, facing);
+                var run = new Sheet(4, 3, 480, 400);
+                Send(null, facing);
+                for (int i = 0; i < 48; i++)
+                {
+                    yield return null;
+                    if (i % 6 == 4)
+                        run.Add(Grab(), HeroineCenter());
+                    if (i == 40)
+                        SaveClose($"13_run_close{tag}", facing);
+                }
+                // The last row shows the stop.
+                Send(null);
+                for (int i = 0; i < 40; i++)
+                {
+                    yield return null;
+                    if (i % 9 == 8)
+                        run.Add(Grab(), HeroineCenter());
+                }
+                Save(run.Finish(), $"12_run_stop{tag}");
+            }
+
+            // Turning around at full speed.
+            yield return Stand(11f, 1);
+            Send(null, 1);
+            yield return new WaitForSeconds(0.6f);
+            Send(null, -1);
+            var turn = new Sheet(4, 2, 480, 400);
+            for (int i = 0; i < 32; i++)
+            {
+                yield return null;
+                if (i % 4 == 0)
+                    turn.Add(Grab(), HeroineCenter());
+            }
+            Send(null);
+            Save(turn.Finish(), "14_turn");
+
+            yield return Stand(14f, 1);
+            var strikes = new Sheet(4, 3, 480, 400);
+            for (int strike = 0; strike < 3; strike++)
+            {
+                yield return Tap(Press.Attack);
+                int index = strike;
+                yield return ForestRig.Until(() => player.Chain.Index == index, 0.5f, $"Strike {strike} stalled");
+                var spec = player.Chain.Current;
+                foreach (float time in new[] { spec.Startup * 0.5f, spec.Startup + spec.Active * 0.65f, spec.ActiveEnd + 0.05f, spec.ActiveEnd + 0.12f })
+                {
+                    yield return ForestRig.Until(() => player.Chain.Idle || player.Chain.Elapsed >= time, 1f, "Strike stalled");
+                    strikes.Add(Grab(), HeroineCenter() + Vector2.right * 60f);
+                    if (strike == 2 && time > spec.ActiveEnd && time < spec.ActiveEnd + 0.1f)
+                        SaveClose("16_lunge_close", 1);
+                }
+            }
+            Save(strikes.Finish(), "15_strikes");
+            yield return ForestRig.Until(() => player.Chain.Idle, 1f, "Finisher stalled");
+
+            yield return Stand(12f, 1);
+            var air = new Sheet(4, 3, 480, 400);
+            yield return Tap(Press.Dodge, 1);
+            for (int i = 0; i < 24; i++)
+            {
+                yield return null;
+                if (i % 6 == 2)
+                    air.Add(Grab(), HeroineCenter());
+            }
+            Send(null);
+            yield return Stand(14f, 1);
+            Send(Press.Jump, 0);
+            yield return ForestRig.Until(() => !motor.Grounded, 0.25f, "Jump takeoff");
+            for (int i = 0; i < 48; i++)
+            {
+                if (i % 6 == 1)
+                    air.Add(Grab(), HeroineCenter());
+                if (i == 31)
+                    SaveClose("18_fall_close", 1);
+                yield return null;
+            }
+            Send(null);
+            Save(air.Finish(), "17_dodge_jump");
+        }
+
         private IEnumerator Stand(float x, int facing)
         {
             motor.Warp(new Vector2(x, body.position.y));
@@ -512,12 +680,15 @@ namespace AIGC.Tests
                 r.enabled = true;
         }
 
-        private void SaveClose(string name, int facing)
+        private void SaveClose(string name, int facing) =>
+            SaveClose(name, facing, new Vector3(body.position.x, body.position.y + 0.05f, 0f));
+
+        private void SaveClose(string name, int facing, Vector3 at)
         {
             var close = new GameObject("HeroineCloseCam").AddComponent<Camera>();
             close.CopyFrom(cam);
             close.fieldOfView = 24f;
-            var at = new Vector3(body.position.x, body.position.y + 0.05f, 0f);
+            at.z = 0f;
             close.transform.position = at + new Vector3(0.65f * facing, 0.14f, -4.4f);
             close.transform.LookAt(at);
             Attach(close, target, Width, Height);

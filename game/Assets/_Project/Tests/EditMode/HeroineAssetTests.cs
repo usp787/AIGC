@@ -23,6 +23,7 @@ namespace AIGC.Tests
         private const string OriginalLook = "Princess (Phase 3D)";
         private const string IllustratedLook = "Illustrated (AI)";
         private const string IllustratedPrefix = "Assets/_Project/Forest/Heroine/Illustrated/";
+        private const string IllustratedModel = IllustratedPrefix + "HeroineIllustrated.fbx";
 
         private static Dictionary<string, Transform> LoadHeroine()
         {
@@ -186,8 +187,8 @@ namespace AIGC.Tests
 
             var look = prefab.GetComponentInChildren<HunterLook>(true);
             Assert.IsNotNull(look);
-            // Heroine looks only, so legacy PlayerPrefs cannot restore Knight/Duelist. The sculpt is the default.
-            CollectionAssert.AreEqual(new[] { SculptLook, OriginalLook, IllustratedLook }, look.Looks.Select(l => l.Name));
+            // Heroine looks only, so legacy PlayerPrefs cannot restore Knight/Duelist. The illustrated look is the default.
+            CollectionAssert.AreEqual(new[] { IllustratedLook, SculptLook, OriginalLook }, look.Looks.Select(l => l.Name));
             foreach (var l in look.Looks)
             {
                 Assert.IsNotNull(l.Trail, l.Name);
@@ -317,25 +318,38 @@ namespace AIGC.Tests
         }
 
         [Test]
-        public void HeroineIllustratedLookDrawsTheSculptWithItsOwnMaterials()
+        public void HeroineIllustratedLookDrawsItsBodyAndItsMantleWithTheirOwnMaterials()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             var looks = prefab.GetComponentInChildren<HunterLook>(true).Looks;
             var model = looks.First(l => l.Name == IllustratedLook).Model;
-            var skin = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single();
-            Assert.AreEqual(SculptPath, AssetDatabase.GetAssetPath(skin.sharedMesh), "Both looks share the sculpt's mesh");
-            foreach (var bone in skin.bones)
-                Assert.IsTrue(bone.IsChildOf(model), $"{bone.name} belongs to the illustrated look");
-
-            // Body first, then the ink line as a second draw of the same mesh.
-            CollectionAssert.AreEqual(new[] { "AIGC/Heroine Illustrated", "AIGC/Heroine Ink" },
-                skin.sharedMaterials.Select(m => m.shader.name));
-            var body = skin.sharedMaterials[0];
-            foreach (var (property, file) in new[] { ("_BaseMap", "HeroineIllustrated_Lit.png"), ("_ShadeMap", "HeroineIllustrated_Shade.png") })
+            var skins = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            CollectionAssert.AreEquivalent(new[] { "HeroineIllustratedBody", "HeroineTrailing" }, skins.Select(s => s.sharedMesh.name));
+            foreach (var skin in skins)
             {
-                string path = AssetDatabase.GetAssetPath(body.GetTexture(property));
-                Assert.AreEqual(IllustratedPrefix + file, path);
-                Assert.IsTrue(((TextureImporter)AssetImporter.GetAtPath(path)).sRGBTexture, $"{file} holds colours");
+                string name = skin.sharedMesh.name;
+                Assert.AreEqual(IllustratedModel, AssetDatabase.GetAssetPath(skin.sharedMesh), name);
+                Assert.AreEqual(1, skin.sharedMesh.subMeshCount, $"{name}: a second material draws only the last submesh");
+                var bindposes = skin.sharedMesh.bindposes;
+                for (int i = 0; i < skin.bones.Length; i++)
+                {
+                    var bone = skin.bones[i];
+                    Assert.IsTrue(bone.IsChildOf(model), $"{bone.name} belongs to the illustrated look");
+                    var atRest = bone.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+                    for (int k = 0; k < 16; k++)
+                        Assert.AreEqual(bindposes[i][k], atRest[k], 1e-3f, $"{name}: {bone.name} bind pose element {k}");
+                }
+
+                // The paint first, then the ink line as a second draw of the same mesh.
+                CollectionAssert.AreEqual(new[] { "AIGC/Heroine Illustrated", "AIGC/Heroine Ink" }, skin.sharedMaterials.Select(m => m.shader.name));
+                string maps = name == "HeroineTrailing" ? "HeroineTrailing" : "HeroineIllustrated";
+                foreach (var (property, file) in new[] { ("_BaseMap", $"{maps}_Lit.png"), ("_ShadeMap", $"{maps}_Shade.png") })
+                {
+                    string path = AssetDatabase.GetAssetPath(skin.sharedMaterials[0].GetTexture(property));
+                    Assert.AreEqual(IllustratedPrefix + file, path);
+                    Assert.IsTrue(((TextureImporter)AssetImporter.GetAtPath(path)).sRGBTexture, $"{file} holds colours");
+                }
+                Assert.AreEqual(IllustratedPrefix + $"{maps}_Shade.png", AssetDatabase.GetAssetPath(skin.sharedMaterials[1].GetTexture("_BaseMap")), "Ink colour");
             }
 
             // The saber and scabbard are drawn the same way, and nothing else of the original model shows.
@@ -349,14 +363,66 @@ namespace AIGC.Tests
             }
 
             // CombatFeedback flashes white (1, 1, 1), which the shaders tell apart from the resting tint.
-            foreach (var mat in skin.sharedMaterials.Concat(shown.SelectMany(r => r.sharedMaterials)))
+            foreach (var mat in skins.SelectMany(s => s.sharedMaterials).Concat(shown.SelectMany(r => r.sharedMaterials)))
                 Assert.Less(mat.GetColor("_BaseColor").maxColorComponent, 0.99f, $"{mat.name} rests below the flash");
         }
 
         [Test]
-        public void SculptCarriesSmoothedNormalsForTheIllustratedLook()
+        public void TheIllustratedMantleAndPonytailHangOnTheirOwnChains()
         {
-            var mesh = AssetDatabase.LoadAssetAtPath<GameObject>(SculptPath).GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMesh;
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            var looks = prefab.GetComponentInChildren<HunterLook>(true).Looks;
+            var model = looks.First(l => l.Name == IllustratedLook).Model;
+            var joints = RigMath.Index(model);
+            foreach (var (chain, parent) in new[] { ("Mantle", "Spine"), ("Hair", "Head") })
+            {
+                Assert.AreEqual(parent, joints[$"{chain}.1"].parent.name);
+                for (int i = 1; i <= 5; i++)
+                {
+                    var link = joints[$"{chain}.{i}"];
+                    Assert.Less(Quaternion.Angle(link.localRotation, Quaternion.identity), 0.1f, $"{link.name} rests without a turn");
+                    if (i == 1)
+                        continue;
+                    Assert.AreEqual($"{chain}.{i - 1}", link.parent.name);
+                    Assert.Less(link.position.y, link.parent.position.y - 0.05f, $"{link.name} hangs below the link above");
+                }
+                Assert.IsFalse(joints.ContainsKey($"{chain}.6"), "Five links");
+            }
+            // No other look has them, so HunterPoser keeps its older springs there.
+            foreach (var other in looks.Where(l => l.Name != IllustratedLook))
+                Assert.IsFalse(RigMath.Index(other.Model).ContainsKey("Mantle.1"), other.Name);
+
+            // The new pieces swing on every link. The body does not follow them or the old swing joints.
+            var skins = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            float Most(string mesh, string bone)
+            {
+                var skin = skins.First(s => s.sharedMesh.name == mesh);
+                int index = System.Array.FindIndex(skin.bones, b => b.name == bone);
+                return index < 0 ? 0f : skin.sharedMesh.GetAllBoneWeights().Where(w => w.boneIndex == index).Select(w => w.weight).DefaultIfEmpty(0f).Max();
+            }
+            foreach (var link in new[] { "Mantle", "Hair" }.SelectMany(c => Enumerable.Range(1, 5).Select(i => $"{c}.{i}")))
+            {
+                Assert.Greater(Most("HeroineTrailing", link), 0.4f, $"{link} moves the cloth or the hair");
+                Assert.Less(Most("HeroineIllustratedBody", link), 0.01f, $"{link} must not pull the body");
+            }
+            foreach (var old in new[] { "Ponytail", "Ponytail.Tip", "Mantle.Back" })
+                Assert.Less(Most("HeroineIllustratedBody", old), 0.01f, $"{old} belongs to the fused look");
+
+            // The mantle covers the back from the shoulders to the thighs, and the ponytail starts at the crown.
+            var trailing = skins.First(s => s.sharedMesh.name == "HeroineTrailing");
+            var toModel = model.worldToLocalMatrix * trailing.transform.localToWorldMatrix;
+            var heights = trailing.sharedMesh.vertices.Select(p => toModel.MultiplyPoint3x4(p).y).ToArray();
+            Assert.That(heights.Min(), Is.InRange(0.55f, 0.75f), "The hem");
+            Assert.That(heights.Max(), Is.InRange(1.55f, 1.8f), "The top of the ponytail");
+        }
+
+        [TestCase(SculptPath, null)]
+        [TestCase(IllustratedModel, "HeroineIllustratedBody")]
+        public void SculptedBodiesCarrySmoothedNormals(string model, string part)
+        {
+            var mesh = AssetDatabase.LoadAssetAtPath<GameObject>(model).GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Select(s => s.sharedMesh).FirstOrDefault(m => part == null || m.name == part);
+            Assert.IsNotNull(mesh, $"{model} has no {part}");
             var smooth = new List<Vector3>();
             mesh.GetUVs(3, smooth);
             Assert.AreEqual(mesh.vertexCount, smooth.Count, "One smoothed normal per vertex");

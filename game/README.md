@@ -71,7 +71,7 @@ Only run a deliberate reset after preserving affected work and coordinating with
 
 ## Play Phase3E-Stage
 
-Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in [ForestHeroine](Assets/_Project/Scenes/ForestHeroine.unity) with two stage passes and the [sculpted heroine](#heroine-sculpt-look). The [controls](#play-combatroom), the [forest fight](#play-forestencounter) and the heroine's moves are unchanged.
+Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in [ForestHeroine](Assets/_Project/Scenes/ForestHeroine.unity) with two stage passes, the heroine in her [illustrated look](#illustrated-look) and two [illustrated goblins](#illustrated-goblins). The [controls](#play-combatroom), the [forest fight](#play-forestencounter) and the heroine's moves are unchanged.
 
 - **Edge grass** — overlapping clumps of moss, fern and ivy break up the straight lines at the front and back of the road and the ledge. The lower rows hang over the cut faces. They stay under the feet line and have no colliders.
 - **Lighting** — an [Octopath-style pass](../docs/rendering-study.md#octopath-traveler--scale-light-and-pixel-animation). The five moonlight pools brighten and cast soft shadows while the moon dims a little. Light shafts with slow dust stand behind the road. A campfire sits at the start of the road, outside the cleaver goblin's patrol. During strikes the blade carries a small cool light. The finisher's light is warm white and casts shadows, so it stays distinct from the orange windup. A stage volume adds bloom, split toning and depth of field on the painted distance only.
@@ -83,7 +83,7 @@ Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs
 
 ### Heroine sculpt look
 
-The heroine now starts in the **Heroine sculpt (AI)** look: a skinned, painted mesh generated from her H01 turnaround with Hunyuan3D-2mv and Hunyuan3D-2 on Colab. The [sculpt README](../art/characters/heroine/ai-sculpt/README.md) covers its pipeline, limits and licence. Her moves, collider and saber are the same, because the mesh is skinned to the joints of the original model. **Esc > Hunter** cycles through the original **Princess (Phase 3D)** look, the [illustrated look](#illustrated-look) and back. The game remembers the choice.
+**Heroine sculpt (AI)** is the second of the heroine's three looks: a skinned, painted mesh generated from her H01 turnaround with Hunyuan3D-2mv and Hunyuan3D-2 on Colab. The [sculpt README](../art/characters/heroine/ai-sculpt/README.md) covers its pipeline, limits and licence. Her moves, collider and saber are the same, because the mesh is skinned to the joints of the original model. **Esc > Hunter** cycles from the [illustrated look](#illustrated-look), the default, to this one and the original **Princess (Phase 3D)**. The game remembers the choice. `HeroineForest.LookOrder` sets the order, and the first look is the default.
 
 - Her ponytail and the back of her capelet are skinned to the `Ponytail`, `Ponytail.Tip` and `Mantle.Back` joints, so HunterPoser's hair and mantle springs swing them as she runs, lunges and dodges.
 - A normal map baked from the full-density shape gives the cloth its folds (`_BumpScale` 0.85).
@@ -98,15 +98,33 @@ The heroine now starts in the **Heroine sculpt (AI)** look: a skinned, painted m
 
 ### Illustrated look
 
-**Esc > Hunter** also offers **Illustrated (AI)**, the sculpt drawn after [plate C](../art/concepts/royal-incognito/c-first-rustle.png) instead of lit like a real material. The mesh, rig, moves and collider are the same. The default is still the sculpt look. To start in a given look without changing the saved choice, launch the player with `-hunter-look "Illustrated (AI)"`.
+The heroine starts in **Illustrated (AI)**: the sculpt's body drawn after [plate C](../art/concepts/royal-incognito/c-first-rustle.png) instead of lit like a real material, with a long mantle and a high ponytail of its own. Her rig, moves and collider are unchanged. To start in a given look without changing the saved choice, launch the player with `-hunter-look "Illustrated (AI)"`.
 
 - **Colours** — [HeroineIllustrated.shader](Assets/_Project/Forest/Heroine/Illustrated/HeroineIllustrated.shader) chooses between two painted maps, one for light and one for shadow. The key and rim light belong to her and turn with her. The room's lamps add a share on top (`_RoomLight`).
-- **Clean shadow edges** — The import of `HeroineSculpt.fbx` stores the normals of a smoothed copy in a spare UV channel. The shader uses those, so small bumps in the generated mesh do not break up the shadows.
+- **Clean shadow edges** — The import of the body stores the normals of a smoothed copy in a spare UV channel. The shader uses those, so small bumps in the generated mesh do not break up the shadows.
 - **Ink line** — [HeroineInk.shader](Assets/_Project/Forest/Heroine/Illustrated/HeroineInk.shader) is a second material on the same renderer. `_Width` is in pixels at 1080p.
-- **To tune** — Change `HeroineIllustrated.mat` or `HeroineInk.mat` in the inspector during Play Mode. The installer keeps those values, except for the textures and tints it sets.
-- **To recolour** — Edit `PALETTE` in [paint_heroine_regions.py](../tools/blender/paint_heroine_regions.py) and run it, or paint over the two PNGs by hand. Run it again after replacing the sculpt.
+- **Mantle and ponytail** — [dress_heroine.py](../tools/blender/dress_heroine.py) cuts off the fused ponytail, drapes a mantle with a striped lining over the capelet, adds the new ponytail and gives each its own five joints. [SwingChain](Assets/_Project/Runtime/Presentation/SwingChain.cs) swings them from gravity, her speed and the finisher's gust. The swing is presentation only and looks the same at any frame rate.
 
-**Tools > AIGC > Heroine > Install Illustrated Look** (`-executeMethod AIGC.Editor.HeroineIllustrated.Install`) writes only `Forest/Heroine/Illustrated/` and this look in `Heroine.prefab`. A second run changes nothing. `-testFilter AIGC.Tests.HeroineCaptureTests.Capture3SculptAndIllustratedLooks` writes both looks at the same moments to `Recordings/Phase3F-Illustrated/`.
+**To tune**
+
+- Colours and light: change `HeroineIllustrated.mat`, `HeroineTrailing.mat` (mantle and hair) or the ink materials in the inspector during Play Mode. The installer keeps those values, except for the textures, tints and trailing rim it sets.
+- Swing: change `MantleFeel` and `HairFeel` at the top of [HunterPoser](Assets/_Project/Runtime/Presentation/HunterPoser.cs).
+- Body colours: edit `PALETTE` in [paint_heroine_regions.py](../tools/blender/paint_heroine_regions.py) and run it, or paint over the PNGs by hand.
+- Shape and colours of the mantle and ponytail: edit the constants at the top of `dress_heroine.py`, run it, then run the installer.
+- After replacing the sculpt, run both scripts, then the installer.
+
+**Tools > AIGC > Heroine > Install Illustrated Look** (`-executeMethod AIGC.Editor.HeroineIllustrated.Install`) writes only `Forest/Heroine/Illustrated/` and this look in `Heroine.prefab`. A second run changes nothing. `-testFilter AIGC.Tests.HeroineCaptureTests.Capture3SculptAndIllustratedLooks` writes both looks at the same moments to `Recordings/Phase3F-Illustrated/`. `Capture4MantlePonytailAndGoblins` adds the cloth in motion and both goblins.
+
+### Illustrated goblins
+
+In ForestHeroine both goblins use the heroine's drawn shading. Their health, timing, hitboxes and poses come from the original prefabs, which the other rooms still use.
+
+- **Bodies** — [illustrate_goblins.py](../tools/blender/illustrate_goblins.py) fuses the loose parts of each model into one skinned mesh with more muscle and face, and paints a light and a shadow map. It reads the current FBX files in `Forest/Models/`.
+- **Weapons** — The cleaver, bow and arrows keep their shapes and stay separate, so they can still turn orange before an attack. `_TintReplaces` on the weapon materials shows that warning in its own colour. Multiplied with dark iron, it would vanish.
+- **Prefabs** — `GoblinBladeIllustrated`, `GoblinArcherIllustrated` and `ArrowIllustrated` in [Forest/Goblins](Assets/_Project/Forest/Goblins) are variants. A gameplay change to the original prefab reaches them.
+- **To recolour** — Edit `COLOURS` in the script, run it, then run the installer.
+
+**Tools > AIGC > Heroine > Install Illustrated Goblins** (`-executeMethod AIGC.Editor.GoblinIllustrated.Install`) writes only `Forest/Goblins/` and the two goblins in ForestHeroine. A second run changes nothing.
 
 ### Pipeline warmup
 
@@ -116,7 +134,7 @@ Refresh the trace after you change the room's shaders, materials, lights or rend
 
 1. Run **Tools > AIGC > Stage > Build trace player (development)** (`ForestStage.BuildTrace`). Unity traces only in development builds.
 2. Run `Builds/Phase3E-Stage-Trace/AIGC.exe -benchmark-forest -benchmark-seconds 30 -benchmark-trace <file>.graphicsstate`.
-3. Replace `Forest/Stage/Warmup/ForestHeroine-D3D12.graphicsstate` with that file, then run `ForestStage.InstallLighting` and rebuild the player.
+3. Overwrite `Forest/Stage/Warmup/ForestHeroine-D3D12.graphicsstate` with that file, keep its `.meta` file and rebuild the player. Run `ForestStage.InstallLighting` only if the scene has lost its reference to the trace. The benchmark report's `pso_warmed` line shows how many states the player created.
 
 To check a cold start, copy the player folder to a new path and run the benchmark there. On the RTX 4060 test machine, a new path started with a cold Direct3D 12 cache, while Direct3D 11 (`-force-d3d11`) stayed warm.
 

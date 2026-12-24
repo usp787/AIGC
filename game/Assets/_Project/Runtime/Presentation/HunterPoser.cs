@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace AIGC
@@ -27,6 +28,13 @@ namespace AIGC
         [SerializeField] private Color strikeTrail = new(0.8f, 0.93f, 1f, 0.8f);
         [SerializeField] private Color finisherTrail = new(1f, 0.64f, 0.2f, 0.9f);
         [SerializeField] private Color flourishTrail = new(0.86f, 0.95f, 1f, 0.30f);
+        // In code and not in the prefab, so that tuning them reaches every saved room.
+        /// <summary>The mantle: heavy cloth, slow, with a long travel.</summary>
+        private static readonly SwingChain.Feel MantleFeel = new()
+            { Drag = 0.24f, First = 1.75f, Last = 1.25f, Damping = 0.5f, FirstLift = 62f, LastLift = 112f, Flutter = 7f };
+        /// <summary>The ponytail: lighter and quicker than the mantle.</summary>
+        private static readonly SwingChain.Feel HairFeel = new()
+            { Drag = 0.27f, First = 2.2f, Last = 1.55f, Damping = 0.42f, FirstLift = 80f, LastLift = 122f, Flutter = 9f };
 
         private PlayerMotor motor;
         private PlayerCombat combat;
@@ -35,6 +43,9 @@ namespace AIGC
         private float coatFrontAngle, coatFrontVelocity, coatBackAngle, coatBackVelocity, scarfAngle, scarfVelocity;
         private float crestAngle, crestVelocity, featherAngle, featherVelocity, ponytailAngle, ponytailVelocity;
         private float ponytailTipAngle, ponytailTipVelocity, mantleBackAngle, mantleBackVelocity, mantleTailAngle, mantleTailVelocity;
+        private SwingChain mantleChain, hairChain;
+        private Vector2 mantleRoot, hairRoot, mantleWind, hairWind;
+        private int chainFacing;
         private bool wasGrounded = true;
         private bool jumpedTakeoff;
         private float airTime, landTime = 1f, landImpact, fallSpeed, hurtTime;
@@ -61,6 +72,9 @@ namespace AIGC
         public Transform MantleTail => mantleTail.Transform;
         public Transform Ponytail => ponytail.Transform;
         public Transform PonytailTip => ponytailTip.Transform;
+        /// <summary>The separate mantle and ponytail of the illustrated look. Null on models without them.</summary>
+        public SwingChain MantleChain => mantleChain;
+        public SwingChain HairChain => hairChain;
         public bool IsHeroine => mantleBack.Exists;
         public WeaponState HeroineWeaponState => IsHeroine ? weaponState : WeaponState.Drawn;
         public bool IsWeaponDrawn => !IsHeroine || weaponState != WeaponState.Sheathed;
@@ -107,6 +121,10 @@ namespace AIGC
             ponytailTip = OptionalJoint("Ponytail.Tip");
             mantleBack = OptionalJoint("Mantle.Back");
             mantleTail = OptionalJoint("Mantle.Tail");
+            // The illustrated look has its mantle and ponytail on longer chains instead of these.
+            mantleChain = Chain("Mantle", MantleFeel);
+            hairChain = Chain("Hair", HairFeel);
+            chainFacing = 0;
             coatFrontAngle = coatFrontVelocity = coatBackAngle = coatBackVelocity = scarfAngle = scarfVelocity = 0f;
             crestAngle = crestVelocity = featherAngle = featherVelocity = ponytailAngle = ponytailVelocity = 0f;
             ponytailTipAngle = ponytailTipVelocity = mantleBackAngle = mantleBackVelocity = mantleTailAngle = mantleTailVelocity = 0f;
@@ -143,6 +161,15 @@ namespace AIGC
                 Trail.Tip = SaberTip;
                 Trail.Pivot = upperR.Transform;
             }
+        }
+
+        /// <summary>The joints name.1, name.2 and so on as a swinging chain, or null when the model has none.</summary>
+        private SwingChain Chain(string name, in SwingChain.Feel feel)
+        {
+            var links = new List<RigJoint>();
+            for (var link = OptionalJoint($"{name}.1"); link.Exists; link = OptionalJoint($"{name}.{links.Count + 1}"))
+                links.Add(link);
+            return links.Count > 0 ? new SwingChain(links, feel) : null;
         }
 
         private void LateUpdate()
@@ -947,6 +974,46 @@ namespace AIGC
                     mantleTailAngle = Mathf.Min(mantleTailAngle, 8f);
                     mantleTail.Pose(mantleTailAngle);
                 }
+            }
+
+            if (mantleChain != null || hairChain != null)
+                SwingChains(pose, action, new Vector2(forward, vy), trail, dt);
+        }
+
+        /// <summary>
+        /// Swings the separate mantle and ponytail. Their wind is the speed of the body plus the speed of the
+        /// shoulders and the head within the pose, so a lunge or a duck throws them without extra rules.
+        /// </summary>
+        private void SwingChains(in BodyPose pose, Action action, Vector2 velocity, float trailingThigh, float dt)
+        {
+            bool turned = chainFacing != motor.Facing;
+            bool fresh = chainFacing == 0;
+            chainFacing = motor.Facing;
+            // The cloth keeps flying through the short hold of the finisher.
+            if (action == Action.Strike && combat.Chain.Index == 2)
+                velocity.x += 4f;
+            float back = pose.HipBend + pose.Spine;
+
+            Vector2 Wind(SwingChain chain, ref Vector2 root, ref Vector2 wind)
+            {
+                Vector2 at = InModel(chain.Root);
+                var own = fresh ? Vector2.zero : Vector2.ClampMagnitude((at - root) / dt, 8f);
+                root = at;
+                if (turned && !fresh)
+                    chain.Turn();
+                // The body moves in physics steps, so its speed is smoothed over about three frames.
+                return wind = fresh ? velocity : Vector2.Lerp(wind, velocity + own, 1f - Mathf.Exp(-dt / 0.05f));
+            }
+
+            if (mantleChain != null)
+            {
+                mantleChain.Step(Wind(mantleChain, ref mantleRoot, ref mantleWind), back + 4f, trailingThigh + 8f, dt);
+                mantleChain.Pose(back);
+            }
+            if (hairChain != null)
+            {
+                hairChain.Step(Wind(hairChain, ref hairRoot, ref hairWind), Mathf.Min(pose.Head + 6f, back + 14f), back + 8f, dt);
+                hairChain.Pose(pose.Head);
             }
         }
     }

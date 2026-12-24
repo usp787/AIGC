@@ -44,10 +44,11 @@ Shader "AIGC/Heroine Ink"
             Pixel o;
             float3 world = TransformObjectToWorld(v.pos);
             o.normalWS = SmoothNormalWS(v);
+            float3 outward = dot(v.hullNormal, v.hullNormal) > 0.25 ? TransformObjectToWorldNormal(v.hullNormal) : o.normalWS;
             // Pushed away from the camera, so the shell shows around her and not in every small crease.
             world -= GetWorldSpaceNormalizeViewDir(world) * _Inset;
             o.clipPos = TransformWorldToHClip(world);
-            float2 side = mul((float3x3)UNITY_MATRIX_VP, o.normalWS).xy;
+            float2 side = mul((float3x3)UNITY_MATRIX_VP, outward).xy;
             side.x *= _ScreenParams.x / _ScreenParams.y;
             side = side / max(length(side), 1e-4) * _Width / 540.0;
             side.x *= _ScreenParams.y / _ScreenParams.x;
