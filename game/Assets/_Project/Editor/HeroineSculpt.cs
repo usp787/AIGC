@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -82,7 +83,7 @@ namespace AIGC.Editor
             ConfigureTexture(NormalPath, isNormal: true);
         }
 
-        private static void ConfigureTexture(string path, bool isNormal)
+        internal static void ConfigureTexture(string path, bool isNormal)
         {
             var texture = AssetImporter.GetAtPath(path) as TextureImporter
                 ?? throw new InvalidOperationException($"Missing texture: {path}");
@@ -142,6 +143,24 @@ namespace AIGC.Editor
                 ?? throw new InvalidOperationException("The heroine Visual has no HunterPoser.");
             var look = visual.GetComponent<HunterLook>()
                 ?? throw new InvalidOperationException("The heroine Visual has no HunterLook.");
+            var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath) ?? BuildMaterial();
+            var sculpt = BuildModel(visual, look, LookName, ModelName, material);
+            sculpt.Model.gameObject.SetActive(true);
+            look.Looks = look.Looks.Where(l => l.Name != LookName && l.Model != null).Prepend(sculpt).ToArray();
+            foreach (var other in look.Looks.Skip(1))
+                other.Model.gameObject.SetActive(false);
+            poser.Model = sculpt.Model;
+            poser.Trail = sculpt.Trail;
+        }
+
+        /// <summary>
+        /// Builds a skinned model of the sculpt under the Visual, or updates the one already there in place: a
+        /// Heroine.fbx instance that shows only the saber and scabbard, the sculpt's skin on its joints with the given
+        /// materials, and a blade trail. The caller registers the returned look and chooses which model is active.
+        /// </summary>
+        internal static HunterLook.Look BuildModel(Transform visual, HunterLook look, string lookName, string modelName,
+            params Material[] skinMaterials)
+        {
             var original = look.Looks.FirstOrDefault(l => l.Name == HeroineForest.LookName);
             if (original.Model == null)
                 throw new InvalidOperationException($"The heroine Visual has no '{HeroineForest.LookName}' look.");
@@ -152,11 +171,10 @@ namespace AIGC.Editor
                 ?? throw new InvalidOperationException($"Missing model: {ModelPath}");
             var source = sculptAsset.GetComponentInChildren<SkinnedMeshRenderer>(true)
                 ?? throw new InvalidOperationException($"{ModelPath} has no skinned mesh.");
-            var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath) ?? BuildMaterial();
             var trailMaterial = AssetDatabase.LoadAssetAtPath<Material>(HeroineForest.TrailMaterialPath)
                 ?? throw new InvalidOperationException($"Missing trail material: {HeroineForest.TrailMaterialPath}");
 
-            var model = visual.Find(ModelName)?.gameObject;
+            var model = visual.Find(modelName)?.gameObject;
             if (model != null && PrefabUtility.GetCorrespondingObjectFromSource(model) != rigAsset)
             {
                 Object.DestroyImmediate(model);
@@ -165,9 +183,8 @@ namespace AIGC.Editor
             if (model == null)
             {
                 model = (GameObject)PrefabUtility.InstantiatePrefab(rigAsset, visual);
-                model.name = ModelName;
+                model.name = modelName;
             }
-            model.SetActive(true);
             model.transform.SetLocalPositionAndRotation(original.Model.localPosition, original.Model.localRotation);
             model.transform.localScale = original.Model.localScale;
             // Hide the original's rigid body meshes. The blade trail, from an earlier run, manages itself.
@@ -187,7 +204,7 @@ namespace AIGC.Editor
                 ? joint
                 : throw new InvalidOperationException($"{ModelPath} bone {b.name} is not a joint of Heroine.fbx.")).ToArray();
             skin.rootBone = joints["Hips"];
-            skin.sharedMaterial = material;
+            skin.sharedMaterials = skinMaterials;
             skin.shadowCastingMode = ShadowCastingMode.On;
             skin.updateWhenOffscreen = false;
             skin.localBounds = RootBounds(skin);
@@ -199,12 +216,7 @@ namespace AIGC.Editor
             trailRenderer.receiveShadows = false;
             var trail = trailObject.GetComponent<BladeTrail>();
 
-            var sculpt = new HunterLook.Look { Name = LookName, Model = model.transform, Trail = trail };
-            look.Looks = look.Looks.Where(l => l.Name != LookName && l.Model != null).Prepend(sculpt).ToArray();
-            foreach (var other in look.Looks.Skip(1))
-                other.Model.gameObject.SetActive(false);
-            poser.Model = model.transform;
-            poser.Trail = trail;
+            return new HunterLook.Look { Name = lookName, Model = model.transform, Trail = trail };
         }
 
         /// <summary>The named child with the given components, created when missing.</summary>
@@ -220,7 +232,7 @@ namespace AIGC.Editor
             return child;
         }
 
-        private static bool Within(Transform t, string part, Transform root)
+        internal static bool Within(Transform t, string part, Transform root)
         {
             for (; t != null && t != root; t = t.parent)
             {
@@ -250,11 +262,12 @@ namespace AIGC.Editor
     /// Gives the bones of HeroineSculpt.fbx the rest frames of the Heroine.fbx joints, which have no rotation, and
     /// recomputes the bind poses to match. The joints keep their positions, so the rest mesh does not move.
     /// A SkinnedMeshRenderer that uses the Heroine.fbx joints as bones then shows the rest mesh unchanged.
+    /// Also stores the normals of a smoothed copy of the mesh in a spare UV channel, for the illustrated look.
     /// </summary>
     internal sealed class HeroineSculptImport : AssetPostprocessor
     {
         // Raise to reimport the sculpt after changing this postprocessor.
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 3;
 
         private void OnPostprocessModel(GameObject root)
         {
@@ -270,7 +283,87 @@ namespace AIGC.Editor
                     ordered[i].SetPositionAndRotation(positions[i], root.transform.rotation);
                 var mesh = skin.sharedMesh;
                 mesh.bindposes = bones.Select(b => b.worldToLocalMatrix * skin.transform.localToWorldMatrix).ToArray();
+                mesh.SetUVs(HeroineIllustrated.SmoothNormalChannel, SmoothNormals(mesh));
             }
+        }
+
+        /// <summary>
+        /// Normals of a smoothed copy of the mesh, in each vertex's tangent space so that they follow the skinning.
+        /// The generated surface is full of small bumps, and a hard shadow edge drawn from its own normals turns
+        /// into spots. The smoothed copy keeps only the large forms.
+        /// </summary>
+        private static List<Vector3> SmoothNormals(Mesh mesh)
+        {
+            const int rounds = 30;
+            const float step = 0.3f;
+            var vertices = mesh.vertices;
+            var normals = mesh.normals;
+            var tangents = mesh.tangents;
+            var triangles = mesh.triangles;
+
+            // UV seams split vertices. Weld them by position, so the copy has no seams.
+            var points = new List<Vector3>();
+            var index = new Dictionary<Vector3, int>();
+            var welded = new int[vertices.Length];
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                if (!index.TryGetValue(vertices[i], out welded[i]))
+                {
+                    welded[i] = index[vertices[i]] = points.Count;
+                    points.Add(vertices[i]);
+                }
+            }
+            var neighbours = new HashSet<int>[points.Count];
+            for (int i = 0; i < neighbours.Length; i++)
+                neighbours[i] = new HashSet<int>();
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                for (int k = 0; k < 3; k++)
+                {
+                    int a = welded[triangles[i + k]], b = welded[triangles[i + (k + 1) % 3]];
+                    if (a == b)
+                        continue;
+                    neighbours[a].Add(b);
+                    neighbours[b].Add(a);
+                }
+            }
+            var links = neighbours.Select(n => n.ToArray()).ToArray();
+            var current = points.ToArray();
+            var next = new Vector3[current.Length];
+            for (int round = 0; round < rounds; round++)
+            {
+                for (int i = 0; i < current.Length; i++)
+                {
+                    var sum = Vector3.zero;
+                    foreach (int j in links[i])
+                        sum += current[j];
+                    next[i] = links[i].Length > 0 ? Vector3.Lerp(current[i], sum / links[i].Length, step) : current[i];
+                }
+                (current, next) = (next, current);
+            }
+            var smooth = new Vector3[current.Length];
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                int a = welded[triangles[i]], b = welded[triangles[i + 1]], c = welded[triangles[i + 2]];
+                var area = Vector3.Cross(current[b] - current[a], current[c] - current[a]);
+                smooth[a] += area;
+                smooth[b] += area;
+                smooth[c] += area;
+            }
+
+            var result = new List<Vector3>(vertices.Length);
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                var n = normals[i];
+                // Imported tangents are not always square to the normal. The shaders straighten them the same way.
+                var t = Vector3.ProjectOnPlane(tangents[i], n).normalized;
+                var b = Vector3.Cross(n, t) * tangents[i].w;
+                // The areas are tiny, so normalize by hand: Vector3.normalized returns zero for short vectors.
+                float length = smooth[welded[i]].magnitude;
+                var s = length > 0f ? smooth[welded[i]] / length : n;
+                result.Add(new Vector3(Vector3.Dot(s, t), Vector3.Dot(s, b), Vector3.Dot(s, n)));
+            }
+            return result;
         }
     }
 }

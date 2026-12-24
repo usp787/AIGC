@@ -199,6 +199,34 @@ namespace AIGC.Tests
             }
         }
 
+        /// <summary>
+        /// Being hit blinks the heroine. Afterwards each look must show exactly the parts it showed before: the sculpted
+        /// looks keep the original model's body hidden under their skin, and the blink used to bring it back for good.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator EveryLookShowsTheSamePartsAfterAHit()
+        {
+            blade.Health.TryDamage(new HitInfo(blade.Health.Max, Vector2.zero));
+            archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
+            CollectionAssert.Contains(HunterLook.Instance.Looks.Select(l => l.Name), "Illustrated (AI)");
+            foreach (var look in HunterLook.Instance.Looks)
+            {
+                Assert.IsTrue(HunterLook.Instance.Select(look.Name, false), look.Name);
+                yield return StandAt(14f, 1, 0.3f);
+                string[] Shown() => player.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.GetComponent<BladeTrail>() == null)
+                    .Select(r => r.name).OrderBy(n => n).ToArray();
+                var before = Shown();
+                Assert.Greater(before.Length, 0, look.Name);
+
+                Assert.IsTrue(player.Health.TryDamage(new HitInfo(1, Vector2.zero)), look.Name);
+                yield return ForestRig.Until(() => Shown().Length == 0, 0.6f, $"{look.Name} never blinked");
+                yield return ForestRig.Until(() => !player.Health.Invulnerable, 1.5f, "Still invulnerable");
+                yield return null;
+                yield return null;
+                CollectionAssert.AreEqual(before, Shown(), $"{look.Name} after the blink");
+            }
+        }
+
         [UnityTest]
         public IEnumerator MovementBothDirectionsPlantedFeetCleanStopAndHairMantlePhysics()
         {

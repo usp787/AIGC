@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -406,6 +407,123 @@ namespace AIGC.Tests
             yield return ForestRig.Until(() => room.Completed && motor.Grounded, 1.5f, "Lantern unlit");
             yield return new WaitForSeconds(0.45f);
             Save(Grab(), "07_lantern_cleared");
+        }
+
+        /// <summary>
+        /// The same moments in the sculpt look and in the illustrated look, for a fair comparison in the game. Frames
+        /// ending in _empty have her hidden, so a script can tell her pixels from the forest behind them.
+        /// Writes to game/Recordings/Phase3F-Illustrated/.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Capture3SculptAndIllustratedLooks()
+        {
+            folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Recordings", "Phase3F-Illustrated"));
+            Directory.CreateDirectory(folder);
+            blade.Health.TryDamage(new HitInfo(blade.Health.Max, Vector2.zero));
+            archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
+            player.Health.Immortal = true;
+            yield return new WaitForSeconds(0.6f);
+
+            foreach (var (look, tag) in new[] { ("Heroine sculpt (AI)", "sculpt"), ("Illustrated (AI)", "illustrated") })
+            {
+                Assert.IsTrue(HunterLook.Instance.Select(look, false), look);
+                yield return Stand(13.5f, 1);
+                Save(Grab(), $"01_idle_{tag}");
+                SaveEmpty($"01_idle_{tag}_empty");
+                SaveClose($"02_close_{tag}", 1);
+                yield return Stand(13.5f, -1);
+                Save(Grab(), $"03_idle_left_{tag}");
+                SaveClose($"04_close_left_{tag}", -1);
+                yield return Stand(6.9f, 1);
+                Save(Grab(), $"05_campfire_{tag}");
+                SaveEmpty($"05_campfire_{tag}_empty");
+
+                yield return Stand(11f, 1);
+                var run = new Sheet(4, 2, 480, 400);
+                Send(null, 1);
+                for (int i = 0; i < 60 && !run.Full; i++)
+                {
+                    yield return null;
+                    if (i >= 16 && i % 4 == 0)
+                        run.Add(Grab(), HeroineCenter());
+                }
+                Send(null);
+                Save(run.Finish(), $"06_run_{tag}");
+
+                yield return Stand(14.5f, 1);
+                var strikes = new Sheet(3, 2, 640, 400);
+                for (int strike = 0; strike < 3; strike++)
+                {
+                    yield return Tap(Press.Attack);
+                    int index = strike;
+                    yield return ForestRig.Until(() => player.Chain.Index == index, 0.5f, $"Strike {strike} stalled");
+                    var spec = player.Chain.Current;
+                    foreach (float time in new[] { spec.Startup * 0.5f, spec.Startup + spec.Active * 0.65f })
+                    {
+                        yield return ForestRig.Until(() => player.Chain.Idle || player.Chain.Elapsed >= time, 1f, "Strike stalled");
+                        strikes.Add(Grab(), HeroineCenter() + Vector2.right * 70f);
+                    }
+                    if (strike == 2)
+                    {
+                        Save(Grab(), $"08_lunge_{tag}");
+                        SaveEmpty($"08_lunge_{tag}_empty");
+                    }
+                }
+                Save(strikes.Finish(), $"07_strikes_{tag}");
+                yield return ForestRig.Until(() => player.Chain.Idle, 1f, "Finisher stalled");
+
+                // Hit flash, dodge tint and the usual colours after both.
+                yield return Stand(14.5f, 1);
+                var feedback = new Sheet(3, 1, 480, 400);
+                player.Health.Immortal = false;
+                player.Health.TryDamage(new HitInfo(1, Vector2.zero));
+                player.Health.Immortal = true;
+                // The blink hides her every other moment, so wait for a frame that shows the flash.
+                var skin = poser.Model.GetComponentInChildren<SkinnedMeshRenderer>();
+                yield return null;
+                yield return ForestRig.Until(() => skin.enabled, 0.2f, "She stays hidden");
+                feedback.Add(Grab(), HeroineCenter());
+                yield return new WaitForSeconds(1.2f);
+                yield return Tap(Press.Dodge, 1);
+                yield return new WaitForSeconds(0.08f);
+                feedback.Add(Grab(), HeroineCenter());
+                Send(null);
+                yield return new WaitForSeconds(0.8f);
+                feedback.Add(Grab(), HeroineCenter());
+                Save(feedback.Finish(), $"09_flash_dodge_{tag}");
+            }
+        }
+
+        private IEnumerator Stand(float x, int facing)
+        {
+            motor.Warp(new Vector2(x, body.position.y));
+            motor.Face(facing);
+            yield return new WaitForSeconds(0.65f);
+        }
+
+        /// <summary>The current frame without the heroine.</summary>
+        private void SaveEmpty(string name)
+        {
+            var shown = player.GetComponentsInChildren<Renderer>().Where(r => r.enabled).ToArray();
+            foreach (var r in shown)
+                r.enabled = false;
+            Save(Grab(), name);
+            foreach (var r in shown)
+                r.enabled = true;
+        }
+
+        private void SaveClose(string name, int facing)
+        {
+            var close = new GameObject("HeroineCloseCam").AddComponent<Camera>();
+            close.CopyFrom(cam);
+            close.fieldOfView = 24f;
+            var at = new Vector3(body.position.x, body.position.y + 0.05f, 0f);
+            close.transform.position = at + new Vector3(0.65f * facing, 0.14f, -4.4f);
+            close.transform.LookAt(at);
+            Attach(close, target, Width, Height);
+            Save(Grab(close), name);
+            Object.Destroy(close.gameObject);
+            Attach(cam, target, Width, Height);
         }
     }
 }

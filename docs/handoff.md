@@ -1,14 +1,29 @@
 # Development handoff
 
+## Illustrated heroine look (ready for user playtest)
+
+**Build: `game/Builds/Phase3E-Stage/AIGC.exe`** (rebuilt on 2026-12-23). Press **Esc > Hunter** until it reads **Illustrated (AI)**. The default look is still the sculpt. Claude Code was the Unity integrator and releases ownership here. Nothing is committed.
+
+- **What it is** — step 1 of the [character quality study](character-quality-study.md#proposed-order), approved by the user: the sculpt's mesh, rig and moves with drawn shading. The mantle and ponytail are still the short, fused ones. See the [game README](../game/README.md#illustrated-look) for its parts and installer, and the [comparison](character-quality-study/looks-in-game.png).
+- **Files** — new folder `game/Assets/_Project/Forest/Heroine/Illustrated/`, [HeroineIllustrated.cs](../game/Assets/_Project/Editor/HeroineIllustrated.cs) and [paint_heroine_regions.py](../tools/blender/paint_heroine_regions.py). `HeroineSculpt.cs` now shares its model builder and stores smoothed normals in the imported mesh. `Heroine.prefab` only gained the third look. No scene changed.
+- **Bug fixed on the way** — After her first hit, the sculpt look showed the original model's skirt, mantle and ponytail through the sculpt for the rest of the room. The blink in [CombatFeedback](../game/Assets/_Project/Runtime/Combat/CombatFeedback.cs) switched every renderer on again. A new test covers all three looks and fails on the old code (26 parts shown where 3 belong).
+- **Verification**
+  - Edit Mode, 88 of 88 (`game/Logs/IllusEditMode.xml`), and again after `HeroineForest.RefreshAssetsOnly` in a copy of the project.
+  - Play Mode, 55 passed with 13 explicit captures skipped (`IllusPlayMode.xml`).
+  - Three installer runs in a row left the prefab and materials byte-identical. The colour maps repeat byte for byte.
+  - Player, RTX 4060 Laptop, Direct3D 12, 1080p window: 59.9 FPS, p95 16.77 ms, max 17.57 ms. Uncapped, 343 FPS against 340 for the sculpt look, measured before the last rim colour change.
+  - Re-serialized URP and project settings were restored.
+- **Known limits** — The legs stay close to the ground in value. The goblins have no ink line, so she and they now differ in style. The pipeline warmup was not retraced: a cold start with this look saved had one extra 66 ms frame just after the room loaded.
+- **Untested** — The user's playtest, a physical gamepad, native fullscreen.
+- **Next check** — The user plays both looks and picks one. If the illustrated look wins, make it the default, retrace the warmup and go on to step 2, the separate mantle and ponytail. If she still looks wrong at game size, the design is the problem: go to step 4.
+
 ## Character quality and level design research
 
-Documentation only, by Claude Code on 2026-12-23. No Unity changes, playtest or scene ownership. Heroine polish stays on hold until the user picks a next step.
+Documentation only, by Claude Code on 2026-12-23. The three open issues it found are in the [main README](../README.md#known-issues).
 
 - [Character quality study](character-quality-study.md) — why the AI heroine still looks like a doll, how strong hand-made characters are built, how far AI tools get in December 2026 and which routes we can reproduce. An [offline Blender mock-up](character-quality-study/gap_test.py) keeps the same mesh and the finisher pose, and changes only the shading, then adds a separate mantle and ponytail.
 - [Level design study](level-design-study.md) — developer rules, room sizes from our own jump and dodge, and a 12-room gray-box slice.
-- **Release blocker to resolve** — the Hunyuan3D 2.0 licence, section 5(c), forbids using or distributing its output in the EU, the UK and South Korea. That covers the current default heroine.
-- **Found while reading the code, not fixed** — the archer can start shooting about 18 units away while the player sees about 9. Strike poses reach full extension only as the hit window closes.
-- **Next check, if the user agrees** — the shader changes as a third look in ForestHeroine, judged at 1080p in motion and in greyscale.
+- **Release** — the user has no plans to release the game for now (2026-12-23), so the Hunyuan3D licence limit does not block work. The user wants to try Microsoft's TRELLIS.2 later.
 
 ## Starting village concepts
 

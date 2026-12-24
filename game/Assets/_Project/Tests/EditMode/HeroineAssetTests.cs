@@ -21,6 +21,8 @@ namespace AIGC.Tests
         private const string SculptNormalPath = "Assets/_Project/Forest/Heroine/Sculpt/HeroineSculpt_Normal.png";
         private const string SculptLook = "Heroine sculpt (AI)";
         private const string OriginalLook = "Princess (Phase 3D)";
+        private const string IllustratedLook = "Illustrated (AI)";
+        private const string IllustratedPrefix = "Assets/_Project/Forest/Heroine/Illustrated/";
 
         private static Dictionary<string, Transform> LoadHeroine()
         {
@@ -185,14 +187,15 @@ namespace AIGC.Tests
             var look = prefab.GetComponentInChildren<HunterLook>(true);
             Assert.IsNotNull(look);
             // Heroine looks only, so legacy PlayerPrefs cannot restore Knight/Duelist. The sculpt is the default.
-            CollectionAssert.AreEqual(new[] { SculptLook, OriginalLook }, look.Looks.Select(l => l.Name));
+            CollectionAssert.AreEqual(new[] { SculptLook, OriginalLook, IllustratedLook }, look.Looks.Select(l => l.Name));
             foreach (var l in look.Looks)
             {
                 Assert.IsNotNull(l.Trail, l.Name);
                 Assert.IsTrue(l.Trail.transform.IsChildOf(l.Model), $"{l.Name} trail belongs to its model");
             }
             Assert.IsTrue(look.Looks[0].Model.gameObject.activeSelf, "The default look is active in the prefab");
-            Assert.IsFalse(look.Looks[1].Model.gameObject.activeSelf, "Only the default look is active in the prefab");
+            foreach (var l in look.Looks.Skip(1))
+                Assert.IsFalse(l.Model.gameObject.activeSelf, $"Only the default look is active in the prefab, not {l.Name}");
             Assert.AreEqual(look.Looks[0].Model, prefab.GetComponentInChildren<HunterPoser>(true).Model);
 
             Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath), "ForestHeroine.unity missing");
@@ -311,6 +314,89 @@ namespace AIGC.Tests
                 Assert.IsTrue(Within(r, "Saber") || Within(r, "Scabbard"), $"{r.name} should be hidden on the sculpt look");
             Assert.IsTrue(shown.Any(r => Within(r, "Saber")), "The saber stays");
             Assert.IsTrue(shown.Any(r => Within(r, "Scabbard")), "The scabbard stays");
+        }
+
+        [Test]
+        public void HeroineIllustratedLookDrawsTheSculptWithItsOwnMaterials()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            var looks = prefab.GetComponentInChildren<HunterLook>(true).Looks;
+            var model = looks.First(l => l.Name == IllustratedLook).Model;
+            var skin = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single();
+            Assert.AreEqual(SculptPath, AssetDatabase.GetAssetPath(skin.sharedMesh), "Both looks share the sculpt's mesh");
+            foreach (var bone in skin.bones)
+                Assert.IsTrue(bone.IsChildOf(model), $"{bone.name} belongs to the illustrated look");
+
+            // Body first, then the ink line as a second draw of the same mesh.
+            CollectionAssert.AreEqual(new[] { "AIGC/Heroine Illustrated", "AIGC/Heroine Ink" },
+                skin.sharedMaterials.Select(m => m.shader.name));
+            var body = skin.sharedMaterials[0];
+            foreach (var (property, file) in new[] { ("_BaseMap", "HeroineIllustrated_Lit.png"), ("_ShadeMap", "HeroineIllustrated_Shade.png") })
+            {
+                string path = AssetDatabase.GetAssetPath(body.GetTexture(property));
+                Assert.AreEqual(IllustratedPrefix + file, path);
+                Assert.IsTrue(((TextureImporter)AssetImporter.GetAtPath(path)).sRGBTexture, $"{file} holds colours");
+            }
+
+            // The saber and scabbard are drawn the same way, and nothing else of the original model shows.
+            var shown = model.GetComponentsInChildren<MeshRenderer>(true)
+                .Where(r => r.enabled && r.GetComponent<BladeTrail>() == null).ToArray();
+            CollectionAssert.AreEquivalent(new[] { "Saber", "Scabbard" }, shown.Select(r => r.name));
+            foreach (var mat in shown.SelectMany(r => r.sharedMaterials))
+            {
+                Assert.AreEqual("AIGC/Heroine Illustrated", mat.shader.name);
+                Assert.IsNotNull(mat.GetTexture("_BaseMap"), mat.name);
+            }
+
+            // CombatFeedback flashes white (1, 1, 1), which the shaders tell apart from the resting tint.
+            foreach (var mat in skin.sharedMaterials.Concat(shown.SelectMany(r => r.sharedMaterials)))
+                Assert.Less(mat.GetColor("_BaseColor").maxColorComponent, 0.99f, $"{mat.name} rests below the flash");
+        }
+
+        [Test]
+        public void SculptCarriesSmoothedNormalsForTheIllustratedLook()
+        {
+            var mesh = AssetDatabase.LoadAssetAtPath<GameObject>(SculptPath).GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMesh;
+            var smooth = new List<Vector3>();
+            mesh.GetUVs(3, smooth);
+            Assert.AreEqual(mesh.vertexCount, smooth.Count, "One smoothed normal per vertex");
+            foreach (var n in smooth)
+                Assert.AreEqual(1f, n.magnitude, 1e-3f);
+            // In tangent space +Z is the vertex's own normal. The copy differs by the small bumps, not by the form.
+            var turned = smooth.Select(n => Mathf.Acos(Mathf.Clamp(n.z, -1f, 1f)) * Mathf.Rad2Deg).OrderBy(a => a).ToArray();
+            Assert.That(turned[turned.Length / 2], Is.InRange(2f, 25f), "Median turn in degrees");
+
+            // Vertices split along a UV seam share a position, so they must share the smoothed normal too.
+            var vertices = mesh.vertices;
+            var normals = mesh.normals;
+            var tangents = mesh.tangents;
+            Vector3 InMeshSpace(int i)
+            {
+                // As in HeroineIllustrated.hlsl.
+                var t = Vector3.ProjectOnPlane(tangents[i], normals[i]).normalized;
+                return t * smooth[i].x + Vector3.Cross(normals[i], t) * (tangents[i].w * smooth[i].y) + normals[i] * smooth[i].z;
+            }
+            var first = new Dictionary<Vector3, Vector3>();
+            int seams = 0;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                if (first.TryGetValue(vertices[i], out var other))
+                {
+                    seams++;
+                    Assert.Less(Vector3.Angle(other, InMeshSpace(i)), 1f, $"Vertex {i} breaks the shading at a seam");
+                }
+                else
+                    first[vertices[i]] = InMeshSpace(i);
+            }
+            Assert.Greater(seams, 1000, "The sculpt has UV seams to check");
+        }
+
+        [Test]
+        public void HunterLookCanBePinnedFromTheCommandLine()
+        {
+            Assert.AreEqual(IllustratedLook, HunterLook.FromCommandLine(new[] { "AIGC.exe", "-hunter-look", IllustratedLook }));
+            Assert.IsNull(HunterLook.FromCommandLine(new[] { "AIGC.exe", "-hunter-look" }), "No name");
+            Assert.IsNull(HunterLook.FromCommandLine(new[] { "AIGC.exe" }));
         }
     }
 }

@@ -27,6 +27,9 @@ namespace AIGC
 
         private Health health;
         private Renderer[] renderers;
+        // Only these come back after a blink. A model can keep renderers off for good, such as the parts of the
+        // original heroine that her sculpted looks replace.
+        private readonly List<Renderer> blinked = new();
         private readonly HashSet<Renderer> tintTargets = new();
         private MaterialPropertyBlock block;
         private Color? appliedColor;
@@ -100,8 +103,18 @@ namespace AIGC
             if (hide != hidden)
             {
                 hidden = hide;
-                foreach (var r in renderers)
+                if (hide)
+                {
+                    foreach (var r in renderers)
+                    {
+                        if (r.enabled)
+                            blinked.Add(r);
+                    }
+                }
+                foreach (var r in blinked)
                     r.enabled = !hide;
+                if (!hide)
+                    blinked.Clear();
             }
 
             if (health.Dead && VisualRoot != null)

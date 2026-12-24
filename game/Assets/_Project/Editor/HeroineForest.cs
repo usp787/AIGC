@@ -240,6 +240,13 @@ namespace AIGC.Editor
                 HeroineSculpt.ConfigureImports();
                 HeroineSculpt.BuildMaterial();
                 HeroineSculpt.AddLook(visual);
+                // The same sculpt with drawn shading follows as a further choice.
+                if (HeroineIllustrated.Available)
+                {
+                    HeroineIllustrated.ConfigureImports();
+                    HeroineIllustrated.BuildMaterials();
+                    HeroineIllustrated.AddLook(visual);
+                }
             }
 
             var feedback = root.GetComponent<CombatFeedback>();

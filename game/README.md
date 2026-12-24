@@ -83,7 +83,7 @@ Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs
 
 ### Heroine sculpt look
 
-The heroine now starts in the **Heroine sculpt (AI)** look: a skinned, painted mesh generated from her H01 turnaround with Hunyuan3D-2mv and Hunyuan3D-2 on Colab. The [sculpt README](../art/characters/heroine/ai-sculpt/README.md) covers its pipeline, limits and licence. Her moves, collider and saber are the same, because the mesh is skinned to the joints of the original model. **Esc > Hunter** switches to the original **Princess (Phase 3D)** look and back. The game remembers the choice.
+The heroine now starts in the **Heroine sculpt (AI)** look: a skinned, painted mesh generated from her H01 turnaround with Hunyuan3D-2mv and Hunyuan3D-2 on Colab. The [sculpt README](../art/characters/heroine/ai-sculpt/README.md) covers its pipeline, limits and licence. Her moves, collider and saber are the same, because the mesh is skinned to the joints of the original model. **Esc > Hunter** cycles through the original **Princess (Phase 3D)** look, the [illustrated look](#illustrated-look) and back. The game remembers the choice.
 
 - Her ponytail and the back of her capelet are skinned to the `Ponytail`, `Ponytail.Tip` and `Mantle.Back` joints, so HunterPoser's hair and mantle springs swing them as she runs, lunges and dodges.
 - A normal map baked from the full-density shape gives the cloth its folds (`_BumpScale` 0.85).
@@ -95,6 +95,18 @@ The heroine now starts in the **Heroine sculpt (AI)** look: a skinned, painted m
 - **Tools > AIGC > Heroine > Install Sculpt Look** (`-executeMethod AIGC.Editor.HeroineSculpt.Install`) sets the import settings in `Forest/Heroine/Sculpt/`, writes `HeroineSculpt.mat` and edits the look in `Heroine.prefab` in place. Other objects in the prefab and scene keep their IDs, and a second run changes nothing.
 - `HeroineForest.Install` and `RefreshAssetsOnly` rebuild the prefab and add the sculpt look again whenever `Sculpt/HeroineSculpt.fbx` exists.
 - To replace the sculpt, follow [tools/colab](../tools/colab/README.md#into-the-game): run `rig_ai_heroine.py` with `--high`, copy its FBX, albedo and normal map into `Sculpt/`, then run the installer again.
+
+### Illustrated look
+
+**Esc > Hunter** also offers **Illustrated (AI)**, the sculpt drawn after [plate C](../art/concepts/royal-incognito/c-first-rustle.png) instead of lit like a real material. The mesh, rig, moves and collider are the same. The default is still the sculpt look. To start in a given look without changing the saved choice, launch the player with `-hunter-look "Illustrated (AI)"`.
+
+- **Colours** — [HeroineIllustrated.shader](Assets/_Project/Forest/Heroine/Illustrated/HeroineIllustrated.shader) chooses between two painted maps, one for light and one for shadow. The key and rim light belong to her and turn with her. The room's lamps add a share on top (`_RoomLight`).
+- **Clean shadow edges** — The import of `HeroineSculpt.fbx` stores the normals of a smoothed copy in a spare UV channel. The shader uses those, so small bumps in the generated mesh do not break up the shadows.
+- **Ink line** — [HeroineInk.shader](Assets/_Project/Forest/Heroine/Illustrated/HeroineInk.shader) is a second material on the same renderer. `_Width` is in pixels at 1080p.
+- **To tune** — Change `HeroineIllustrated.mat` or `HeroineInk.mat` in the inspector during Play Mode. The installer keeps those values, except for the textures and tints it sets.
+- **To recolour** — Edit `PALETTE` in [paint_heroine_regions.py](../tools/blender/paint_heroine_regions.py) and run it, or paint over the two PNGs by hand. Run it again after replacing the sculpt.
+
+**Tools > AIGC > Heroine > Install Illustrated Look** (`-executeMethod AIGC.Editor.HeroineIllustrated.Install`) writes only `Forest/Heroine/Illustrated/` and this look in `Heroine.prefab`. A second run changes nothing. `-testFilter AIGC.Tests.HeroineCaptureTests.Capture3SculptAndIllustratedLooks` writes both looks at the same moments to `Recordings/Phase3F-Illustrated/`.
 
 ### Pipeline warmup
 

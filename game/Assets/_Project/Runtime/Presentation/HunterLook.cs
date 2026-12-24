@@ -12,6 +12,8 @@ namespace AIGC
     public sealed class HunterLook : MonoBehaviour
     {
         public const string PrefsKey = "AIGC.HunterLook";
+        /// <summary>Command-line option that pins a look by name, for comparisons and benchmarks.</summary>
+        public const string Argument = "-hunter-look";
 
         [Serializable]
         public struct Look
@@ -32,6 +34,15 @@ namespace AIGC
         /// so a player's saved choice cannot change what they measure.
         /// </summary>
         public static string Pinned { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void PinFromCommandLine() => Pinned = FromCommandLine(Environment.GetCommandLineArgs()) ?? Pinned;
+
+        public static string FromCommandLine(string[] args)
+        {
+            int i = Array.IndexOf(args, Argument);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
 
         public int Index { get; private set; }
         public string Current => Looks.Length > 0 ? Looks[Index].Name : string.Empty;

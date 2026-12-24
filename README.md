@@ -8,6 +8,18 @@ An original side-scrolling action game for Windows. The player explores connecte
 
 **Current state** — The Windows build starts in [ForestEncounter](game/Assets/_Project/Scenes/ForestEncounter.unity), the Phase 3A blockout of the selected Neon V1 art direction. A hunter faces a cleaver goblin and a ledge archer on a misty forest road. Follow the [forest steps](game/README.md#play-forestencounter). Tab cycles to [CombatRoom](game/Assets/_Project/Scenes/CombatRoom.unity), the Unity 6.7 LTS combat graybox. There, practise a three-hit chain and a dodge, then fight a pursuer and a sentry separately and together. See the [controls and combat route](game/README.md#play-combatroom). [FirstRoom](game/Assets/_Project/Scenes/FirstRoom.unity) keeps the traversal route with five platforms and a return trip. The [flight experiment](experiments/flight/flight.html) is a separate browser prototype.
 
+**[Phase3E-Stage playtest](game/README.md#play-phase3e-stage)** — Run `game/Builds/Phase3E-Stage/AIGC.exe` for the newest forest room and heroine. **Esc > Hunter** switches between her three looks, including the new [Illustrated (AI)](game/README.md#illustrated-look) shading.
+
+## Known issues
+
+Recorded on 2026-12-23 from the [character](docs/character-quality-study.md) and [level design](docs/level-design-study.md) studies. None is fixed yet.
+
+- **Model licence, if the game is ever released** — The heroine's mesh comes from Hunyuan3D-2mv. Its [licence](docs/character-quality-study.md#licence-problem-in-the-current-heroine) forbids using or distributing the output in the EU, the UK and South Korea. No release is planned, so this blocks nothing now. A worldwide release would need another model.
+- **The archer shoots from off screen** — He starts aiming about 18 units away, while the player sees about 9 units to each side. [Sentry](game/Assets/_Project/Runtime/Combat/Sentry.cs) never checks whether he is visible, and both goblins wake together. See [what to fix on the forest road](docs/level-design-study.md#what-to-fix-in-the-current-forest-road).
+- **Attacks feel weak** — The strike pose reaches full extension only as the hit window closes, and nothing freezes on a hit. The study lists [starting values](docs/character-quality-study.md#motion) for an earlier contact pose and a short hit freeze.
+
+**To try later: Microsoft TRELLIS.2.** This open image-to-3D model has an MIT licence without the regional limit. The official pipeline also uses NVIDIA's non-commercial nvdiffrast, which ComfyUI's native nodes avoid. It needs at least 24 GB of GPU memory, so it runs on Colab and not on the laptop. See the [model comparison](docs/character-modeling-ai.md#open-models-worth-testing-december-2026). Uploading her reference art and spending compute units need the user's approval first.
+
 ## Start here
 
 1. Install Git and Git LFS. From the repository root, run the checks below. On a clone, run `git lfs pull` before opening assets.

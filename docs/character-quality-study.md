@@ -6,7 +6,9 @@ Research note · 23 December 2026 · [Offline mock-up](character-quality-study/g
 
 **Most of what looks wrong with our heroine sits in those decisions, and we can change them with tools we already have.** An offline mock-up with the same AI mesh and the same pose gets much closer to [plate C](../art/concepts/royal-incognito/c-first-rustle.png) by changing only the shading and adding a separate mantle and ponytail. Try that in Unity before generating another model or repainting the face again.
 
-**One release blocker.** The licence of the model behind the current heroine forbids using or distributing its output in the EU, the UK and South Korea. [Details below](#licence-problem-in-the-current-heroine).
+**Update, same day:** the shading now runs in Unity as a third look, without the separate parts. [Results in the game](#first-result-in-the-game).
+
+**One blocker, if the game is ever released.** The licence of the model behind the current heroine forbids using or distributing its output in the EU, the UK and South Korea. [Details below](#licence-problem-in-the-current-heroine).
 
 ## What is wrong with the current heroine
 
@@ -130,7 +132,7 @@ Starting guesses. Try the first three together on one frame, since they only cha
 
 ## Proposed order
 
-Heroine work is [on hold](handoff.md), so nothing here has started. Each step has a stop point.
+Step 1 is built and waits for a playtest. The other steps have not started. Each step has a stop point.
 
 1. **Shader test in ForestHeroine.** Add the changes as a third look beside the current two. *Pass:* you prefer it in a normal playthrough at 1080p, and the greyscale capture separates head, chest and legs from the forest. *Fail:* if she still looks wrong at game size, the design is the problem. Go to step 4.
 2. **Separate mantle and ponytail** with their own bone chains on the existing springs. Hide the fused versions. *Pass:* run, stop, turn, lunge and dodge without clipping, in both directions, and the archer's arrow stays readable.
@@ -139,9 +141,26 @@ Heroine work is [on hold](handoff.md), so nothing here has started. Each step ha
 
 **Stop repainting the face for now.** It has already taken several passes and is the least visible flaw in play. Use a 2D portrait for dialogue.
 
+### First result in the game
+
+![The sculpt look, the illustrated look and the illustrated look in greyscale, standing, by the campfire and in the lunge.](character-quality-study/looks-in-game.png)
+
+*Game captures at 1080p, cropped. Same mesh, pose and place in each row.*
+
+| Place | Look | Median colour distance from surroundings | Pixels close to the surroundings |
+| --- | --- | ---: | ---: |
+| Road | Sculpt | 18.3 | 36% |
+| Road | Illustrated | 25.6 | 31% |
+| Campfire | Sculpt | 12.7 | 59% |
+| Campfire | Illustrated | 20.7 | 36% |
+
+[compare_in_game.py](character-quality-study/compare_in_game.py) makes the figure and the numbers. They come from single frames and are not comparable with the mock-up table, which used another pose and a hand-traced outline. The greyscale column shows that head and chest now stand clear of the forest, while the legs still sit close to the ground. The frame rate did not change measurably. See the [game README](../game/README.md#illustrated-look) for how it is built.
+
+Three starting guesses changed on the way. The rim is dimmer and wider than proposed, because a thin bright rim beside the ink line broke into dots at game size. The baked normal map is gone, not just weaker. The light colours are about 20% darker than in the mock-up, because the game's grading brightens it.
+
 ## Limits of this study
 
-- The mock-up is one still pose. Shimmer, outline behaviour in motion, frame time and the look under fog and bloom are untested.
+- The mock-up is one still pose. The game captures add motion, fog and bloom, but nobody has judged the look in a playthrough yet.
 - Screen-size percentages for other games come from one or two store screenshots each, with about 5 px of error.
 - Several pages were read through a summarising tool. I checked the *Shin Megami Tensei V*, 4Gamer, Famitsu, *Dead Cells*, Steam, Hunyuan3D, SkinTokens, Kimodo and Quaternius wording against the page text.
 - The Xrd slide deck's own host was down, and it was read from an Internet Archive copy.
