@@ -45,7 +45,8 @@ namespace AIGC.Tests
     }
 #endif
 
-    /// <summary>Loads the village at a fixed 60 FPS capture rate and drives the heroine with a simulated keyboard.</summary>
+    /// <summary>Loads the village at a fixed 60 FPS capture rate and drives the heroine with a simulated keyboard, or with a
+    /// gamepad after <see cref="AddPad"/>.</summary>
     public sealed class VillageRig
     {
         public const string Village = "VillageStreet", Forest = "ForestHeroine";
@@ -57,6 +58,7 @@ namespace AIGC.Tests
         public Camera Camera;
 
         private Keyboard keyboard;
+        private Gamepad pad;
         private float oldDelta;
         private string oldPinned;
 #if UNITY_EDITOR
@@ -102,6 +104,20 @@ namespace AIGC.Tests
 #endif
             if (keyboard != null)
                 InputSystem.RemoveDevice(keyboard);
+            if (pad != null)
+                InputSystem.RemoveDevice(pad);
+            pad = null;
+        }
+
+        public void AddPad() => pad = InputSystem.AddDevice<Gamepad>();
+
+        /// <summary>Presses B on the gamepad for one frame.</summary>
+        public IEnumerator TapB()
+        {
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.East));
+            yield return null;
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return null;
         }
 
         /// <summary>Finds the objects of the loaded room and lets the heroine settle.</summary>

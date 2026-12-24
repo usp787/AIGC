@@ -2,7 +2,7 @@
 
 ## Village street and the way to the forest (ready for user playtest)
 
-**Build: `game/Builds/Phase4A-Village/AIGC.exe`** (rebuilt on 2026-12-24). Claude Code was the Unity integrator and releases ownership here. This work is not committed.
+**Build: `game/Builds/Phase4A-Village/AIGC.exe`** (rebuilt on 2026-12-24). Claude Code was the Unity integrator and releases ownership here. The first two rounds are committed, the third is not.
 
 - **What the user asked for** — One long dusk street as the village hub: tavern, road to the fields, blacksmith, church and gate, from left to right. The first try is one painted backdrop and a 3D ground. If that looks wrong, the important buildings get their own images in a later round. Villagers may be missing or be the earlier hunters.
 - **What changed** — The new room [VillageStreet](../game/README.md#play-phase4a-village), a two-way passage between it and ForestHeroine, and a general [exit and entry system](../game/README.md#play-phase4a-village) for rooms.
@@ -10,29 +10,36 @@
   - The painting is now cut into sky, hills, fields and street front at real depths. See [how it is built](../game/README.md#play-phase4a-village).
   - The forge could be cut out of the existing painting, so no new image was needed. It is the object `Scenery/Forge` at 0.67 of its painted size, with its smoke and fire light.
   - `StreetBackdrop.png` is gone. It and the first scene are in the ignored `scratch/art-demo/village-street/previous-single-backdrop/`.
+- **Third round, 2026-12-24** — The user asked for moving fire and smoke, and for an interact key (F, gamepad B) that opens doors and is also needed to enter the forest.
+  - The [interact key](../game/README.md#play-phase4a-village) works at the tavern door, the church door, the gate and the way back from the forest. The user named only the way into the forest. The way back got the key too, so both ends work alike.
+  - B was already the dodge. It interacts while a label shows and dodges everywhere else. K always dodges. No enemy reaches the forest exit, because the first goblin turns back at x 10.5.
+  - The doors are painted open, so the closed leaves are built from the painted planks. There are no interiors behind them.
+  - The forge flames were cut out of the forge picture. Flames and smoke move in a shader. Sparks, lantern halos and flicker are new.
 - **New files**
-  - Runtime: `RoomExit`, `RoomEntry`, `RoomTravel` and `Presentation/Bystander`.
+  - Runtime: `RoomExit`, `RoomEntry`, `RoomTravel` and `Presentation/Bystander`. Third round: `Interactable`, `Interaction`, `InteractionPrompt`, `Presentation/SwingDoor` and `Village/Shaders/PaintedFlow.shader`.
   - Editor and tests: `VillageStreet.cs`, `VillageTests`, `VillageAssetTests`, `VillageCaptureTests` and `VillageRig`.
   - Art: `Assets/_Project/Village/`, [build_village_backdrop.py](../tools/pipeline/build_village_backdrop.py) and the [prompt set](../art/concepts/border-village/street-backdrop-requests.md). The user's four Gemini images are in the ignored `scratch/art-demo/village-street/`.
 - **Changed files**
   - `ForestHeroine.unity` gained only the `Village passage` object.
   - `PlayerMotor` (walking out), `HunterPoser` (poses that walk), `AstraGrounding` (the contact shadow follows it), `SessionControls` (retry and room switch wait for a fade), `GameStartup`, `CombatRoom` and `FramePacingProbe` (`-benchmark-village`).
+  - Third round: the `Interact` action (it was E with a hold, and unused), `PlayerCombat` (a used B press is no dodge), `CombatHud`, `FireFlicker` (pictures that flicker with the light), `RoomExit`, and `Village passage` in `ForestHeroine.unity` again. The campfire there also saved the new empty `Glow` list.
 - **Assumption** — The user wrote "left gate" once, but the listed order puts it at the right end. It is at the right end, which joins the left end of the forest road.
 - **Verification**
-  - Edit Mode, 116 of 116 (`game/Logs/LayersEdit.xml`). Play Mode, 82 of 82 in one run (`LayersPlay.xml`). The 18 explicit captures are skipped there. The two village ones ran separately, with the village tests, on the final art (`LayersFinal.xml`).
-  - The village tests cover travel both ways with the key held, no bounce, retry at the entry, a jump, dodge or strike into the gate, a missing destination, and retry, room switch or pause during the fade. They also check that every layer fills its part of the picture at both ends and in jumps, at 16:10, 16:9 and 21:9, and that farther layers move slower.
-  - Player, RTX 4060 Laptop, Direct3D 12, 1080p window, 20 s near the tavern: 60.0 FPS, p95 16.75 ms, max 17.78 ms, no frame over 20 ms (`LayersBenchVillage.txt`). The stall of about 2 s at startup is the known one. The forest did not change in this round. On 2026-12-23 it ran at 60.0 FPS, max 17.06 ms.
-  - The benchmark player never reaches the gate. The gate itself was tested in the editor only. Both rooms load by name in this build, which is what the gate does.
+  - Edit Mode, 118 of 118 (`game/Logs/InteractEdit.xml`). Play Mode, 86 of 86 in one run (`InteractPlay.xml`). The 20 explicit captures are skipped there. The four village ones ran separately on the final scene (`InteractCaptures.xml`).
+  - The village tests cover the key at the gate and at the way back, no leaving without it, no bounce with a direction held, retry at the entry, a key press during a strike, dodge, jump or pause, a missing destination, and retry, room switch or pause during the fade. They cover both doors with their light and label, B as interact and as dodge with a simulated gamepad, B closing the pause menu beside a door, and the flicker of the forge.
+  - They also check that every layer fills its part of the picture at both ends and in jumps, at 16:10, 16:9 and 21:9, and that farther layers move slower.
+  - Player, RTX 4060 Laptop, Direct3D 12, 1080p window, 20 s near the tavern: 60.0 FPS, p95 16.75 ms, max 18.40 ms, no frame over 20 ms (`InteractBenchVillage.txt`). The stall of about 2 s at startup is the known one. The forge was not on screen in that run. On 2026-12-23 the forest ran at 60.0 FPS, max 17.06 ms.
+  - The gate and the doors were tested in the editor only. Both rooms load by name in this build, which is what the gate does.
   - Settings re-serialized by batch runs were restored.
 - **For the next test author** — In a Play Mode run, the test runner's own scene is in the build list. A test that switches rooms into it and stays for three frames starts a second run and loses all results. See `RetryKeepsTheEntryAndSwitchingRoomsForgetsIt`.
 - **Known limits**
   - The layers take about 100 MB of graphics memory, because Unity does not compress pictures of these sizes with mipmaps.
-  - Nothing in the painting moves by itself: no smoke, flames, leaves or clouds. The smoke is a separate picture, ready for that.
+  - Leaves, clouds and the windmill do not move.
   - Fence posts at the field road lean as they near the edges of the screen, by up to about 14 degrees. The sky between the leaves of the big tree is part of the tree and does not move against it.
   - The render pipeline's template profile adds neutral tone mapping, so the brightest sky is about 15% dimmer than in the painting. It was the same in the first round. `VillageVolume` could override it.
-  - The doors do not open. Health is not carried between rooms. ForestAstra, ForestEncounter and the older builds do not lead to the village.
-- **Untested** — The user's playtest, the gate in the built player and the length of its load, a physical gamepad, native fullscreen. The street front is slightly enlarged at 1600 rows, by about a fifth.
-- **Next check** — The user walks the street and judges the parallax and the size of the forge. Then the postponed work: moving fire and smoke, doors, villagers.
+  - The doors open, but she cannot go in, and a door is closed again after the room is loaded anew. Health is not carried between rooms. ForestAstra, ForestEncounter and the older builds do not lead to the village.
+- **Untested** — The user's playtest, the gate and the doors in the built player, the length of the load, the frame rate at the forge, a physical gamepad, native fullscreen. The street front is slightly enlarged at 1600 rows, by about a fifth.
+- **Next check** — The user tries F and B at both doors and the gate, and judges the strength of the smoke and flames. Open choices: interiors for tavern and church, and real villagers.
 
 ## Heroine moves and the first hit feel (ready for user playtest)
 

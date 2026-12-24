@@ -257,6 +257,7 @@ namespace AIGC.Tests
             ["Jump"] = new[] { "<Keyboard>/space", "<Gamepad>/buttonSouth" },
             ["Attack"] = new[] { "<Keyboard>/j", "<Keyboard>/enter", "<Mouse>/leftButton", "<Gamepad>/buttonWest" },
             ["Dodge"] = new[] { "<Keyboard>/k", "<Gamepad>/buttonEast" },
+            ["Interact"] = new[] { "<Keyboard>/f", "<Gamepad>/buttonEast" },
             ["Retry"] = new[] { "<Keyboard>/r", "<Gamepad>/select" },
             ["SwitchRoom"] = new[] { "<Keyboard>/tab", "<Gamepad>/rightStickPress" },
             ["Pause"] = new[] { "<Keyboard>/escape", "<Gamepad>/start" }
@@ -274,15 +275,26 @@ namespace AIGC.Tests
         }
 
         [Test]
+        public void InteractIsAPlainPress()
+        {
+            var interact = Player.FindAction("Interact", true);
+            Assert.IsEmpty(interact.interactions);
+            Assert.IsTrue(interact.bindings.All(binding => string.IsNullOrEmpty(binding.interactions)));
+        }
+
+        [Test]
         public void GameplayBindingsAreNotShared()
         {
             var owners = new Dictionary<string, string>();
-            string[] gameplay = { "Move", "Jump", "Attack", "Dodge", "Retry", "SwitchRoom", "Pause" };
+            string[] gameplay = { "Move", "Jump", "Attack", "Dodge", "Interact", "Retry", "SwitchRoom", "Pause" };
             foreach (var action in Player.actions.OrderBy(action => System.Array.IndexOf(gameplay, action.name) < 0))
             {
                 foreach (var binding in action.bindings)
                 {
                     if (binding.isComposite || string.IsNullOrEmpty(binding.path))
+                        continue;
+                    // B is shared on purpose. Interaction decides which of the two a press means.
+                    if (binding.path == "<Gamepad>/buttonEast" && action.name is "Dodge" or "Interact")
                         continue;
                     if (owners.TryGetValue(binding.path, out string owner) && owner != action.name && gameplay.Contains(owner))
                         Assert.Fail($"{binding.path} is bound to both {owner} and {action.name}.");

@@ -8,11 +8,14 @@ Reads the raw Gemini takes from scratch/art-demo/village-street/ (Git-ignored, s
 art/concepts/border-village/street-backdrop-requests.md) and writes to game/Assets/_Project/Village/:
 
     StreetFront.png     tavern, walls, hedges, church, gate and pavement, without the forge. See-through elsewhere
-    Forge.png           the forge alone, at its painted size. The scene scales it
+    Forge.png           the forge alone, at its painted size and without its flames. The scene scales it
+    ForgeFire.png       the light of the flames, to be added on top of the forge
     ForgeSmoke.png      the smoke over its chimney
     StreetFields.png    wheat, the road and its fences
     StreetHills.png     hills, bushes and the windmill
     StreetSky.png       the sky, continued behind the hills
+    TavernDoor.png      a closed door leaf for the tavern, twice the size of the painting
+    ChurchDoor.png      the left door leaf for the church, twice the size of the painting
     StreetCobbles.png   the street surface, 1024 x 1024
 
 Every layer keeps its place in the joined painting. BOXES lists the part that each file covers, and VillageStreet.cs
@@ -38,6 +41,7 @@ PARTS = ("s1-tavern.jpeg", "s2-forge.jpeg", "s3-church-gate.jpeg")
 BOXES = {
     "StreetFront.png": (0, 0, 8956, 1168),
     "Forge.png": (4376, 320, 5336, 1112),
+    "ForgeFire.png": (4934, 838, 5062, 950),
     "ForgeSmoke.png": (4900, 0, 5300, 372),
     "StreetFields.png": (2160, 780, 6700, 1112),
     "StreetHills.png": (1700, 620, 7288, 892),
@@ -65,6 +69,15 @@ def save(path, rgb, alpha=None):
         out = np.dstack([out, np.clip(alpha * 255 + 0.5, 0, 255).astype(np.uint8)])
     cv2.imencode(".png", out)[1].tofile(path)
     print(f"[village] wrote {path.name} {out.shape[1]}x{out.shape[0]}")
+
+
+def to_linear(a):
+    a = np.asarray(a, np.float32) / 255
+    return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+
+
+def from_linear(a):
+    return 255 * np.where(a <= 0.0031308, a * 12.92, 1.055 * np.maximum(a, 1e-9) ** (1 / 2.4) - 0.055)
 
 
 def ease(t):
@@ -338,6 +351,31 @@ def forge(img):
     return bleed(img, alpha), alpha
 
 
+HEARTH = [(4938, 943), (4938, 902), (4940, 880), (4948, 862), (4962, 850), (4982, 844), (4998, 842), (5014, 844), (5034, 850),
+          (5048, 862), (5056, 880), (5058, 902), (5058, 943)]
+
+
+def fire(img):
+    """Splits the hearth into the dark hollow with its logs and the light of the flames. Added up in linear light, both
+    give the painting again."""
+    h, w = img.shape[:2]
+    x0, y0, x1, y1 = BOXES["ForgeFire.png"]
+    part = img[y0:y1, x0:x1]
+    hollow = polygon((h, w), HEARTH)[y0:y1, x0:x1]
+    # The hollow without flames: the brown at its top and sides, a little redder toward the logs.
+    rows = np.arange(y0, y1)[:, None]
+    cold = np.median(img[848:858, 4980:5012].reshape(-1, 3), axis=0) * 0.86
+    cold = cold + (np.array([22, 44, 104], np.float32) - cold) * ease((rows - 862) / 70.0)[..., None]
+    dark = np.where(cv2.erode(hollow.astype(np.uint8), disc(3))[..., None] > 0, np.minimum(part, cold), part)
+    mask = cv2.GaussianBlur(cv2.erode(hollow.astype(np.uint8), disc(3)).astype(np.float32), (0, 0), 1.0)[..., None]
+    base = img.copy()
+    base[y0:y1, x0:x1] = part * (1 - mask) + dark * mask
+    light = np.clip(to_linear(part) - to_linear(base[y0:y1, x0:x1]), 0, 1)
+    glow = np.zeros_like(img)
+    glow[y0:y1, x0:x1] = from_linear(light)
+    return base, glow
+
+
 def smoke(img):
     """The smoke is yellower than the sky around it. How much yellower tells how thick it is."""
     h, w = img.shape[:2]
@@ -355,6 +393,71 @@ def smoke(img):
     alpha = cv2.GaussianBlur(thick, (0, 0), 1.2) * plume * ease((rows - 10) / 190.0) * ease((352 - rows) / 14.0)
     # A greyer violet than in the painting, because the lower chimney stands in front of the bright part of the sky.
     return np.full_like(img, 1) * np.array([158, 146, 166], np.float32), 1.25 * alpha * np.where(cols < 5300, 1, 0)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Door leaves. The paintings show both doors open and nearly edge-on, so the closed leaves are put together here from the
+# planks of the tavern door, with new outlines and ironwork.
+
+LEAF = [(1553, 886), (1598, 896), (1598, 1082), (1553, 1096)]   # The painted tavern door.
+PLANKS = [(1555, 1565), (1568, 1576), (1579, 1586), (1590, 1596)]
+INK = (20, 22, 28)
+
+
+def door(img, width, height, planks, tint, straps, handle, seed):
+    """A closed leaf with its hinges on the left, drawn at four times and returned at twice the painted size."""
+    random = np.random.default_rng(seed)
+    square = np.array([(1553, 0), (1598, 0), (1598, height), (1553, height)], np.float32)
+    leaf = cv2.warpPerspective(img, cv2.getPerspectiveTransform(np.array(LEAF, np.float32), square), (1700, height), flags=cv2.INTER_CUBIC)
+    share = height / 211
+    # Straps and handle hide the wood in these rows. Wood from just above goes there.
+    for top, bottom in ((28, 54), (92, 128), (158, 190)):
+        a, b = int(top * share), int(bottom * share)
+        n = b - a
+        t = ease(np.arange(n) / 8.0)[:, None, None] * ease((n - 1 - np.arange(n)) / 8.0)[:, None, None]
+        source = leaf[a - n:a] if a >= n else leaf[b:b + n][::-1]
+        leaf[a:b] = leaf[a:b] * (1 - t) + source * t
+    k = 4
+    out = np.zeros((height * k, width * k, 3), np.float32)
+    edges = np.linspace(0, width * k, planks + 1).round().astype(int)
+    order = [0, 2, 1, 3, 1, 0, 2, 3]
+    for i in range(planks):
+        a, b = PLANKS[order[i % len(order)]]
+        wood = leaf[:, a:b] if i % 2 else leaf[:, a:b][:, ::-1]
+        wood = np.roll(wood, int(random.integers(-14, 15)), axis=0) * random.uniform(0.93, 1.07)
+        out[:, edges[i]:edges[i + 1]] = cv2.resize(wood, (edges[i + 1] - edges[i], height * k), interpolation=cv2.INTER_CUBIC)
+    # Down to the calm brown of wood in the evening light. The painted leaf is lit from inside.
+    grey = luma(out)[..., None]
+    out = (grey + (out - grey) * 0.72) * np.array(tint, np.float32)
+    out *= (0.74 + 0.26 * ease(np.linspace(0, 3.2, height * k)))[:, None, None]
+
+    def line(points, thick):
+        points = np.array(points, np.float32) * k
+        cv2.polylines(out, [np.round(points * 16).astype(np.int32)], False, INK, round(thick * k), cv2.LINE_AA, 4)
+
+    for i in range(1, planks):
+        x = edges[i] / k
+        line([(x + random.uniform(-0.4, 0.4), y) for y in np.linspace(-2, height + 2, 9)], 1.5)
+    for y, length, thick in straps:
+        box = [(-2, y - thick / 2), (length - 5, y - thick / 2 + 1), (length, y), (length - 5, y + thick / 2 - 1), (-2, y + thick / 2)]
+        iron = np.array(box) * k
+        cv2.fillPoly(out, [iron.astype(np.int32)], (58, 62, 66), cv2.LINE_AA)
+        cv2.line(out, (0, int((y - thick / 4) * k)), (int((length - 7) * k), int((y - thick / 4 + 1) * k)), (92, 98, 104), k, cv2.LINE_AA)
+        line(box, 1.5)
+        for x in np.linspace(9, length - 12, 3):
+            cv2.circle(out, (int(x * k), int(y * k)), int(1.7 * k), INK, -1, cv2.LINE_AA)
+            cv2.circle(out, (int((x - 0.4) * k), int((y - 0.5) * k)), int(0.8 * k), (120, 126, 132), -1, cv2.LINE_AA)
+    x, y = handle
+    centre = (int(x * k), int(y * k))
+    cv2.ellipse(out, centre, (int(4.6 * k), int(6.2 * k)), 0, 0, 360, INK, int(4.4 * k), cv2.LINE_AA)
+    cv2.ellipse(out, centre, (int(4.6 * k), int(6.2 * k)), 0, 0, 360, (84, 90, 96), int(1.9 * k), cv2.LINE_AA)
+    cv2.circle(out, (centre[0], int((y - 6.2) * k)), int(3.2 * k), INK, -1, cv2.LINE_AA)
+    cv2.circle(out, (centre[0], int((y - 6.6) * k)), int(1.8 * k), (104, 110, 116), -1, cv2.LINE_AA)
+    line([(0.9, 0), (0.9, height)], 1.8)
+    line([(width - 0.9, 0), (width - 0.9, height)], 1.8)
+    line([(0, 0.8), (width, 0.8)], 1.6)
+    line([(0, height - 0.8), (width, height - 0.8)], 1.6)
+    return cv2.resize(out, (width * 2, height * 2), interpolation=cv2.INTER_AREA)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -556,9 +659,11 @@ def main():
     save(SOURCE / "joined-street.png", painting)
     open_ = without_forge(painting)
     hills, hills_alpha, sky = far_scenery(open_)
+    hearth, flames = fire(painting)
     layers = {
         "StreetFront.png": street(painting, open_),
-        "Forge.png": forge(painting),
+        "Forge.png": forge(hearth),
+        "ForgeFire.png": (flames, None),
         "ForgeSmoke.png": smoke(painting),
         "StreetFields.png": fields(painting, open_),
         "StreetHills.png": (hills, hills_alpha),
@@ -567,6 +672,9 @@ def main():
     for name, (rgb, alpha) in layers.items():
         x0, y0, x1, y1 = BOXES[name]
         save(OUTPUT / name, rgb[y0:y1, x0:x1], None if alpha is None else alpha[y0:y1, x0:x1])
+
+    save(OUTPUT / "TavernDoor.png", door(painting, 130, 211, 7, (1.0, 1.0, 1.0), [(41, 104, 11), (172, 104, 11)], (117, 104), 3))
+    save(OUTPUT / "ChurchDoor.png", door(painting, 62, 241, 4, (0.86, 0.80, 0.84), [(96, 46, 10), (200, 46, 10)], (52, 160), 8))
 
     tile = load("s4-cobbles.jpeg")
     save(OUTPUT / "StreetCobbles.png", cv2.resize(tile, (1024, 1024), interpolation=cv2.INTER_AREA))

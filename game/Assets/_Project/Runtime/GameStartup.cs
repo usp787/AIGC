@@ -4,8 +4,8 @@ namespace AIGC
 {
     /// <summary>
     /// The single startup configuration for every scene, in the editor and in the player: the frame cap, the startup
-    /// window mode and the persistent session object with the retry, room-switch, pause and benchmark controls and the
-    /// way between rooms.
+    /// window mode and the persistent session object with the retry, room-switch, pause and benchmark controls, the
+    /// interact key and the way between rooms.
     /// </summary>
     public static class GameStartup
     {
@@ -16,7 +16,8 @@ namespace AIGC
         {
             ApplyFrameCap();
             DisplayModes.ApplyStartupMode();
-            var session = new GameObject("Session", typeof(SessionControls), typeof(FramePacingProbe), typeof(PauseMenu), typeof(RoomTravel));
+            var session = new GameObject("Session", typeof(SessionControls), typeof(FramePacingProbe), typeof(PauseMenu), typeof(RoomTravel),
+                typeof(Interaction), typeof(InteractionPrompt));
             Object.DontDestroyOnLoad(session);
         }
 

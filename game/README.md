@@ -31,6 +31,7 @@ The Phase 2 Windows build `Builds/Phase2/AIGC.exe` starts in [CombatRoom](Assets
 | Jump | Space | South (A / Cross) |
 | Attack | J, Enter or left click | West (X / Square) |
 | Dodge | K | East (B / Circle) |
+| Interact, where a prompt shows | F | East (B / Circle) |
 | Retry the room | R | Select (View) |
 | Switch room | Tab | Right stick press (R3) |
 | Pause menu: Windowed, Fullscreen, Hunter (forest), Quit | Esc | Start (Menu) |
@@ -75,17 +76,21 @@ Only run a deliberate reset after preserving affected work and coordinating with
 
 ## Play Phase4A-Village
 
-Run `Builds/Phase4A-Village/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in [VillageStreet](Assets/_Project/Scenes/VillageStreet.unity), a dusk street about 80 units long. From left to right it has the tavern, the road to the fields, the blacksmith, the church and the gate. The [controls](#play-combatroom) are unchanged. There is nothing to fight here yet, and no doors or people to talk to.
+Run `Builds/Phase4A-Village/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in [VillageStreet](Assets/_Project/Scenes/VillageStreet.unity), a dusk street about 80 units long. From left to right it has the tavern, the road to the fields, the blacksmith, the church and the gate. The [controls](#play-combatroom) are the usual ones, plus the interact key: F, or B on a gamepad. There is nothing to fight here yet, no room behind the doors and nobody to talk to.
 
-- **Gate to the forest** — walk right into the gate arch. The heroine walks into the picture, the screen fades and she arrives at the left end of [ForestHeroine](#play-phase3e-stage).
-- **Back to the village** — walk left past the start of the forest road.
+- **Interact key** — A label over the heroine's head says what the key does, and nothing happens without a press. B is also the dodge: it interacts while the label shows and dodges everywhere else. K always dodges.
+- **Doors** — The key opens and closes the tavern door and the church door, and light falls onto the street. She cannot go inside, because there are no interiors yet.
+- **Gate to the forest** — Press the key in the gate arch. The heroine walks into the picture, the screen fades and she arrives at the left end of [ForestHeroine](#play-phase3e-stage).
+- **Back to the village** — Press the key at the left end of the forest road.
 - **Retry** — R starts the current room again at the entry she last came in by. Tab switches rooms and starts at the next room's own spawn. Health and enemies are not carried between rooms.
 - **Placeholders** — the traveller at the notice board and the gate watch are the two Phase 3B hunters without their sabers.
 
 **How it is built** — The three source paintings are joined and cut into [layers](Assets/_Project/Village) by [build_village_backdrop.py](../tools/pipeline/build_village_backdrop.py). The street front stands at the kerb, 4 units behind the lane, with a 3D cobbled street in front of it. The layers are unlit. Point lights at the painted lamps, doors and forge light only the street and the characters. The camera is the forest camera, 3.5 units further back and at an almost fixed height. The picture stays filled up to a 21:9 screen.
 
 - **Parallax** — Fields, hills and sky stand at real depths behind the street front, so the camera makes the parallax and no script is involved. On the screen the hills move at 0.55 and the sky at 0.32 of the street's speed. The fields go from 1 at the wall to 0.94 at their far edge. All layers line up as painted when the camera is at the field road. Set the speeds in [VillageStreet.cs](Assets/_Project/Editor/VillageStreet.cs) and rebuild. Slower fields lean their fence posts more.
-- **Forge** — `Scenery/Forge` is an object of its own with its picture, smoke and fire light. Its pivot is at its foot, so move or scale it in the scene. It stands at 0.67 of its painted size, which puts the eaves at about 2.5 m and the anvil at 0.95 m beside a heroine of 1.7 m. The wall, hedge, fields and hills go on behind it.
+- **Forge** — `Scenery/Forge` is an object of its own with its picture, smoke, flames, sparks and fire light. Its pivot is at its foot, so move or scale it in the scene. It stands at 0.67 of its painted size, which puts the eaves at about 2.5 m and the anvil at 0.95 m beside a heroine of 1.7 m. The wall, hedge, fields and hills go on behind it.
+- **Fire and smoke** — The painted flames and the painted smoke are pictures of their own. [PaintedFlow.shader](Assets/_Project/Village/Shaders/PaintedFlow.shader) bends them with noise that travels upward. Tune `Forge fire.mat` and `Forge smoke.mat` in [Village/Generated](Assets/_Project/Village/Generated): `_Rise` is the speed and `_Sway` the size of the movement. [FireFlicker](Assets/_Project/Runtime/Presentation/FireFlicker.cs) gives the flames and their light the same flicker. The lanterns at the tavern and the gate have a small halo that flickers too.
+- **Doors** — The painting shows both doors open. A [SwingDoor](Assets/_Project/Runtime/Presentation/SwingDoor.cs) covers them with leaves made from the painted planks and draws the swing in the perspective of the painting. `OpenAngle`, `Seconds` and the share of light through a closed door are fields on `Scenery/Doors`.
 
 To cut the layers again, run this from the repository root. It takes about 10 seconds and needs [uv](https://docs.astral.sh/uv/) and the source images in the ignored `scratch/art-demo/village-street/`.
 
@@ -93,7 +98,9 @@ To cut the layers again, run this from the repository root. It takes about 10 se
 uv run tools/pipeline/build_village_backdrop.py
 ```
 
-**Rooms and exits** — A [RoomExit](Assets/_Project/Runtime/RoomExit.cs) trigger names a scene and a [RoomEntry](Assets/_Project/Runtime/RoomEntry.cs) in it. [RoomTravel](Assets/_Project/Runtime/RoomTravel.cs) fades, loads and places the player. An exit waits until a jump, dodge or strike has ended. It does nothing if the other scene is not in the build, so the older forest builds keep a closed left end. In the editor, Play works from either room without changing the build list.
+**Things to use** — Derive from [Interactable](Assets/_Project/Runtime/Interactable.cs), give it a trigger collider, a `Prompt` and a `Use()`. [Interaction](Assets/_Project/Runtime/Interaction.cs) on the session object picks the nearest one, reads the key and keeps that press from the dodge. [InteractionPrompt](Assets/_Project/Runtime/InteractionPrompt.cs) shows the label. The key does nothing during a jump, dodge, strike or stagger, and such a press is not kept for later.
+
+**Rooms and exits** — A [RoomExit](Assets/_Project/Runtime/RoomExit.cs) is such a thing. It names a scene and a [RoomEntry](Assets/_Project/Runtime/RoomEntry.cs) in it. [RoomTravel](Assets/_Project/Runtime/RoomTravel.cs) fades, loads and places the player. An exit shows no label and does nothing if the other scene is not in the build, so the older forest builds keep a closed left end. In the editor, Play works from either room without changing the build list.
 
 **Edit the saved scene directly.** **Tools > AIGC > Village > Rebuild village scene** (`-executeMethod AIGC.Editor.VillageStreet.Rebuild`) replaces VillageStreet and every edit made in it. `ConnectForest` replaces only the `Village passage` object of ForestHeroine. **Build Windows player** in the same menu builds this edition and leaves the shared build list as it is.
 

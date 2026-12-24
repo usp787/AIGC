@@ -10,7 +10,8 @@ namespace AIGC.Tests
 {
     /// <summary>
     /// Explicit captures of the village street for visual review. Writes PNGs to game/Recordings/Phase4A-Village/.
-    /// Run via -testFilter AIGC.Tests.VillageCaptureTests. The HUD and the fade are screen overlays and not in them.
+    /// Run via -testFilter AIGC.Tests.VillageCaptureTests. The HUD and the fade are screen overlays and not in them,
+    /// except in the shots of the prompt.
     /// </summary>
 #if UNITY_EDITOR
     [PrebuildSetup(typeof(VillageTestScenes)), PostBuildCleanup(typeof(VillageTestScenes))]
@@ -51,9 +52,20 @@ namespace AIGC.Tests
             return frame;
         }
 
-        private void Save(string name, int width = 1920, int height = 1080)
+        private void Save(string name, int width = 1920, int height = 1080, bool overlays = false)
         {
+            // Overlays skip a camera's own picture, so they are drawn by the camera for one shot.
+            var canvases = overlays ? Object.FindObjectsByType<Canvas>(FindObjectsInactive.Exclude) : new Canvas[0];
+            foreach (var canvas in canvases)
+            {
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = rig.Camera;
+                canvas.planeDistance = 1f;
+            }
+            Canvas.ForceUpdateCanvases();
             var frame = Grab(width, height);
+            foreach (var canvas in canvases)
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             File.WriteAllBytes(Path.Combine(folder, name + ".png"), frame.EncodeToPNG());
             Object.Destroy(frame);
         }
@@ -95,13 +107,62 @@ namespace AIGC.Tests
             rig.Send();
             yield return rig.StandAt(72f, 1, 0.6f);
             rig.Send(null, 1);
-            yield return VillageRig.Until(() => rig.Motor.Leaving, 2f, "Did not leave through the gate");
+            yield return VillageRig.Until(() => Interaction.Current != null, 2f, "Did not reach the gate");
+            yield return new WaitForSeconds(0.2f);
+            Save("12_gate_prompt", overlays: true);
+            yield return rig.Tap(Key.F, 1);
             for (int i = 0; i < 4; i++)
             {
                 Save($"12_gate_{i}");
                 yield return new WaitForSeconds(0.13f);
             }
             rig.Send();
+            yield return rig.Arrive(VillageRig.Forest);
+            rig.Camera.aspect = 16f / 9f;
+            rig.Send(null, -1);
+            yield return VillageRig.Until(() => Interaction.Current != null, 2f, "Did not reach the way back");
+            rig.Send();
+            yield return new WaitForSeconds(0.6f);
+            Save("13_forest_prompt", overlays: true);
+        }
+
+        [UnityTest]
+        public IEnumerator Capture3Doors()
+        {
+            foreach (var (name, x) in new[] { ("tavern", 12.8f), ("church", 64.9f) })
+            {
+                yield return Shot($"20_{name}_closed", x, 1);
+                rig.Camera.aspect = 16f / 9f;
+                yield return null;
+                Save($"21_{name}_prompt", overlays: true);
+                yield return rig.Tap(Key.F);
+                for (int i = 0; i < 3; i++)
+                {
+                    yield return new WaitForSeconds(0.13f);
+                    Save($"22_{name}_opening_{i}");
+                }
+                yield return new WaitForSeconds(0.6f);
+                Save($"23_{name}_open");
+                // From the side: the open leaf still has to cover the painted one.
+                yield return Shot($"24_{name}_open_aside", x - 7f, 1);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Capture4Fire()
+        {
+            rig.Camera.aspect = 16f / 9f;
+            yield return rig.StandAt(42f, 1, 0.9f);
+            for (int i = 0; i < 16; i++)
+            {
+                Save($"30_fire_{i:00}");
+                yield return new WaitForSeconds(0.1f);
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                Save($"31_smoke_{i}");
+                yield return new WaitForSeconds(0.8f);
+            }
         }
     }
 }

@@ -10,8 +10,8 @@ namespace AIGC.Tests
 {
     /// <summary>
     /// The village street and the way between it and the forest: the painted layers fill the picture everywhere, the gate
-    /// works in both directions without sending the player straight back, and nothing on the way out can leave the game
-    /// stuck.
+    /// works in both directions with the interact key and without sending the player straight back, nothing on the way out
+    /// can leave the game stuck, and the doors open and close.
     /// </summary>
 #if UNITY_EDITOR
     [PrebuildSetup(typeof(VillageTestScenes)), PostBuildCleanup(typeof(VillageTestScenes))]
@@ -19,6 +19,7 @@ namespace AIGC.Tests
     public class VillageTests
     {
         private const float Gate = 75.6f, FromForestX = 72.4f, FromVillageX = 3f;
+        private const float TavernDoor = 12.8f, ChurchDoor = 64.9f;
         // Edges of the open scenery in the painted street front.
         private const float TavernSide = 19.1f, ChurchSide = 60.5f;
 
@@ -147,12 +148,11 @@ namespace AIGC.Tests
         public IEnumerator GateLeadsToTheForestAndBackWithoutBouncing()
         {
             yield return rig.StandAt(Gate - 2.5f);
-            rig.Send(null, 1);
-            yield return VillageRig.Until(() => rig.Motor.Leaving, 2f, "Did not leave through the gate");
+            yield return WalksToTheExitAndUsesIt(1, "Enter the forest");
             Assert.IsTrue(RoomTravel.Busy);
             Assert.IsFalse(rig.Player.enabled, "No strikes on the way out");
             float x = rig.X;
-            yield return new WaitForSeconds(0.3f);
+            yield return new WaitForSeconds(0.12f);
             Assert.AreEqual(x, rig.X, 0.15f, "The body waits while the visual walks on");
             Assert.Greater(rig.Motor.Visual.position.z, 0.8f, "She walks into the arch");
             // Held through the fade, as a player would.
@@ -161,19 +161,42 @@ namespace AIGC.Tests
             rig.Send();
             yield return StaysIn(VillageRig.Forest, FromVillageX);
 
-            rig.Send(null, -1);
-            yield return VillageRig.Until(() => rig.Motor.Leaving, 3f, "Did not leave the forest");
+            yield return WalksToTheExitAndUsesIt(-1, "Return to the village");
             yield return rig.Arrive(VillageRig.Village);
             Assert.AreEqual(-1, rig.Motor.Facing);
             Assert.Less(rig.X, FromForestX + 0.1f, "She keeps walking away from the gate");
             rig.Send();
             yield return StaysIn(VillageRig.Village, FromForestX);
 
-            rig.Send(null, 1);
-            yield return VillageRig.Until(() => rig.Motor.Leaving, 3f, "Did not leave a second time");
+            yield return WalksToTheExitAndUsesIt(1, "Enter the forest");
             yield return rig.Arrive(VillageRig.Forest);
             rig.Send();
             yield return StaysIn(VillageRig.Forest, FromVillageX);
+        }
+
+        private static string Prompt => InteractionPrompt.Instance.Shown;
+
+        // The direction stays down, also against the end wall and after the key.
+        private IEnumerator WalksToTheExitAndUsesIt(int direction, string label)
+        {
+            string scene = rig.Scene;
+            Assert.IsNull(Interaction.Current, "The exit is out of reach here");
+            Assert.IsEmpty(Prompt);
+            rig.Send(null, direction);
+            yield return VillageRig.Until(() => Interaction.Current is RoomExit, 3f, $"Did not reach the exit of {scene}");
+            // Longer than a body takes to fall asleep.
+            yield return new WaitForSeconds(1.5f);
+            Assert.AreEqual(scene, rig.Scene);
+            Assert.IsFalse(rig.Motor.Leaving || RoomTravel.Busy, "Left without the key");
+            StringAssert.Contains(label, Prompt);
+            StringAssert.Contains(Interaction.Keys, Prompt);
+            Vector2 span = InteractionPrompt.Instance.Span;
+            Assert.IsTrue(span.x >= 0f && span.y <= 1f && span.y > span.x, $"The label leaves the screen: {span}");
+            yield return rig.Tap(Key.F, direction);
+            Assert.IsTrue(rig.Motor.Leaving, "The key does not work");
+            Assert.IsNull(Interaction.Current);
+            yield return new WaitForSeconds(0.2f);
+            Assert.IsEmpty(Prompt);
         }
 
         private IEnumerator StaysIn(string scene, float entry)
@@ -224,47 +247,181 @@ namespace AIGC.Tests
         }
 
         [UnityTest]
-        public IEnumerator GateWaitsForAStrikeADodgeAndAJump()
+        public IEnumerator KeyDoesNothingDuringAStrikeADodgeAJumpAndAPause()
         {
-            yield return rig.StandAt(50f);
+            yield return rig.StandAt(Gate);
             yield return rig.Tap(Key.J);
             yield return VillageRig.Until(() => !rig.Player.Chain.Idle, 0.5f, "No strike");
-            rig.Motor.Warp(new Vector2(Gate, rig.Body.position.y));
-            yield return LeavesOnlyAfter(() => !rig.Player.Chain.Idle, "during a strike");
+            yield return KeyDoesNothingWhile(() => !rig.Player.Chain.Idle, "during a strike");
 
-            yield return rig.Load();
-            yield return rig.StandAt(50f);
+            yield return rig.StandAt(Gate - 1f);
             yield return rig.Tap(Key.K);
             yield return VillageRig.Until(() => rig.Player.Dodge.Busy, 0.5f, "No dodge");
-            rig.Motor.Warp(new Vector2(Gate - 0.3f, rig.Body.position.y));
-            yield return LeavesOnlyAfter(() => rig.Player.Dodge.Busy, "during a dodge");
+            yield return KeyDoesNothingWhile(() => rig.Player.Dodge.Busy, "during a dodge");
 
-            yield return rig.Load();
-            // A real jump into the gate. A warp into the air would keep the old ground contact for one physics step.
-            yield return rig.StandAt(Gate - 1.6f);
-            yield return rig.Tap(Key.Space, 1);
+            yield return rig.StandAt(Gate);
+            yield return rig.Tap(Key.Space);
             yield return VillageRig.Until(() => !rig.Motor.Grounded, 0.5f, "No jump");
-            bool overGate = false;
-            yield return LeavesOnlyAfter(() =>
-            {
-                overGate |= !rig.Motor.Grounded && rig.X > Gate;
-                return !rig.Motor.Grounded;
-            }, "in the air");
-            Assert.IsTrue(overGate, "The jump did not cross the gate");
+            yield return KeyDoesNothingWhile(() => !rig.Motor.Grounded, "in the air");
+
+            PauseMenu.Instance.Open();
+            yield return rig.Tap(Key.F);
+            PauseMenu.Instance.Close();
+            yield return null;
+            yield return null;
+            Assert.IsFalse(rig.Motor.Leaving, "Left during a pause");
+
+            yield return rig.Tap(Key.F);
+            Assert.IsTrue(rig.Motor.Leaving);
+            yield return rig.Arrive(VillageRig.Forest);
         }
 
-        private IEnumerator LeavesOnlyAfter(System.Func<bool> busy, string when)
+        private IEnumerator KeyDoesNothingWhile(System.Func<bool> busy, string when)
         {
-            int frames = 0;
-            while (busy())
+            for (int i = 0; i < 3; i++)
             {
-                Assert.IsFalse(rig.Motor.Leaving, $"Left {when}");
-                Assert.Less(++frames, 200);
+                yield return rig.Tap(Key.F);
+                Assert.IsTrue(busy(), $"The case {when} ended too early");
+                Assert.IsNull(Interaction.Current, $"Prompt {when}");
+            }
+            yield return VillageRig.Until(() => !busy(), 2f, $"The case {when} does not end");
+            // The presses are not kept for later either.
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsFalse(rig.Motor.Leaving, $"Left {when}");
+            Assert.IsInstanceOf<RoomExit>(Interaction.Current, $"No prompt again after waiting {when}");
+        }
+
+        [UnityTest]
+        public IEnumerator BOnTheGamepadUsesWhatIsThereAndDodgesElsewhere()
+        {
+            rig.AddPad();
+            yield return rig.StandAt(50f);
+            yield return rig.TapB();
+            yield return VillageRig.Until(() => rig.Player.Dodge.Busy, 0.2f, "B does not dodge on the open street");
+            yield return VillageRig.Until(() => !rig.Player.Dodge.Busy, 2f, "The dodge does not end");
+
+            var door = Door("Tavern door");
+            foreach (bool open in new[] { true, false })
+            {
+                yield return rig.StandAt(TavernDoor);
+                yield return rig.TapB();
+                Assert.AreEqual(open, door.Open);
+                yield return NoDodge();
+            }
+            // K belongs to the dodge alone.
+            yield return rig.Tap(Key.K);
+            yield return VillageRig.Until(() => rig.Player.Dodge.Busy, 0.2f, "K does not dodge at a door");
+            Assert.IsFalse(door.Open);
+            yield return VillageRig.Until(() => !rig.Player.Dodge.Busy, 2f, "The dodge does not end");
+
+            yield return rig.StandAt(Gate);
+            yield return rig.TapB();
+            Assert.IsTrue(rig.Motor.Leaving);
+            yield return NoDodge();
+            yield return rig.Arrive(VillageRig.Forest);
+        }
+
+        private IEnumerator NoDodge()
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                Assert.IsFalse(rig.Player.Dodge.Busy, "The same press also dodged");
                 yield return null;
             }
-            Assert.Greater(frames, 1, $"The case {when} did not happen");
-            yield return VillageRig.Until(() => rig.Motor.Leaving, 1f, $"Never left after waiting {when}");
-            yield return rig.Arrive(VillageRig.Forest);
+        }
+
+        [UnityTest]
+        public IEnumerator BThatClosesThePauseMenuDoesNotOpenTheDoor()
+        {
+            rig.AddPad();
+            yield return rig.StandAt(TavernDoor);
+            PauseMenu.Instance.Open();
+            yield return null;
+            yield return null;
+            yield return rig.TapB();
+            yield return null;
+            Assert.IsFalse(PauseMenu.Instance.IsOpen);
+            yield return NoDodge();
+            Assert.IsFalse(Door("Tavern door").Open);
+            yield return rig.TapB();
+            Assert.IsTrue(Door("Tavern door").Open, "The next press works");
+        }
+
+        private static SwingDoor Door(string name) =>
+            Object.FindObjectsByType<SwingDoor>(FindObjectsInactive.Exclude).Single(d => d.name == name);
+
+        [UnityTest]
+        public IEnumerator DoorsOpenAndCloseWithTheKey()
+        {
+            foreach (var (name, x) in new[] { ("Tavern door", TavernDoor), ("Church door", ChurchDoor) })
+            {
+                var door = Door(name);
+                Assert.IsFalse(door.Open);
+                Assert.AreEqual(0f, door.Swing);
+                float dim = door.Spill.intensity, closed = Covered(door);
+                yield return rig.StandAt(x);
+                // A body at rest falls asleep. The prompt has to stay.
+                yield return new WaitForSeconds(2f);
+                StringAssert.Contains("Open the door", Prompt);
+
+                yield return rig.Tap(Key.F);
+                Assert.IsTrue(door.Open);
+                Assert.That(door.Swing, Is.InRange(0.001f, 0.5f), "The door jumps open");
+                yield return VillageRig.Until(() => door.Swing >= 1f, 1.5f, $"{name} does not open");
+                Assert.Less(Covered(door), closed * 0.55f, $"{name} still covers the doorway");
+                Assert.Greater(door.Spill.intensity, dim * 3f, "No light from inside");
+                StringAssert.Contains("Close the door", Prompt);
+                Assert.AreEqual(x, rig.X, 0.05f, "The door moves the player");
+
+                yield return rig.Tap(Key.F);
+                yield return VillageRig.Until(() => door.Swing <= 0f, 1.5f, $"{name} does not close");
+                Assert.AreEqual(closed, Covered(door), 0.001f);
+                Assert.AreEqual(dim, door.Spill.intensity, 0.001f);
+
+                yield return rig.StandAt(x + 3f);
+                Assert.IsNull(Interaction.Current);
+                yield return rig.Tap(Key.F);
+                Assert.IsFalse(door.Open, "Opened from afar");
+                yield return new WaitForSeconds(0.2f);
+                Assert.IsEmpty(Prompt);
+            }
+        }
+
+        // Width of the doorway behind the leaves.
+        private static float Covered(SwingDoor door) => door.Leaves.Sum(l => l.Mesh.GetComponent<Renderer>().bounds.size.x);
+
+        [UnityTest]
+        public IEnumerator FireFlickersAndHoldsStillInAPause()
+        {
+            var flames = Painted("Forge fire");
+            var fire = Object.FindObjectsByType<FireFlicker>(FindObjectsInactive.Exclude).Single(f => f.Glow.Contains(flames));
+            var light = fire.GetComponent<Light>();
+            var block = new MaterialPropertyBlock();
+            float Glow()
+            {
+                flames.GetPropertyBlock(block);
+                return block.GetFloat("_Intensity");
+            }
+            yield return rig.StandAt(44f);
+            float least = float.PositiveInfinity, most = 0f;
+            for (int i = 0; i < 120; i++)
+            {
+                yield return null;
+                least = Mathf.Min(least, light.intensity);
+                most = Mathf.Max(most, light.intensity);
+                Assert.AreEqual(light.intensity / fire.Intensity, Glow() / flames.sharedMaterial.GetFloat("_Intensity"), 0.001f);
+            }
+            Assert.Greater(most, least * 1.1f, "The fire does not flicker");
+            Assert.Greater(least, 0f);
+            Assert.Greater(Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Exclude)
+                .Single(p => p.name == "Forge sparks").particleCount, 0);
+
+            PauseMenu.Instance.Open();
+            yield return null;
+            float held = light.intensity;
+            for (int i = 0; i < 5; i++)
+                yield return null;
+            Assert.AreEqual(held, light.intensity);
         }
 
         [UnityTest]
@@ -274,6 +431,9 @@ namespace AIGC.Tests
             yield return rig.StandAt(Gate - 2f);
             rig.Send(null, 1);
             yield return new WaitForSeconds(1f);
+            Assert.IsNull(Interaction.Current);
+            Assert.IsEmpty(Prompt);
+            yield return rig.Tap(Key.F, 1);
             Assert.IsFalse(rig.Motor.Leaving);
             Assert.IsFalse(RoomTravel.Busy);
             Assert.That(rig.X, Is.InRange(Gate, 76.7f), "The end wall stops her");
@@ -286,10 +446,9 @@ namespace AIGC.Tests
         [UnityTest]
         public IEnumerator RetrySwitchAndPauseDuringTheFadeAreSafe()
         {
-            yield return rig.StandAt(Gate - 1.5f);
-            rig.Send(null, 1);
-            yield return VillageRig.Until(() => rig.Motor.Leaving, 2f, "Did not leave");
-            rig.Send();
+            yield return rig.StandAt(Gate);
+            yield return rig.Tap(Key.F);
+            Assert.IsTrue(rig.Motor.Leaving, "Did not leave");
             yield return null;
             SessionControls.Retry();
             SessionControls.SwitchRoom();
@@ -310,10 +469,9 @@ namespace AIGC.Tests
         [UnityTest]
         public IEnumerator PauseHeldOpenThroughTheWholeFadeStillArrives()
         {
-            yield return rig.StandAt(Gate - 1.5f);
-            rig.Send(null, 1);
-            yield return VillageRig.Until(() => rig.Motor.Leaving, 2f, "Did not leave");
-            rig.Send();
+            yield return rig.StandAt(Gate);
+            yield return rig.Tap(Key.F);
+            Assert.IsTrue(rig.Motor.Leaving, "Did not leave");
             PauseMenu.Instance.Open();
             float deadline = Time.realtimeSinceStartup + 20f;
             while ((rig.Scene != VillageRig.Forest || RoomTravel.Busy) && Time.realtimeSinceStartup < deadline)

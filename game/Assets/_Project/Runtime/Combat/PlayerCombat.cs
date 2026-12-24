@@ -117,7 +117,8 @@ namespace AIGC
         {
             // Latch fresh presses until the next physics step. A held button never repeats.
             attackPressed |= attackAction.WasPressedThisFrame();
-            dodgePressed |= dodgeAction.WasPressedThisFrame();
+            // B on a gamepad is also the interact key. A press that used something is not a dodge.
+            dodgePressed |= dodgeAction.WasPressedThisFrame() && !Interaction.TookPress;
         }
 
         private void FixedUpdate()

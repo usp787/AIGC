@@ -23,7 +23,11 @@ namespace AIGC.Tests
         {
             ("StreetFront.png", 8956, 1168), ("StreetFields.png", 4540, 332), ("StreetHills.png", 5588, 272),
             ("StreetSky.png", 5400, 820), ("Forge.png", 960, 792), ("ForgeSmoke.png", 400, 372),
+            ("ForgeFire.png", 128, 112), ("TavernDoor.png", 260, 422), ("ChurchDoor.png", 124, 482),
         };
+
+        // The sky is solid, the fire is added as light, and a door cuts its own outline.
+        static readonly string[] Opaque = { "StreetSky.png", "ForgeFire.png", "TavernDoor.png", "ChurchDoor.png" };
 
         [Test]
         public void LayersAndCobblesImportAtFullSize()
@@ -35,7 +39,7 @@ namespace AIGC.Tests
                 Assert.AreEqual(new Vector2Int(width, height), new Vector2Int(layer.width, layer.height), file);
                 Assert.AreEqual(TextureWrapMode.Clamp, layer.wrapMode, file);
                 Assert.Greater(layer.mipmapCount, 1, file);
-                Assert.AreEqual(file != "StreetSky.png", ((TextureImporter)AssetImporter.GetAtPath(Root + file)).DoesSourceTextureHaveAlpha(), file);
+                Assert.AreEqual(!Opaque.Contains(file), ((TextureImporter)AssetImporter.GetAtPath(Root + file)).DoesSourceTextureHaveAlpha(), file);
             }
 
             var cobbles = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "StreetCobbles.png");
@@ -57,9 +61,43 @@ namespace AIGC.Tests
                     var back = All<RoomExit>(to).Single();
                     var box = back.GetComponent<BoxCollider2D>();
                     float gap = Mathf.Abs(entry.transform.position.x - box.transform.position.x) - box.size.x / 2f;
-                    Assert.Greater(gap, 1.5f, $"Arriving in {name} next to its exit");
+                    // More than half a body, so no label greets the player.
+                    Assert.Greater(gap, 0.8f, $"Arriving in {name} next to its exit");
                     Assert.Greater((entry.transform.position.x - back.transform.position.x) * entry.Facing, 0f,
                         "The player arrives with the exit behind them");
+                }
+            });
+        }
+
+        [Test]
+        public void ClosedLeavesFillTheirDoorwayAndOpenOnesStayInsideIt()
+        {
+            WithScenes((village, _) =>
+            {
+                var doors = All<SwingDoor>(village);
+                Assert.AreEqual(2, doors.Length);
+                foreach (var door in doors)
+                {
+                    float left = door.Arch.First().x, right = door.Arch.Last().x, top = door.Arch.Max(p => p.y);
+                    Assert.IsNotNull(door.Spill, door.name);
+                    foreach (float degrees in new[] { 0f, door.OpenAngle / 2f, door.OpenAngle })
+                    {
+                        float width = 0f;
+                        foreach (var leaf in door.Leaves)
+                        {
+                            var points = new Vector3[50];
+                            SwingDoor.Shape(leaf, door.Arch, door.LeafHeight, degrees, door.Eye, points, new Vector2[50]);
+                            // A leaf may lie a pixel or two behind the frame.
+                            Assert.GreaterOrEqual(points.Min(p => p.x), left - 0.02f, $"{door.name} at {degrees}");
+                            Assert.LessOrEqual(points.Max(p => p.x), right + 0.02f, $"{door.name} at {degrees}");
+                            Assert.LessOrEqual(points.Max(p => p.y), top + 0.001f, $"{door.name} at {degrees}");
+                            width += points.Max(p => p.x) - points.Min(p => p.x);
+                        }
+                        if (degrees == 0f)
+                            Assert.AreEqual(right - left, width, 0.03f, $"{door.name} leaves a gap");
+                        else
+                            Assert.Less(width, right - left - 0.05f, $"{door.name} does not open");
+                    }
                 }
             });
         }

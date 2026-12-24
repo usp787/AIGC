@@ -38,7 +38,7 @@ namespace AIGC.Editor
         // in tools/pipeline/build_village_backdrop.py.
         static readonly Rect Front = new(0f, 0f, PaintedWidth, PaintedHeight), Fields = new(2160f, 780f, 4540f, 332f),
             Hills = new(1700f, 620f, 5588f, 272f), Sky = new(1500f, 0f, 5400f, 820f),
-            Forge = new(4376f, 320f, 960f, 792f), Smoke = new(4900f, 0f, 400f, 372f);
+            Forge = new(4376f, 320f, 960f, 792f), Fire = new(4934f, 838f, 128f, 112f), Smoke = new(4900f, 0f, 400f, 372f);
         /// <summary>Speed of a layer on the screen, as a share of the street's. Fields run from 1 at the wall to this at their
         /// far edge. Lower values lean their fence posts more.</summary>
         const float FieldSpeed = 0.94f, HillSpeed = 0.55f, SkySpeed = 0.32f;
@@ -68,7 +68,9 @@ namespace AIGC.Editor
         const float TileWidth = 4.8f, TileStretch = 2f;
 
         const float Body = 0.82f;
-        public const float SpawnX = 4.2f, ArchX = 75.1f, EndX = 76.7f, ReturnX = 72.4f;
+        public const float SpawnX = 4.2f, EndX = 76.7f, ReturnX = 72.4f;
+        /// <summary>From here on the painted arch is in front of the player. Its middle is at GateX in the painting.</summary>
+        const float GateLeft = 74f, GateX = 75.98f;
 
         [MenuItem("Tools/AIGC/Village/Rebuild village scene")]
         static void RebuildMenu()
@@ -105,7 +107,7 @@ namespace AIGC.Editor
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             if (!AssetDatabase.IsValidFolder(Output))
                 AssetDatabase.CreateFolder(Root, "Generated");
-            foreach (string layer in new[] { "StreetFront", "StreetFields", "StreetHills", "StreetSky", "Forge", "ForgeSmoke" })
+            foreach (string layer in new[] { "StreetFront", "StreetFields", "StreetHills", "StreetSky", "Forge", "ForgeFire", "ForgeSmoke", "TavernDoor", "ChurchDoor" })
                 ConfigureTexture($"{Root}/{layer}.png", 16384, TextureWrapMode.Clamp);
             ConfigureTexture(CobblesPath, 1024, TextureWrapMode.Repeat);
 
@@ -117,12 +119,12 @@ namespace AIGC.Editor
             Backdrop(scenery);
             Blacksmith(scenery);
             Street(scenery, player);
-            Lamps(scenery);
+            Doors(scenery, Lamps(scenery));
             Villagers(Child(room.transform, "Villagers (placeholders)"));
 
             var state = room.AddComponent<CombatRoom>();
             state.Player = player.GetComponent<PlayerCombat>();
-            state.TrainingHint = "Border village. The gate at the east end leads to the forest.";
+            state.TrainingHint = $"Border village. Press {Interaction.Keys} at a door, or at the gate in the east to enter the forest.";
             room.AddComponent<CombatHud>();
 
             AssetDatabase.SaveAssets();
@@ -142,8 +144,9 @@ namespace AIGC.Editor
                 Object.DestroyImmediate(previous.gameObject);
             var passage = Child(room.transform, PassageName);
             Entry(passage, FromVillage, new Vector2(ForestEncounterBuilder.SpawnX, Body), 1);
-            // Behind the big trunk at the left end of the road, so the hunter leaves behind it.
-            Exit(passage, "To the village", 0.05f, 0.85f, "VillageStreet", FromForest, Vector3.left);
+            // Reaches out from behind the big trunk at the left end of the road, so the hunter is in sight while she waits
+            // for the key, and leaves behind the trunk.
+            Exit(passage, "To the village", 0.05f, 2.05f, "VillageStreet", FromForest, "Return to the village", new Vector3(-8f, 0f, 0f));
             if (!EditorSceneManager.SaveScene(scene))
                 throw new InvalidOperationException($"Could not save {ForestScene}.");
             Debug.Log("[Village] ForestHeroine leads back to the village. Its other objects are preserved.");
@@ -163,8 +166,7 @@ namespace AIGC.Editor
             var spawn = Child(course, "Spawn");
             spawn.position = new Vector3(SpawnX, Body, 0f);
             Entry(course, FromForest, new Vector2(ReturnX, Body), -1);
-            // From here the way into the picture meets the middle of the painted arch.
-            Exit(course, "To the forest", ArchX - 0.1f, EndX, "ForestHeroine", FromVillage, new Vector3(0.2f, 0f, 1f));
+            Exit(course, "To the forest", GateLeft, EndX, "ForestHeroine", FromVillage, "Enter the forest", new Vector3(GateX, 0f, KerbZ));
 
             // As tall as the view, so a jump does not lift the picture and the spire stays inside it.
             float pitch = ForestEncounterBuilder.CameraPitch;
@@ -194,14 +196,21 @@ namespace AIGC.Editor
             entry.Facing = facing;
         }
 
-        static void Exit(Transform parent, string name, float left, float right, string scene, string entry, Vector3 way)
+        static BoxCollider2D Trigger(Transform parent, string name, float left, float right)
         {
             var box = Box(parent, name, new Vector2((left + right) / 2f, 1.5f), new Vector2(right - left, 3f));
             box.isTrigger = true;
+            return box;
+        }
+
+        static void Exit(Transform parent, string name, float left, float right, string scene, string entry, string label, Vector3 toward)
+        {
+            var box = Trigger(parent, name, left, right);
             var exit = box.gameObject.AddComponent<RoomExit>();
             exit.Destination = scene;
             exit.EntryId = entry;
-            exit.Way = way;
+            exit.Label = label;
+            exit.Toward = toward;
         }
 
         static void BuildCamera(Transform room, Transform target, Collider2D bounds, Vector3 offset, float pitch)
@@ -294,7 +303,7 @@ namespace AIGC.Editor
             forge.position = At(0, ForgePlace.x, ForgePlace.y, 0.02f);
             forge.localScale = Vector3.one * ForgeScale;
             Vector3 Local(float x, float y) => new((x - ForgePainted.x) / PixelsPerUnit, (ForgePainted.y - y) / PixelsPerUnit, 0f);
-            void Picture(string name, string texture, Rect box, int order)
+            MeshRenderer Picture(string name, Material material, Rect box)
             {
                 var mesh = new AstraMesh();
                 int k = mesh.Point(Local(box.xMin, box.yMax), 0f, 0f, Color.white);
@@ -302,16 +311,99 @@ namespace AIGC.Editor
                 mesh.Point(Local(box.xMax, box.yMin), 1f, 1f, Color.white);
                 mesh.Point(Local(box.xMax, box.yMax), 1f, 0f, Color.white);
                 mesh.Quad(k, k + 1, k + 2, k + 3);
-                mesh.Save(forge, name, Painted(name, texture, order), false, Output).receiveShadows = false;
+                var picture = mesh.Save(forge, name, material, false, Output);
+                picture.receiveShadows = false;
+                return picture;
             }
-            Picture("Forge smoke", "ForgeSmoke", Smoke, 4);
-            Picture("Forge picture", "Forge", Forge, 5);
+            var smoke = Flowing("Forge smoke", "ForgeSmoke", 4, false);
+            // Puffs that travel up the painted plume and bend it. Denser than painted, to make up for the thin ones.
+            smoke.SetColor("_BaseColor", new Color(1f, 1f, 1f, 1.6f));
+            smoke.SetFloat("_Pin", 0f);
+            smoke.SetFloat("_Full", 0.5f);
+            smoke.SetVector("_Cells", new Vector4(2.2f, 4.2f));
+            smoke.SetFloat("_Rise", 1.1f);
+            smoke.SetVector("_Sway", new Vector4(0.075f, 0.045f));
+            smoke.SetFloat("_Breakup", 0.8f);
+            Keep(smoke);
+            Picture("Forge smoke", smoke, Smoke);
+            Picture("Forge picture", Painted("Forge picture", "Forge", 5), Forge);
+            var fireMaterial = Flowing("Forge fire", "ForgeFire", 6, true);
+            // The logs at the foot stay still and the tongues lick upward.
+            fireMaterial.SetFloat("_Pin", 0.2f);
+            fireMaterial.SetFloat("_Full", 0.62f);
+            fireMaterial.SetVector("_Cells", new Vector4(4.5f, 3f));
+            fireMaterial.SetFloat("_Rise", 2.6f);
+            fireMaterial.SetVector("_Sway", new Vector4(0.07f, 0.16f));
+            fireMaterial.SetFloat("_Echo", 0.8f);
+            Keep(fireMaterial);
+            var flames = Picture("Forge fire", fireMaterial, Fire);
+            Sparks(forge, Local(4998f, 922f));
 
             var fire = Lamp(forge, "Fire", forge.TransformPoint(Local(4996f, 940f)) + Vector3.back * 1.2f, new Color(1f, 0.48f, 0.18f), 6.5f, 7.5f);
             var flicker = fire.gameObject.AddComponent<FireFlicker>();
             flicker.Intensity = 6.5f;
             flicker.Depth = 0.28f;
+            flicker.Glow = new Renderer[] { flames };
         }
+
+        /// <summary>A few sparks that rise from the logs and die before they reach the arch of the hearth.</summary>
+        static void Sparks(Transform forge, Vector3 position)
+        {
+            var sparks = Child(forge, "Forge sparks").gameObject.AddComponent<ParticleSystem>();
+            sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            sparks.transform.localPosition = position;
+            sparks.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            sparks.useAutoRandomSeed = false;
+            sparks.randomSeed = 1217;
+            var main = sparks.main;
+            main.maxParticles = 16;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.1f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.35f, 0.62f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.05f);
+            main.startColor = new Color(1f, 0.62f, 0.2f);
+            main.prewarm = true;
+            var emission = sparks.emission;
+            emission.rateOverTime = 5f;
+            var shape = sparks.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(0.6f, 0.01f, 0.05f);
+            var noise = sparks.noise;
+            noise.enabled = true;
+            noise.strength = 0.12f;
+            noise.frequency = 1.6f;
+            var fade = sparks.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.55f, 0.35f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0.8f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            fade.color = gradient;
+            sparks.GetComponent<ParticleSystemRenderer>().sharedMaterial = Halo("Spark glow", 1.6f, 1.2f);
+        }
+
+        /// <summary>A round glow that is added to the painting.</summary>
+        static Material Halo(string name, float intensity, float core)
+        {
+            var material = Shaded(name, "AIGC/Stage Glow");
+            material.SetFloat("_Intensity", intensity);
+            material.SetFloat("_Core", core);
+            material.renderQueue = Queue(8);
+            Keep(material);
+            return material;
+        }
+
+        /// <summary>A painted picture that moves. Fire adds its light, smoke is blended.</summary>
+        static Material Flowing(string name, string texture, int order, bool light)
+        {
+            var material = Shaded(name, "AIGC/Painted Flow");
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{Root}/{texture}.png"));
+            material.SetFloat("_SrcBlend", (float)(light ? BlendMode.One : BlendMode.SrcAlpha));
+            material.SetFloat("_DstBlend", (float)(light ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            material.renderQueue = Queue(order);
+            return material;
+        }
+
+        static int Queue(int order) => (int)RenderQueue.Transparent - 20 + order;
 
         /// <summary>An unlit picture. The sky is solid. The others are blended over it in the given order, after everything
         /// solid and before effects, so characters stay in front of them.</summary>
@@ -324,7 +416,7 @@ namespace AIGC.Editor
             material.SetFloat("_SrcBlend", (float)(solid ? BlendMode.One : BlendMode.SrcAlpha));
             material.SetFloat("_DstBlend", (float)(solid ? BlendMode.Zero : BlendMode.OneMinusSrcAlpha));
             material.SetFloat("_ZWrite", solid ? 1f : 0f);
-            material.renderQueue = solid ? (int)RenderQueue.Geometry : (int)RenderQueue.Transparent - 20 + order;
+            material.renderQueue = solid ? (int)RenderQueue.Geometry : Queue(order);
             Keep(material);
             return material;
         }
@@ -392,17 +484,108 @@ namespace AIGC.Editor
             volume.sharedProfile = Profile();
         }
 
-        static void Lamps(Transform scenery)
+        /// <summary>The doors of the tavern and the church. Both are painted open, and the leaves cover that.</summary>
+        static void Doors(Transform scenery, Transform lamps)
+        {
+            var doors = Child(scenery, "Doors");
+            Door(doors, "Tavern door", "TavernDoor", 1618f, 1096f, 211f, 64f, new Vector2(9.08f, 1.2f), lamps.Find("Tavern door"),
+                new[] { new Vector2(1553f, 886f), new Vector2(1683f, 886f) }, (1553f, 130f));
+            Door(doors, "Church door", "ChurchDoor", 6955f, 1047f, 241f, 70f, new Vector2(9.08f, 1.63f), lamps.Find("Church door"),
+                new[] { new Vector2(6893f, 900f), new Vector2(6898f, 880f), new Vector2(6905f, 860f), new Vector2(6915f, 840f),
+                    new Vector2(6930f, 822f), new Vector2(6953f, 806f), new Vector2(6976f, 820f), new Vector2(6992f, 838f),
+                    new Vector2(7004f, 858f), new Vector2(7011f, 880f), new Vector2(7015f, 900f) },
+                (6893f, 62f), (7017f, -62f));
+        }
+
+        /// <summary>A door whose measures are given in pixels of the painting: middle and foot of the doorway, height of the
+        /// leaf's picture, upper edge of the doorway, and hinge and width of each leaf.</summary>
+        static void Door(Transform parent, string name, string texture, float x, float foot, float height, float angle, Vector2 eye,
+            Transform lamp, Vector2[] arch, params (float Hinge, float Width)[] leaves)
+        {
+            var place = At(0, x, foot, 0.01f);
+            // A little wider than the doorway.
+            var door = Trigger(parent, name, place.x - 1.1f, place.x + 1.1f).gameObject.AddComponent<SwingDoor>();
+            door.Arch = arch.Select(p => new Vector2(p.x - x, foot - p.y) / PixelsPerUnit).ToArray();
+            door.LeafHeight = height / PixelsPerUnit;
+            door.OpenAngle = angle;
+            door.Eye = eye;
+            door.Spill = lamp.GetComponent<Light>();
+            var frame = Child(door.transform, "Leaves");
+            frame.position = place;
+            var material = Painted(name, texture, 7);
+            door.Leaves = leaves.Select((leaf, i) =>
+            {
+                var part = new SwingDoor.Leaf { Hinge = (leaf.Hinge - x) / PixelsPerUnit, Width = leaf.Width / PixelsPerUnit };
+                string title = leaves.Length > 1 ? $"{name} leaf {i + 1}" : $"{name} leaf";
+                var body = new GameObject(title, typeof(MeshFilter), typeof(MeshRenderer));
+                body.transform.SetParent(frame, false);
+                part.Mesh = body.GetComponent<MeshFilter>();
+                part.Mesh.sharedMesh = Stored(SwingDoor.ClosedMesh(part, door.Arch, door.LeafHeight, eye), title);
+                var renderer = body.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                return part;
+            }).ToArray();
+        }
+
+        /// <summary>Keeps a mesh as an asset under its old GUID.</summary>
+        static Mesh Stored(Mesh mesh, string name)
+        {
+            string path = $"{Output}/{name}.asset";
+            mesh.name = name;
+            var saved = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (!saved)
+            {
+                AssetDatabase.CreateAsset(mesh, path);
+                return mesh;
+            }
+            EditorUtility.CopySerialized(mesh, saved);
+            Object.DestroyImmediate(mesh);
+            Keep(saved);
+            return saved;
+        }
+
+        static Transform Lamps(Transform scenery)
         {
             var lamps = Child(scenery, "Lamps");
             var amber = new Color(1f, 0.66f, 0.32f);
             // Light on the street from the painted doors, windows and lanterns. The painting itself is unlit.
             Lamp(lamps, "Tavern door", At(0, 1617f, 1010f, 1.1f), amber, 5f, 7f);
-            Lamp(lamps, "Tavern windows west", At(0, 1315f, 950f, 1.1f), amber, 3f, 6f);
-            Lamp(lamps, "Tavern windows east", At(0, 1920f, 950f, 1.1f), amber, 3f, 6f);
+            var west = Lamp(lamps, "Tavern windows west", At(0, 1315f, 950f, 1.1f), amber, 3f, 6f);
+            var east = Lamp(lamps, "Tavern windows east", At(0, 1920f, 950f, 1.1f), amber, 3f, 6f);
             Lamp(lamps, "Church door", At(2, 983f, 960f, 1.2f), amber, 4.5f, 7f);
-            Lamp(lamps, "Gate lantern west", At(2, 1851f, 840f, 1.0f), amber, 3.5f, 6.5f);
-            Lamp(lamps, "Gate lantern east", At(2, 2382f, 840f, 1.0f), amber, 3.5f, 6.5f);
+            var gateWest = Lamp(lamps, "Gate lantern west", At(2, 1851f, 840f, 1.0f), amber, 3.5f, 6.5f);
+            var gateEast = Lamp(lamps, "Gate lantern east", At(2, 2382f, 840f, 1.0f), amber, 3.5f, 6.5f);
+
+            // The candles in the painted lanterns: a small halo that flickers gently with the nearest light.
+            var halo = new AstraMesh();
+            int k = halo.Point(new Vector3(-0.5f, -0.5f), 0f, 0f, amber);
+            halo.Point(new Vector3(-0.5f, 0.5f), 0f, 1f, amber);
+            halo.Point(new Vector3(0.5f, 0.5f), 1f, 1f, amber);
+            halo.Point(new Vector3(0.5f, -0.5f), 1f, 0f, amber);
+            halo.Quad(k, k + 1, k + 2, k + 3);
+            var material = Halo("Lantern glow", 0.34f, 2.2f);
+            void Candle(Light light, params Vector3[] lanterns)
+            {
+                var flicker = light.gameObject.AddComponent<FireFlicker>();
+                flicker.Intensity = light.intensity;
+                flicker.Depth = 0.16f;
+                flicker.Speed = 3.2f;
+                flicker.Drift = 0f;
+                flicker.Glow = lanterns.Select(at =>
+                {
+                    var glow = halo.Save(lamps, "Lantern glow", material, false, Output);
+                    glow.receiveShadows = false;
+                    glow.transform.position = at;
+                    return (Renderer)glow;
+                }).ToArray();
+            }
+            Candle(west, At(0, 1040f, 868f, 0.03f));
+            Candle(east, At(0, 1755f, 922f, 0.03f), At(0, 2195f, 866f, 0.03f));
+            Candle(gateWest, At(2, 1851f, 838f, 0.03f));
+            Candle(gateEast, At(2, 2382f, 838f, 0.03f));
+            return lamps;
         }
 
         static void Villagers(Transform parent)
