@@ -234,7 +234,7 @@ namespace AIGC
         {
             bool frozen = combat.Frozen;
             float dt = frozen ? 1e-4f : Mathf.Max(Time.deltaTime, 1e-4f);
-            Vector2 velocity = lastVelocity = frozen ? lastVelocity : body.linearVelocity;
+            Vector2 velocity = lastVelocity = frozen ? lastVelocity : motor.ShownVelocity;
             float forward = velocity.x * motor.Facing;
             float speed = Mathf.Abs(velocity.x);
             bool grounded = motor.Grounded;

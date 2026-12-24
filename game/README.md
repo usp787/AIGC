@@ -73,6 +73,32 @@ Only run a deliberate reset after preserving affected work and coordinating with
 & 'game\Builds\Phase2\AIGC.exe' -screen-fullscreen 1 -screen-width 1920 -screen-height 1080 -benchmark -benchmark-out "$PWD\game\Logs\FramePacing.txt"
 ```
 
+## Play Phase4A-Village
+
+Run `Builds/Phase4A-Village/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in [VillageStreet](Assets/_Project/Scenes/VillageStreet.unity), a dusk street about 80 units long. From left to right it has the tavern, the road to the fields, the blacksmith, the church and the gate. The [controls](#play-combatroom) are unchanged. There is nothing to fight here yet, and no doors or people to talk to.
+
+- **Gate to the forest** — walk right into the gate arch. The heroine walks into the picture, the screen fades and she arrives at the left end of [ForestHeroine](#play-phase3e-stage).
+- **Back to the village** — walk left past the start of the forest road.
+- **Retry** — R starts the current room again at the entry she last came in by. Tab switches rooms and starts at the next room's own spawn. Health and enemies are not carried between rooms.
+- **Placeholders** — the traveller at the notice board and the gate watch are the two Phase 3B hunters without their sabers.
+
+**How it is built** — The three source paintings are joined and cut into [layers](Assets/_Project/Village) by [build_village_backdrop.py](../tools/pipeline/build_village_backdrop.py). The street front stands at the kerb, 4 units behind the lane, with a 3D cobbled street in front of it. The layers are unlit. Point lights at the painted lamps, doors and forge light only the street and the characters. The camera is the forest camera, 3.5 units further back and at an almost fixed height. The picture stays filled up to a 21:9 screen.
+
+- **Parallax** — Fields, hills and sky stand at real depths behind the street front, so the camera makes the parallax and no script is involved. On the screen the hills move at 0.55 and the sky at 0.32 of the street's speed. The fields go from 1 at the wall to 0.94 at their far edge. All layers line up as painted when the camera is at the field road. Set the speeds in [VillageStreet.cs](Assets/_Project/Editor/VillageStreet.cs) and rebuild. Slower fields lean their fence posts more.
+- **Forge** — `Scenery/Forge` is an object of its own with its picture, smoke and fire light. Its pivot is at its foot, so move or scale it in the scene. It stands at 0.67 of its painted size, which puts the eaves at about 2.5 m and the anvil at 0.95 m beside a heroine of 1.7 m. The wall, hedge, fields and hills go on behind it.
+
+To cut the layers again, run this from the repository root. It takes about 10 seconds and needs [uv](https://docs.astral.sh/uv/) and the source images in the ignored `scratch/art-demo/village-street/`.
+
+```powershell
+uv run tools/pipeline/build_village_backdrop.py
+```
+
+**Rooms and exits** — A [RoomExit](Assets/_Project/Runtime/RoomExit.cs) trigger names a scene and a [RoomEntry](Assets/_Project/Runtime/RoomEntry.cs) in it. [RoomTravel](Assets/_Project/Runtime/RoomTravel.cs) fades, loads and places the player. An exit waits until a jump, dodge or strike has ended. It does nothing if the other scene is not in the build, so the older forest builds keep a closed left end. In the editor, Play works from either room without changing the build list.
+
+**Edit the saved scene directly.** **Tools > AIGC > Village > Rebuild village scene** (`-executeMethod AIGC.Editor.VillageStreet.Rebuild`) replaces VillageStreet and every edit made in it. `ConnectForest` replaces only the `Village passage` object of ForestHeroine. **Build Windows player** in the same menu builds this edition and leaves the shared build list as it is.
+
+`-testFilter AIGC.Tests.VillageCaptureTests` writes views of the street to `Recordings/Phase4A-Village/`. To measure frame pacing, use the [benchmark command](#frame-rate) with `-benchmark-village`. The benchmark player runs back and forth near the tavern, so it covers neither the other buildings nor the gate.
+
 ## Play Phase3E-Stage
 
 Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in [ForestHeroine](Assets/_Project/Scenes/ForestHeroine.unity) with two stage passes, the heroine in her [illustrated look](#illustrated-look) and two [illustrated goblins](#illustrated-goblins). The [controls](#play-combatroom) and the [forest fight](#play-forestencounter) are unchanged. Her run, stop, dodge and strikes [look different](#heroine-moves), and hits have a short [stop](#hit-stop).

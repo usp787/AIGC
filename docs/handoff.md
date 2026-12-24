@@ -1,8 +1,42 @@
 # Development handoff
 
+## Village street and the way to the forest (ready for user playtest)
+
+**Build: `game/Builds/Phase4A-Village/AIGC.exe`** (rebuilt on 2026-12-24). Claude Code was the Unity integrator and releases ownership here. This work is not committed.
+
+- **What the user asked for** — One long dusk street as the village hub: tavern, road to the fields, blacksmith, church and gate, from left to right. The first try is one painted backdrop and a 3D ground. If that looks wrong, the important buildings get their own images in a later round. Villagers may be missing or be the earlier hunters.
+- **What changed** — The new room [VillageStreet](../game/README.md#play-phase4a-village), a two-way passage between it and ForestHeroine, and a general [exit and entry system](../game/README.md#play-phase4a-village) for rooms.
+- **Second round, 2026-12-24** — The user found the parallax between street and hills wrong and the blacksmith too big. Everything else was put off.
+  - The painting is now cut into sky, hills, fields and street front at real depths. See [how it is built](../game/README.md#play-phase4a-village).
+  - The forge could be cut out of the existing painting, so no new image was needed. It is the object `Scenery/Forge` at 0.67 of its painted size, with its smoke and fire light.
+  - `StreetBackdrop.png` is gone. It and the first scene are in the ignored `scratch/art-demo/village-street/previous-single-backdrop/`.
+- **New files**
+  - Runtime: `RoomExit`, `RoomEntry`, `RoomTravel` and `Presentation/Bystander`.
+  - Editor and tests: `VillageStreet.cs`, `VillageTests`, `VillageAssetTests`, `VillageCaptureTests` and `VillageRig`.
+  - Art: `Assets/_Project/Village/`, [build_village_backdrop.py](../tools/pipeline/build_village_backdrop.py) and the [prompt set](../art/concepts/border-village/street-backdrop-requests.md). The user's four Gemini images are in the ignored `scratch/art-demo/village-street/`.
+- **Changed files**
+  - `ForestHeroine.unity` gained only the `Village passage` object.
+  - `PlayerMotor` (walking out), `HunterPoser` (poses that walk), `AstraGrounding` (the contact shadow follows it), `SessionControls` (retry and room switch wait for a fade), `GameStartup`, `CombatRoom` and `FramePacingProbe` (`-benchmark-village`).
+- **Assumption** — The user wrote "left gate" once, but the listed order puts it at the right end. It is at the right end, which joins the left end of the forest road.
+- **Verification**
+  - Edit Mode, 116 of 116 (`game/Logs/LayersEdit.xml`). Play Mode, 82 of 82 in one run (`LayersPlay.xml`). The 18 explicit captures are skipped there. The two village ones ran separately, with the village tests, on the final art (`LayersFinal.xml`).
+  - The village tests cover travel both ways with the key held, no bounce, retry at the entry, a jump, dodge or strike into the gate, a missing destination, and retry, room switch or pause during the fade. They also check that every layer fills its part of the picture at both ends and in jumps, at 16:10, 16:9 and 21:9, and that farther layers move slower.
+  - Player, RTX 4060 Laptop, Direct3D 12, 1080p window, 20 s near the tavern: 60.0 FPS, p95 16.75 ms, max 17.78 ms, no frame over 20 ms (`LayersBenchVillage.txt`). The stall of about 2 s at startup is the known one. The forest did not change in this round. On 2026-12-23 it ran at 60.0 FPS, max 17.06 ms.
+  - The benchmark player never reaches the gate. The gate itself was tested in the editor only. Both rooms load by name in this build, which is what the gate does.
+  - Settings re-serialized by batch runs were restored.
+- **For the next test author** — In a Play Mode run, the test runner's own scene is in the build list. A test that switches rooms into it and stays for three frames starts a second run and loses all results. See `RetryKeepsTheEntryAndSwitchingRoomsForgetsIt`.
+- **Known limits**
+  - The layers take about 100 MB of graphics memory, because Unity does not compress pictures of these sizes with mipmaps.
+  - Nothing in the painting moves by itself: no smoke, flames, leaves or clouds. The smoke is a separate picture, ready for that.
+  - Fence posts at the field road lean as they near the edges of the screen, by up to about 14 degrees. The sky between the leaves of the big tree is part of the tree and does not move against it.
+  - The render pipeline's template profile adds neutral tone mapping, so the brightest sky is about 15% dimmer than in the painting. It was the same in the first round. `VillageVolume` could override it.
+  - The doors do not open. Health is not carried between rooms. ForestAstra, ForestEncounter and the older builds do not lead to the village.
+- **Untested** — The user's playtest, the gate in the built player and the length of its load, a physical gamepad, native fullscreen. The street front is slightly enlarged at 1600 rows, by about a fifth.
+- **Next check** — The user walks the street and judges the parallax and the size of the forge. Then the postponed work: moving fire and smoke, doors, villagers.
+
 ## Heroine moves and the first hit feel (ready for user playtest)
 
-**Build: `game/Builds/Phase3E-Stage/AIGC.exe`** (rebuilt on 2026-12-23). Claude Code was the Unity integrator and releases ownership here. This work is not committed.
+**Build: `game/Builds/Phase3E-Stage/AIGC.exe`** (rebuilt on 2026-12-23). Claude Code was the Unity integrator and releases ownership here. Committed.
 
 - **What changed** — After trying the mantle, the user asked for seven things. How each works and where to tune it is in the game README under [heroine moves](../game/README.md#heroine-moves) and [hit stop](../game/README.md#hit-stop). See [all of them in the game](character-quality-study/motion-in-game.png).
   - Mantle and costume are the same on both sides below the collar. "Symmetric body" was read as the costume. Her head keeps the user's own repaint.
@@ -60,6 +94,8 @@ Documentation only, by Claude Code on 2026-12-23. The three open issues it found
 Heroine polish is on hold. Keep the current character and the accepted forest lighting as the baseline. The [village gallery](../art/concepts/border-village/README.md) proposes a walk from the fields past the cottage, church, tavern and forge to the forest gate. The gallery includes the overview and six street views. See the [asset manifest](asset-manifest.md) for provenance.
 
 All seven PNGs were reviewed at 1672 × 941. No Unity changes or playtest in this pass. The figures vary in scale and the painted exits curve into depth. First check the tavern-to-gate stretch at the current gameplay camera size, keeping the path horizontal and the player readable against the forge. Check the return from the forest before expanding the street.
+
+The first playable street is [above](#village-street-and-the-way-to-the-forest-ready-for-user-playtest).
 
 ## Phase 3E heroine sculpt polish — clean stop, normal map, swinging ponytail and capelet, repainted head
 

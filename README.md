@@ -2,13 +2,15 @@
 
 An original side-scrolling action game for Windows. The player explores connected rooms, defeats a boss, earns a movement ability and returns to reach a place they saw earlier. Characters and environments are 3D. Movement and combat stay on a 2D plane.
 
+**[Phase4A-Village playtest](game/README.md#play-phase4a-village)** — Run `game/Builds/Phase4A-Village/AIGC.exe` for the newest build. It starts in the village, a dusk street from the tavern to the gate. The gate leads to the forest room of Phase3E-Stage and back.
+
 **[Phase3D-Heroine playtest](game/README.md#play-phase3d-heroine)** — Run `game/Builds/Phase3D-Heroine/AIGC.exe` to play the UV-textured female protagonist (after Plate C) directly in the Astra forest with custom mantle/ponytail physics and court-fencing lunge.
 
 **[Phase3C-Astra playtest](game/README.md#play-phase3c-astra)** — Run `game/Builds/Phase3C-Astra/AIGC.exe` for the alternate forest with the Neon backdrop, new scenery and painted character shading. The standard Windows build still opens ForestEncounter.
 
 **Current state** — The Windows build starts in [ForestEncounter](game/Assets/_Project/Scenes/ForestEncounter.unity), the Phase 3A blockout of the selected Neon V1 art direction. A hunter faces a cleaver goblin and a ledge archer on a misty forest road. Follow the [forest steps](game/README.md#play-forestencounter). Tab cycles to [CombatRoom](game/Assets/_Project/Scenes/CombatRoom.unity), the Unity 6.7 LTS combat graybox. There, practise a three-hit chain and a dodge, then fight a pursuer and a sentry separately and together. See the [controls and combat route](game/README.md#play-combatroom). [FirstRoom](game/Assets/_Project/Scenes/FirstRoom.unity) keeps the traversal route with five platforms and a return trip. The [flight experiment](experiments/flight/flight.html) is a separate browser prototype.
 
-**[Phase3E-Stage playtest](game/README.md#play-phase3e-stage)** — Run `game/Builds/Phase3E-Stage/AIGC.exe` for the newest forest room. The heroine starts in the drawn [Illustrated (AI)](game/README.md#illustrated-look) look with a long mantle and a high ponytail, and both [goblins](game/README.md#illustrated-goblins) match it. It has a first version of the [hit feel](game/README.md#hit-stop) and new [run, stop and dodge moves](game/README.md#heroine-moves). **Esc > Hunter** switches to her two earlier looks.
+**[Phase3E-Stage playtest](game/README.md#play-phase3e-stage)** — Run `game/Builds/Phase3E-Stage/AIGC.exe` to start directly in the newest forest room. The heroine starts in the drawn [Illustrated (AI)](game/README.md#illustrated-look) look with a long mantle and a high ponytail, and both [goblins](game/README.md#illustrated-goblins) match it. It has a first version of the [hit feel](game/README.md#hit-stop) and new [run, stop and dodge moves](game/README.md#heroine-moves). **Esc > Hunter** switches to her two earlier looks.
 
 ## Known issues
 

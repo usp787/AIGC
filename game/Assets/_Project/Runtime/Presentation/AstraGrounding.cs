@@ -10,6 +10,7 @@ namespace AIGC
         public float Height;
         static readonly int[] Feet = { Shader.PropertyToID("_Foot0"), Shader.PropertyToID("_Foot1"), Shader.PropertyToID("_Foot2") };
         readonly Collider2D[] shapes = new Collider2D[3];
+        readonly PlayerMotor[] motors = new PlayerMotor[3];
         MaterialPropertyBlock block;
         MeshRenderer surface;
 
@@ -18,7 +19,11 @@ namespace AIGC
             surface = GetComponent<MeshRenderer>();
             block = new MaterialPropertyBlock();
             for (int i=0; i<Feet.Length && i<Bodies.Length; i++)
-                if (Bodies[i]) shapes[i] = Bodies[i].GetComponentInChildren<Collider2D>();
+            {
+                if (!Bodies[i]) continue;
+                shapes[i] = Bodies[i].GetComponentInChildren<Collider2D>();
+                motors[i] = Bodies[i].GetComponent<PlayerMotor>();
+            }
         }
 
         void LateUpdate()
@@ -30,7 +35,9 @@ namespace AIGC
                 {
                     Bounds bounds = shapes[i].bounds;
                     float lift = bounds.min.y - Height;
-                    foot = new Vector4(bounds.center.x, 0, Mathf.Clamp01(1 - Mathf.Abs(lift)*1.32f), 0);
+                    // On the way out of a room only the visual walks on, possibly into the picture.
+                    Vector3 at = motors[i] && motors[i].Leaving ? motors[i].Visual.position : new Vector3(bounds.center.x,0,0);
+                    foot = new Vector4(at.x, at.z, Mathf.Clamp01(1 - Mathf.Abs(lift)*1.32f), 0);
                 }
                 block.SetVector(Feet[i],foot);
             }

@@ -76,10 +76,13 @@ namespace AIGC
 
         /// <summary>
         /// Frame-pacing scenario: opens every gate, places the player in the last arena and keeps the player and
-        /// its enemies alive so combat continues for the whole measurement.
+        /// its enemies alive so combat continues for the whole measurement. A room without encounters starts as it is.
         /// </summary>
         public void BeginBenchmark()
         {
+            Player.Health.Immortal = true;
+            if (Encounters.Length == 0)
+                return;
             foreach (var encounter in Encounters)
             {
                 foreach (var barrier in encounter.OpenOnClear)
@@ -88,7 +91,6 @@ namespace AIGC
             var last = Encounters[Encounters.Length - 1];
             foreach (var enemy in last.Enemies)
                 enemy.Immortal = true;
-            Player.Health.Immortal = true;
             var bounds = last.GetComponent<Collider2D>().bounds;
             Player.Motor.Warp(new Vector2(bounds.min.x + 2f, Player.transform.position.y));
             last.Engage(Player.transform);

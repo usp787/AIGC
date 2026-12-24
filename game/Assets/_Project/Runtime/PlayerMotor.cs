@@ -18,6 +18,8 @@ namespace AIGC
         [Tooltip("Horizontal deceleration while input is locked, e.g. during hit stun or defeat.")]
         [SerializeField, Min(0)] private float lockedDeceleration = 12f;
 
+        private const float ExitSpeed = 5f, ExitTurn = 0.16f;
+
         private Rigidbody2D body;
         private CapsuleCollider2D capsule;
         private ContactFilter2D groundFilter;
@@ -31,6 +33,8 @@ namespace AIGC
         private bool dashing;
         private bool held;
         private Vector2 heldVelocity;
+        private Vector3 way;
+        private float leaving = -1f;
 
         public bool Grounded { get; private set; }
         /// <summary>Horizontal move input sampled this frame, from -1 to 1.</summary>
@@ -43,6 +47,10 @@ namespace AIGC
         public bool FacingLocked { get; set; }
         public bool Dashing => dashing;
         public float RunSpeed => speed;
+        /// <summary>True while the player walks out of the room. Only loading another room ends it.</summary>
+        public bool Leaving => leaving >= 0f;
+        /// <summary>The speed to pose. It differs from the body's while the player walks out of the room.</summary>
+        public Vector2 ShownVelocity => Leaving ? new Vector2(ExitSpeed * Facing, 0f) : body.linearVelocity;
 
         private void Awake()
         {
@@ -60,12 +68,19 @@ namespace AIGC
             horizontal = move.ReadValue<Vector2>().x;
             if (jump.WasPressedThisFrame())
                 window.Press(bufferSeconds);
+            if (Leaving)
+                WalkOut();
         }
 
         private void FixedUpdate()
         {
             if (held)
                 return;
+            if (Leaving)
+            {
+                body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
+                return;
+            }
             var velocity = body.linearVelocity;
             // Ignore the previous contact on the first frame of ascent.
             Grounded = velocity.y <= 0.01f && capsule.IsTouching(groundFilter);
@@ -163,6 +178,31 @@ namespace AIGC
             // Cinemachine reads the render transform before the next physics step.
             transform.position = target;
             CinemachineCore.OnTargetObjectWarped(transform, delta);
+        }
+
+        /// <summary>
+        /// Hands the player over to a room exit. The body stops, and only the visual walks on in the given direction,
+        /// which may lead into the picture.
+        /// </summary>
+        public void Leave(Vector3 direction)
+        {
+            if (Leaving)
+                return;
+            Hold(false);
+            StopDash();
+            way = direction.normalized;
+            if (Mathf.Abs(way.x) > 0.5f)
+                Face(way.x < 0f ? -1 : 1);
+            leaving = 0f;
+        }
+
+        private void WalkOut()
+        {
+            leaving += Time.deltaTime;
+            var from = Quaternion.Euler(0f, Facing < 0 ? 180f : 0f, 0f);
+            var to = Quaternion.Euler(0f, -Mathf.Atan2(way.z, way.x) * Mathf.Rad2Deg, 0f);
+            Visual.localRotation = Quaternion.Slerp(from, to, leaving / ExitTurn);
+            Visual.localPosition += way * (ExitSpeed * Time.deltaTime);
         }
 
         private void StopDash()

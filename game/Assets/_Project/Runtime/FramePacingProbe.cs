@@ -20,7 +20,8 @@ namespace AIGC
     /// Frame-time diagnostics. F3 toggles an overlay of recent frames. With -benchmark on the command line the
     /// player runs the combat benchmark: it loads CombatRoom whatever the startup scene is, drives a virtual gamepad
     /// in the last arena, records unscaled frame times after a warm-up, writes a report and quits. Optional:
-    /// -benchmark-warmup, -benchmark-seconds and -benchmark-out. Use -benchmark-forest for ForestAstra.
+    /// -benchmark-warmup, -benchmark-seconds and -benchmark-out. Use -benchmark-forest for ForestAstra
+    /// or -benchmark-village for VillageStreet, which has no enemies.
     /// -benchmark-uncapped lifts the 60 FPS cap for the run, so frame times show the cost of a change, not the cap.
     /// The report also lists every frame over 25 ms in the whole run with the gameplay events around it.
     /// -benchmark-trace followed by a file path saves every pipeline state the run draws with, as a collection for
@@ -74,6 +75,7 @@ namespace AIGC
                 {
                     case "-benchmark": benchmark = true; break;
                     case "-benchmark-forest": benchmark = true; benchmarkForest = true; benchmarkScene = "ForestAstra"; break;
+                    case "-benchmark-village": benchmark = true; benchmarkScene = "VillageStreet"; break;
                     case "-benchmark-uncapped": uncapped = true; break;
                     case "-benchmark-warmup": warmup = ParseSeconds(args, ++i, warmup); break;
                     case "-benchmark-seconds": duration = ParseSeconds(args, ++i, duration); break;
