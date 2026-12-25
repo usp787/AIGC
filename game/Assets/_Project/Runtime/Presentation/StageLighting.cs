@@ -5,15 +5,24 @@ using UnityEngine.Rendering.Universal;
 namespace AIGC
 {
     /// <summary>
-    /// Presentation-only lighting pass for a forest stage, after the HD-2D lighting of Octopath Traveler: brighter pools
-    /// of moonlight that throw the fighters' shadows in a dimmer night, visible shafts with dust, a warm campfire, a
-    /// strike light and a post-processing volume. The pass can be compared with the original lights in the same room, from the pause menu
-    /// or with <c>-stage-lighting off</c> on the command line. The choice lasts for the session, so a retry keeps it.
-    /// Gameplay never reads this component.
+    /// Presentation-only lighting pass for a stage, after the HD-2D lighting of Octopath Traveler. In the forest: brighter
+    /// pools of moonlight that throw the fighters' shadows in a dimmer night, visible shafts with dust, a warm campfire, a
+    /// strike light and a post-processing volume. In the village: a low sun behind the houses, painted walls that take the
+    /// light of the lamps, and a volume. The pass can be compared with the original lights in the same room, from the pause
+    /// menu or with <c>-stage-lighting off</c> on the command line. The choice lasts for the session, so a retry and the way
+    /// into the other room keep it. Gameplay never reads this component.
     /// </summary>
     public sealed class StageLighting : MonoBehaviour
     {
         public const string Argument = "-stage-lighting";
+
+        /// <summary>A renderer that shows another material while the pass is on.</summary>
+        [Serializable]
+        public struct Repaint
+        {
+            public Renderer Renderer;
+            public Material Material;
+        }
 
         [Tooltip("Objects that exist only in the pass: shafts, particles, the campfire, the strike light and the volume.")]
         public GameObject[] Added = Array.Empty<GameObject>();
@@ -22,15 +31,23 @@ namespace AIGC
         [Tooltip("Shadow atlas tier for the shadowed lights: 0 low, 1 medium, 2 high. Smaller slices keep every " +
                  "shadowed light of the pass in the atlas at once.")]
         [Range(0, 2)] public int ShadowTier = 1;
-        [Tooltip("Brightness of the shadowed lights while the pass is on, relative to the authored value.")]
+        [Tooltip("Brightness of the shadowed lights while the pass is on, relative to the authored value. 1 leaves it to " +
+                 "whoever drives the light, such as a door or a flicker.")]
         [Min(0)] public float ShadowedGain = 1.3f;
         [Tooltip("Authored lights that dim while the pass is on, so the pools stand out from the night.")]
         public Light[] Dimmed = Array.Empty<Light>();
         [Range(0, 1)] public float DimmedGain = 0.85f;
+        [Tooltip("Authored renderers with another material while the pass is on.")]
+        public Repaint[] Repainted = Array.Empty<Repaint>();
+        [Tooltip("The pass brings its own ambient light.")]
+        public bool ReplacesAmbient;
+        public Color AmbientSky = Color.grey, AmbientEquator = Color.grey, AmbientGround = Color.grey;
 
         private static bool? preferred;
         private LightShadows[] original = Array.Empty<LightShadows>();
         private float[] shadowedIntensity = Array.Empty<float>(), dimmedIntensity = Array.Empty<float>();
+        private Material[] painted = Array.Empty<Material>();
+        private Color ambientSky, ambientEquator, ambientGround;
 
         public static StageLighting Instance { get; private set; }
         public bool On { get; private set; }
@@ -69,6 +86,10 @@ namespace AIGC
             dimmedIntensity = new float[Dimmed.Length];
             for (int i = 0; i < Dimmed.Length; i++)
                 dimmedIntensity[i] = Dimmed[i] != null ? Dimmed[i].intensity : 0f;
+            painted = Array.ConvertAll(Repainted, r => r.Renderer != null ? r.Renderer.sharedMaterial : null);
+            ambientSky = RenderSettings.ambientSkyColor;
+            ambientEquator = RenderSettings.ambientEquatorColor;
+            ambientGround = RenderSettings.ambientGroundColor;
             Apply(Preferred);
         }
 
@@ -98,12 +119,24 @@ namespace AIGC
                 if (Shadowed[i] == null)
                     continue;
                 Shadowed[i].shadows = on ? LightShadows.Soft : original[i];
-                Shadowed[i].intensity = shadowedIntensity[i] * (on ? ShadowedGain : 1f);
+                if (ShadowedGain != 1f)
+                    Shadowed[i].intensity = shadowedIntensity[i] * (on ? ShadowedGain : 1f);
             }
             for (int i = 0; i < Dimmed.Length; i++)
             {
                 if (Dimmed[i] != null)
                     Dimmed[i].intensity = dimmedIntensity[i] * (on ? DimmedGain : 1f);
+            }
+            for (int i = 0; i < Repainted.Length; i++)
+            {
+                if (Repainted[i].Renderer != null)
+                    Repainted[i].Renderer.sharedMaterial = on ? Repainted[i].Material : painted[i];
+            }
+            if (ReplacesAmbient)
+            {
+                RenderSettings.ambientSkyColor = on ? AmbientSky : ambientSky;
+                RenderSettings.ambientEquatorColor = on ? AmbientEquator : ambientEquator;
+                RenderSettings.ambientGroundColor = on ? AmbientGround : ambientGround;
             }
         }
     }

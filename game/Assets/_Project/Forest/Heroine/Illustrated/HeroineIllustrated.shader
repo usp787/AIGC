@@ -50,6 +50,10 @@ Shader "AIGC/Heroine Illustrated"
             half _TintReplaces;
         CBUFFER_END
 
+        // Set for the whole room by SunlitTone. Zero, as in a room without it, changes nothing.
+        half4 _StageTone;   // Change of her own light, 0.2 is a fifth brighter.
+        half4 _StageRim;    // Added to the rim light.
+
         struct Pixel
         {
             float4 clipPos : SV_POSITION;
@@ -130,7 +134,7 @@ Shader "AIGC/Heroine Illustrated"
                 shade = lerp(shade, _BaseColor.rgb * 0.62h, replace);
 
                 half key = smoothstep(_KeyEdge, _KeyEdge + _KeySoftness, dot(n, HeroDirection(_KeyDirection)));
-                half3 colour = lerp(shade, lit, key);
+                half3 colour = lerp(shade, lit, key) * (1.0h + _StageTone.rgb);
                 colour += lit * RoomLight(p, n) * _RoomLight;
 
                 half edge = smoothstep(_RimStart, _RimStart + 0.25h, 1.0h - saturate(dot(n, view)));
@@ -138,7 +142,7 @@ Shader "AIGC/Heroine Illustrated"
                 // Partly in the surface's own colour, so her hair catches a warm edge and not a grey one. None on a warning:
                 // the flat side of a raised blade counts as an edge, and a cool rim turns its orange white. None on the mantle
                 // either, by the alpha of its paint: hanging cloth is nearly flat, so a whole fold would light up at once.
-                colour += _RimColor.rgb * saturate(0.5h + 2.0h * lit) * (edge * behind * paint.a * (1.0h - replace));
+                colour += (_RimColor.rgb + _StageRim.rgb) * saturate(0.5h + 2.0h * lit) * (edge * behind * paint.a * (1.0h - replace));
 
                 colour = lerp(colour, half3(1.15h, 1.15h, 1.15h), IsFlash(_BaseColor.rgb) * 0.78h);
                 return half4(MixFog(colour, p.fog), 1);

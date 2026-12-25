@@ -2,7 +2,7 @@
 
 ## Village street and the way to the forest (ready for user playtest)
 
-**Build: `game/Builds/Phase4A-Village/AIGC.exe`** (rebuilt on 2026-12-24). Claude Code was the Unity integrator and releases ownership here. The first two rounds are committed, the third is not.
+**Build: `game/Builds/Phase4A-Village/AIGC.exe`** (rebuilt on 2026-12-24). Claude Code was the Unity integrator and releases ownership here. The first three rounds are committed, the lighting is not.
 
 - **What the user asked for** — One long dusk street as the village hub: tavern, road to the fields, blacksmith, church and gate, from left to right. The first try is one painted backdrop and a 3D ground. If that looks wrong, the important buildings get their own images in a later round. Villagers may be missing or be the earlier hunters.
 - **What changed** — The new room [VillageStreet](../game/README.md#play-phase4a-village), a two-way passage between it and ForestHeroine, and a general [exit and entry system](../game/README.md#play-phase4a-village) for rooms.
@@ -15,6 +15,11 @@
   - B was already the dodge. It interacts while a label shows and dodges everywhere else. K always dodges. No enemy reaches the forest exit, because the first goblin turns back at x 10.5.
   - The doors are painted open, so the closed leaves are built from the painted planks. There are no interiors behind them.
   - The forge flames were cut out of the forge picture. Flames and smoke move in a shader. Sparks, lantern halos and flicker are new.
+- **Fourth round, lighting, 2026-12-24** — The user asked for a first version of the village lighting, after the Octopath research and the forest pass. See [how it works and how to tune it](../game/README.md#village-lighting).
+  - The paintings now take light: cool shade on the fronts, shining windows, and lamps that pick out the brushwork. A low sun behind the houses throws their outlines onto the street, and the lamps cast the characters' shadows.
+  - **Esc > Lighting** or `-stage-lighting off` shows the earlier look. The choice is shared with the forest.
+  - New: `Editor/VillageStage.cs`, `Presentation/SunlitTone.cs`, `Village/Stage/`, [build_village_relief.py](../tools/pipeline/build_village_relief.py) and `VillageStageAssetTests`.
+  - Changed: `StageLighting` (other materials and ambient light while the pass is on), `HeroineIllustrated.shader` (two global values, zero in the forest), `VillageStreet.cs` (three helpers opened to the installer), and one new group in `VillageStreet.unity`. No authored object in the scene changed, apart from the child list of `Scenery`.
 - **New files**
   - Runtime: `RoomExit`, `RoomEntry`, `RoomTravel` and `Presentation/Bystander`. Third round: `Interactable`, `Interaction`, `InteractionPrompt`, `Presentation/SwingDoor` and `Village/Shaders/PaintedFlow.shader`.
   - Editor and tests: `VillageStreet.cs`, `VillageTests`, `VillageAssetTests`, `VillageCaptureTests` and `VillageRig`.
@@ -24,7 +29,14 @@
   - `PlayerMotor` (walking out), `HunterPoser` (poses that walk), `AstraGrounding` (the contact shadow follows it), `SessionControls` (retry and room switch wait for a fade), `GameStartup`, `CombatRoom` and `FramePacingProbe` (`-benchmark-village`).
   - Third round: the `Interact` action (it was E with a hold, and unused), `PlayerCombat` (a used B press is no dodge), `CombatHud`, `FireFlicker` (pictures that flicker with the light), `RoomExit`, and `Village passage` in `ForestHeroine.unity` again. The campfire there also saved the new empty `Glow` list.
 - **Assumption** — The user wrote "left gate" once, but the listed order puts it at the right end. It is at the right end, which joins the left end of the forest road.
-- **Verification**
+- **Verification of the lighting**
+  - Edit Mode, 125 of 125 (`game/Logs/StageVillageEdit.xml`). Play Mode, 87 of 87, with the 21 explicit captures skipped (`StageVillagePlay.xml`). The new capture ran separately (`StageVillageCap5.xml`). The other village and forest captures were not repeated.
+  - A second install wrote identical assets, and the scene differed only in the IDs of the group.
+  - Compare the views in `game/Recordings/Phase4A-Village/42_compare_west.png` and `42_compare_east.png`, original on the left.
+  - Player, RTX 4060 Laptop, Direct3D 12, 1080p window, near the tavern: 60.0 FPS, p95 16.76 ms, max 17.52 ms (`StageVillageBench.txt`). Uncapped, a frame takes 2.6 ms with the pass and 1.7 ms without, in two alternating pairs of runs (`StageVillageUncapped-*.txt`). The forest in the same build: 60.0 FPS, max 17.39 ms (`StageVillageForest.txt`).
+  - Cold start from a fresh folder: no frame over 25 ms after the first 3.2 s, and one of 20.1 ms (`StageVillageCold.txt`). The village has no [pipeline warmup](../game/README.md#pipeline-warmup) trace. Its first frames showed the whole picture. In the editor, the very first capture after the shaders were new had a black background once.
+  - Settings re-serialized by batch runs were restored.
+- **Verification of the earlier rounds**
   - Edit Mode, 118 of 118 (`game/Logs/InteractEdit.xml`). Play Mode, 86 of 86 in one run (`InteractPlay.xml`). The 20 explicit captures are skipped there. The four village ones ran separately on the final scene (`InteractCaptures.xml`).
   - The village tests cover the key at the gate and at the way back, no leaving without it, no bounce with a direction held, retry at the entry, a key press during a strike, dodge, jump or pause, a missing destination, and retry, room switch or pause during the fade. They cover both doors with their light and label, B as interact and as dodge with a simulated gamepad, B closing the pause menu beside a door, and the flicker of the forge.
   - They also check that every layer fills its part of the picture at both ends and in jumps, at 16:10, 16:9 and 21:9, and that farther layers move slower.
@@ -37,9 +49,11 @@
   - Leaves, clouds and the windmill do not move.
   - Fence posts at the field road lean as they near the edges of the screen, by up to about 14 degrees. The sky between the leaves of the big tree is part of the tree and does not move against it.
   - The render pipeline's template profile adds neutral tone mapping, so the brightest sky is about 15% dimmer than in the painting. It was the same in the first round. `VillageVolume` could override it.
+  - The villagers and the older two looks of the heroine do not follow the sun and shade as the illustrated look does. Lamps and shadows reach them all.
+  - The houses are pictures, so their shadow on the street is the outline of the painting. It has no depth under eaves or awning.
   - The doors open, but she cannot go in, and a door is closed again after the room is loaded anew. Health is not carried between rooms. ForestAstra, ForestEncounter and the older builds do not lead to the village.
-- **Untested** — The user's playtest, the gate and the doors in the built player, the length of the load, the frame rate at the forge, a physical gamepad, native fullscreen. The street front is slightly enlarged at 1600 rows, by about a fifth.
-- **Next check** — The user tries F and B at both doors and the gate, and judges the strength of the smoke and flames. Open choices: interiors for tavern and church, and real villagers.
+- **Untested** — The user's playtest, the gate and the doors in the built player, the length of the load, the frame rate at the forge, church and gate, a physical gamepad, native fullscreen. The lighting was seen in the built player at the tavern only, and at the other places in the editor. The street front is slightly enlarged at 1600 rows, by about a fifth.
+- **Next check** — The user walks the street with the lighting on and off and judges three things: how dark the fronts are, how strong the sun and its shafts are, and whether the heroine stands out enough in the shade. Then F and B at both doors and the gate, and the strength of the smoke and flames. Open choices: a warmup trace for the village, interiors for tavern and church, and real villagers.
 
 ## Heroine moves and the first hit feel (ready for user playtest)
 

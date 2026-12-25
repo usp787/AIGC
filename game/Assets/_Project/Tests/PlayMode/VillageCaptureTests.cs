@@ -148,6 +148,34 @@ namespace AIGC.Tests
             }
         }
 
+        /// <summary>Every view with the original lights and with the stage lighting pass, for a comparison side by side.</summary>
+        [UnityTest]
+        public IEnumerator Capture5StageLighting()
+        {
+            var stage = StageLighting.Instance;
+            Assert.IsNotNull(stage, "Run VillageStage.InstallLighting");
+            rig.Camera.aspect = 16f / 9f;
+            foreach (var (name, x, facing) in new[] { ("spawn", 4.2f, 1), ("tavern", 13f, 1), ("tavern_side", 21f, 1), ("field_road", 30f, 1),
+                ("forge", 43.5f, 1), ("past_the_forge", 52f, 1), ("church", 62f, 1), ("gate", 72.4f, -1) })
+            {
+                yield return rig.StandAt(x, facing, 0.9f);
+                foreach (bool on in new[] { false, true })
+                {
+                    stage.Apply(on);
+                    yield return null;
+                    yield return null;
+                    Save($"40_{name}_{(on ? "stage" : "original")}");
+                }
+            }
+            foreach (var (name, x) in new[] { ("tavern", 12.8f), ("church", 64.9f) })
+            {
+                yield return rig.StandAt(x, 1, 0.9f);
+                yield return rig.Tap(Key.F);
+                yield return new WaitForSeconds(0.9f);
+                Save($"41_{name}_open_stage");
+            }
+        }
+
         [UnityTest]
         public IEnumerator Capture4Fire()
         {

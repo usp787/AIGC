@@ -83,9 +83,10 @@ Run `Builds/Phase4A-Village/AIGC.exe` on Windows, keeping its data folder and DL
 - **Gate to the forest** — Press the key in the gate arch. The heroine walks into the picture, the screen fades and she arrives at the left end of [ForestHeroine](#play-phase3e-stage).
 - **Back to the village** — Press the key at the left end of the forest road.
 - **Retry** — R starts the current room again at the entry she last came in by. Tab switches rooms and starts at the next room's own spawn. Health and enemies are not carried between rooms.
+- **Lighting** — A low sun behind the houses, warm windows and lanterns, and cool shade on the fronts. **Esc > Lighting** switches between this [lighting pass](#village-lighting) and the plain paintings and keeps the menu open.
 - **Placeholders** — the traveller at the notice board and the gate watch are the two Phase 3B hunters without their sabers.
 
-**How it is built** — The three source paintings are joined and cut into [layers](Assets/_Project/Village) by [build_village_backdrop.py](../tools/pipeline/build_village_backdrop.py). The street front stands at the kerb, 4 units behind the lane, with a 3D cobbled street in front of it. The layers are unlit. Point lights at the painted lamps, doors and forge light only the street and the characters. The camera is the forest camera, 3.5 units further back and at an almost fixed height. The picture stays filled up to a 21:9 screen.
+**How it is built** — The three source paintings are joined and cut into [layers](Assets/_Project/Village) by [build_village_backdrop.py](../tools/pipeline/build_village_backdrop.py). The street front stands at the kerb, 4 units behind the lane, with a 3D cobbled street in front of it. The layers themselves are unlit, and point lights at the painted lamps, doors and forge light the street and the characters. The [lighting pass](#village-lighting) goes on top. The camera is the forest camera, 3.5 units further back and at an almost fixed height. The picture stays filled up to a 21:9 screen.
 
 - **Parallax** — Fields, hills and sky stand at real depths behind the street front, so the camera makes the parallax and no script is involved. On the screen the hills move at 0.55 and the sky at 0.32 of the street's speed. The fields go from 1 at the wall to 0.94 at their far edge. All layers line up as painted when the camera is at the field road. Set the speeds in [VillageStreet.cs](Assets/_Project/Editor/VillageStreet.cs) and rebuild. Slower fields lean their fence posts more.
 - **Forge** — `Scenery/Forge` is an object of its own with its picture, smoke, flames, sparks and fire light. Its pivot is at its foot, so move or scale it in the scene. It stands at 0.67 of its painted size, which puts the eaves at about 2.5 m and the anvil at 0.95 m beside a heroine of 1.7 m. The wall, hedge, fields and hills go on behind it.
@@ -102,9 +103,30 @@ uv run tools/pipeline/build_village_backdrop.py
 
 **Rooms and exits** — A [RoomExit](Assets/_Project/Runtime/RoomExit.cs) is such a thing. It names a scene and a [RoomEntry](Assets/_Project/Runtime/RoomEntry.cs) in it. [RoomTravel](Assets/_Project/Runtime/RoomTravel.cs) fades, loads and places the player. An exit shows no label and does nothing if the other scene is not in the build, so the older forest builds keep a closed left end. In the editor, Play works from either room without changing the build list.
 
-**Edit the saved scene directly.** **Tools > AIGC > Village > Rebuild village scene** (`-executeMethod AIGC.Editor.VillageStreet.Rebuild`) replaces VillageStreet and every edit made in it. `ConnectForest` replaces only the `Village passage` object of ForestHeroine. **Build Windows player** in the same menu builds this edition and leaves the shared build list as it is.
+**Edit the saved scene directly.** **Tools > AIGC > Village > Rebuild village scene** (`-executeMethod AIGC.Editor.VillageStreet.Rebuild`) replaces VillageStreet and every edit made in it, and leaves it without the lighting pass, so install that again afterwards. `ConnectForest` replaces only the `Village passage` object of ForestHeroine. **Build Windows player** in the same menu builds this edition and leaves the shared build list as it is.
 
 `-testFilter AIGC.Tests.VillageCaptureTests` writes views of the street to `Recordings/Phase4A-Village/`. To measure frame pacing, use the [benchmark command](#frame-rate) with `-benchmark-village`. The benchmark player runs back and forth near the tavern, so it covers neither the other buildings nor the gate.
+
+### Village lighting
+
+An [Octopath-style pass](../docs/rendering-study.md#octopath-traveler--scale-light-and-pixel-animation), built like the one in the [forest](#play-phase3e-stage). The houses are flat paintings, so the pass first makes the paintings take light, then lights them.
+
+- **Painted fronts** — [PaintedLit.shader](Assets/_Project/Village/Stage/PaintedLit.shader) puts them in cool evening shade. Lamps pick out the brushwork through a relief map, panes and lanterns shine by themselves, and roofs get a rim of sunset toward the painted sun.
+- **Low sun** — It stands behind the houses and throws their painted outlines onto the street. The gaps at the field road and between forge and church stay bright. The heroine turns warmer in the sun and cooler in the shade ([SunlitTone](Assets/_Project/Runtime/Presentation/SunlitTone.cs)).
+- **Lamps** — The lamps at the doors, windows, forge and gate now cast the characters' shadows. New spots carry the light of the tavern windows, the rose window and the gate lanterns onto the lane. Doors and flicker still drive their lamps.
+- **Air** — Sun shafts and dust in the gaps, a glow around the sun, haze over the fields, and a [stage volume](Assets/_Project/Village/Stage/StageVolume.asset) with bloom, split toning, a vignette and blur on the hills and sky only.
+
+**Compare** with **Esc > Lighting**, or launch with `-stage-lighting off`. The choice is shared with the forest and lasts until the game quits.
+
+**Tools > AIGC > Village > Install stage lighting** (`-executeMethod AIGC.Editor.VillageStage.InstallLighting`) replaces only the `Scenery/Stage lighting` group of VillageStreet and the assets in [Village/Stage](Assets/_Project/Village/Stage), except for the shaders and relief maps. A second run rewrites identical assets and gives the group new IDs. To keep a change, make it in [VillageStage.cs](Assets/_Project/Editor/VillageStage.cs), because the installer overwrites edits to the group, its materials and the volume. The values to start with are `SunAngle`, `Sunset` (sun strength), `InShade` (how dark the fronts are) and `Lanterns`. Run it again after moving the forge or a lamp, because the outlines and the heroine's sun are computed from the pictures.
+
+The relief maps come from the painted layers. After cutting the layers again, run this from the repository root, then the installer:
+
+```powershell
+uv run tools/pipeline/build_village_relief.py
+```
+
+`-testFilter AIGC.Tests.VillageCaptureTests.Capture5StageLighting` writes each view without and with the pass, as `40_*_original.png` and `40_*_stage.png`.
 
 ## Play Phase3E-Stage
 

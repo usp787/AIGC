@@ -387,6 +387,66 @@ namespace AIGC.Tests
             }
         }
 
+        /// <summary>The pause menu switches the whole pass, an open door keeps its light, and nothing of it reaches the forest.</summary>
+        [UnityTest]
+        public IEnumerator StageLightingSwitchesWithoutDisturbingTheDoorsAndStaysInTheVillage()
+        {
+            bool preferred = StageLighting.Preferred;
+            try
+            {
+                StageLighting.Preferred = true;
+                StageLighting.Instance.Apply(true);
+                var stage = StageLighting.Instance;
+                var sun = stage.Dimmed.Single();
+                Color ambient = RenderSettings.ambientSkyColor;
+                Assert.AreEqual(0f, sun.intensity);
+                Assert.IsTrue(stage.Repainted.All(r => r.Renderer.sharedMaterial == r.Material));
+                Assert.IsTrue(stage.Shadowed.All(l => l.shadows == LightShadows.Soft));
+
+                // The heroine walks out of the shade of the tavern.
+                var tone = Object.FindAnyObjectByType<SunlitTone>();
+                yield return rig.StandAt(13f);
+                float shade = tone.Exposure;
+                Vector4 inShade = Shader.GetGlobalVector("_StageTone");
+                yield return rig.StandAt(38f);
+                Assert.Greater(tone.Exposure, shade + 0.7f);
+                Assert.Greater(Shader.GetGlobalVector("_StageTone").x, inShade.x + 0.1f);
+
+                var door = Door("Tavern door");
+                yield return rig.StandAt(TavernDoor);
+                float closed = door.Spill.intensity;
+                PauseMenu.Instance.Open();
+                PauseMenu.Instance.Choose(PauseMenu.Option.Lighting);
+                yield return null;
+                yield return null;
+                Assert.IsTrue(PauseMenu.Instance.IsOpen);
+                Assert.IsFalse(stage.On);
+                Assert.IsTrue(stage.Added.All(a => !a.activeSelf));
+                Assert.IsTrue(stage.Repainted.All(r => r.Renderer.sharedMaterial != r.Material));
+                Assert.IsTrue(stage.Shadowed.All(l => l.shadows == LightShadows.None));
+                Assert.Greater(sun.intensity, 0.5f);
+                Assert.AreNotEqual(ambient, RenderSettings.ambientSkyColor);
+                Assert.AreEqual(Vector4.zero, Shader.GetGlobalVector("_StageTone"));
+                Assert.AreEqual(closed, door.Spill.intensity, 0.001f, "The switch lights up a closed door");
+                PauseMenu.Instance.Choose(PauseMenu.Option.Lighting);
+                yield return null;
+                yield return null;
+                Assert.IsTrue(stage.On);
+                Assert.AreEqual(ambient, RenderSettings.ambientSkyColor);
+                Assert.AreEqual(closed, door.Spill.intensity, 0.001f);
+                PauseMenu.Instance.Close();
+
+                RoomTravel.Instance.Go(VillageRig.Forest, "From the village");
+                yield return rig.Arrive(VillageRig.Forest);
+                Assert.AreEqual(Vector4.zero, Shader.GetGlobalVector("_StageTone"));
+                Assert.AreEqual(Vector4.zero, Shader.GetGlobalVector("_StageRim"));
+            }
+            finally
+            {
+                StageLighting.Preferred = preferred;
+            }
+        }
+
         // Width of the doorway behind the leaves.
         private static float Covered(SwingDoor door) => door.Leaves.Sum(l => l.Mesh.GetComponent<Renderer>().bounds.size.x);
 

@@ -36,12 +36,13 @@ namespace AIGC.Editor
 
         // Its layers and the part of the painting that each covers, in pixels from the top left. The numbers come from BOXES
         // in tools/pipeline/build_village_backdrop.py.
-        static readonly Rect Front = new(0f, 0f, PaintedWidth, PaintedHeight), Fields = new(2160f, 780f, 4540f, 332f),
+        internal static readonly Rect Front = new(0f, 0f, PaintedWidth, PaintedHeight), Fields = new(2160f, 780f, 4540f, 332f),
             Hills = new(1700f, 620f, 5588f, 272f), Sky = new(1500f, 0f, 5400f, 820f),
             Forge = new(4376f, 320f, 960f, 792f), Fire = new(4934f, 838f, 128f, 112f), Smoke = new(4900f, 0f, 400f, 372f);
         /// <summary>Speed of a layer on the screen, as a share of the street's. Fields run from 1 at the wall to this at their
         /// far edge. Lower values lean their fence posts more.</summary>
-        const float FieldSpeed = 0.94f, HillSpeed = 0.55f, SkySpeed = 0.32f;
+        const float FieldSpeed = 0.94f, HillSpeed = 0.55f;
+        internal const float SkySpeed = 0.32f;
         const float FieldFoot = 1100f, FieldEdge = 850f;
         /// <summary>Here the layers meet as they were painted: in the middle of the road to the fields.</summary>
         const float LayersMeetX = 36.4f;
@@ -258,8 +259,15 @@ namespace AIGC.Editor
         // Picture
 
         /// <summary>World position of a pixel, given as seen in one of the three source paintings from the top left.</summary>
-        static Vector3 At(int part, float x, float y, float towardCamera = 0f) =>
+        internal static Vector3 At(int part, float x, float y, float towardCamera = 0f) =>
             new(PaintingLeft + (part * PartWidth + x) / PixelsPerUnit, (PaintedHeight - y) / PixelsPerUnit, KerbZ - towardCamera);
+
+        /// <summary>Where a point of the painting stands on a layer that moves at this share of the street's speed.</summary>
+        internal static Vector3 Behind(Vector3 painted, float speed)
+        {
+            var eye = new Vector3(LayersMeetX, CameraHeight, -CameraDistance);
+            return eye + (painted - eye) / speed;
+        }
 
         /// <summary>
         /// The layers stand at different depths, so the camera itself makes the parallax. Each is larger the further away it
@@ -277,7 +285,6 @@ namespace AIGC.Editor
 
         static void Layer(Transform parent, string name, string texture, Rect box, int order, Func<float, float> speed)
         {
-            var eye = new Vector3(LayersMeetX, CameraHeight, -CameraDistance);
             // The fields lean back and grow wider toward their far edge. Only small cells keep the picture straight there.
             bool upright = Mathf.Approximately(speed(box.yMin), speed(box.yMax));
             int rows = upright ? 1 : 12, columns = upright ? 1 : Mathf.CeilToInt(box.width / 64f);
@@ -288,7 +295,7 @@ namespace AIGC.Editor
                 for (int j = 0; j <= columns; j++)
                 {
                     float u = j / (float)columns;
-                    int k = mesh.Point(eye + (At(0, Mathf.Lerp(box.xMin, box.xMax, u), y) - eye) / speed(y), u, v, Color.white);
+                    int k = mesh.Point(Behind(At(0, Mathf.Lerp(box.xMin, box.xMax, u), y), speed(y)), u, v, Color.white);
                     if (i > 0 && j > 0)
                         mesh.Quad(k - columns - 2, k - 1, k, k - columns - 1);
                 }
