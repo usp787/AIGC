@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Street
-  m_Shader: {fileID: 4800000, guid: 7ac5929925f0c3b428ff5aa89f3e9592, type: 3}
+  m_Shader: {fileID: 4800000, guid: cca3c88973ccf2045a538a67e26a4e7a, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -31,18 +31,39 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _EarthMap:
+        m_Texture: {fileID: 2800000, guid: d0400bbecacfef74c8d0ab469056aae0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ReliefMap:
+        m_Texture: {fileID: 2800000, guid: d9b854d9ee00ebe42b0d89fe74a93131, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _WearMap:
+        m_Texture: {fileID: 2800000, guid: 9bbf10b61c361124e9af612b233fba0d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Actor: 0
     - _Bark: 0
     - _BumpScale: 0.35
+    - _Contact: 0.79
     - _Cull: 2
     - _Cutout: 0
+    - _Earth: 0.08
+    - _EarthLevel: 0
     - _Metallic: 0
+    - _Moss: 0.8
     - _Paint: 0
+    - _Relief: 0
     - _Smoothness: 0.08
     - _Tiling: 0.3846154
+    - _Wear: 1
     m_Colors:
     - _BaseColor: {r: 0.93, g: 1, b: 0.965, a: 1}
+    - _EarthTile: {r: 6.1, g: 12.2, b: 0, a: 0}
+    - _MossColor: {r: 0.306, g: 0.33, b: 0.165, a: 1}
+    - _WearArea: {r: -8, g: -6.24, b: 98, a: 10.24}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

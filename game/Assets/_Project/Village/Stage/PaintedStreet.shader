@@ -1,7 +1,8 @@
 Shader "AIGC/Village Street"
 {
-    // The cobbled street in the stage lighting pass of the village. Like the plain branch of AIGC/Astra Surface, with a
-    // relief for the stones, so the low sun and the lamps catch their edges. AstraGrounding sets _Foot0 to _Foot2.
+    // The cobbled street of the village. Like the plain branch of AIGC/Astra Surface, with a relief for the stones, so the
+    // low sun and the lamps catch their edges. Earth, moss, cracks and stains from tools/pipeline/build_village_wear.py
+    // lie over the clean cobbles. AstraGrounding sets _Foot0 to _Foot2.
     Properties
     {
         _BaseMap ("Painting", 2D) = "white" {}
@@ -11,6 +12,16 @@ Shader "AIGC/Village Street"
         _Smoothness ("Smoothness of the stones", Range(0, 1)) = 0.4
         _Earth ("Smoothness between the stones", Range(0, 1)) = 0.05
         _Contact ("Darkness under the feet", Range(0, 1)) = 0.79
+
+        [Header(Wear)]
+        _EarthMap ("Packed earth", 2D) = "grey" {}
+        _WearMap ("Earth, moss, tone of the stones, cracks", 2D) = "black" {}
+        _WearArea ("Left, near, width and depth of the wear map", Vector) = (0, 0, 1, 1)
+        _EarthTile ("Width and depth of one tile of earth", Vector) = (6.1, 12.2, 0, 0)
+        _Wear ("Wear, 0 is the clean street", Range(0, 1)) = 0
+        _EarthLevel ("More or less earth", Range(-0.5, 0.5)) = 0
+        _Moss ("Strength of the moss", Range(0, 1)) = 0.7
+        _MossColor ("Moss", Color) = (0.30, 0.31, 0.17, 1)
     }
 
     SubShader
@@ -25,6 +36,9 @@ Shader "AIGC/Village Street"
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
         TEXTURE2D(_ReliefMap);
+        TEXTURE2D(_EarthMap);
+        TEXTURE2D(_WearMap);
+        SAMPLER(sampler_WearMap);
 
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
@@ -34,6 +48,9 @@ Shader "AIGC/Village Street"
             half _Smoothness;
             half _Earth;
             half _Contact;
+            float4 _WearArea, _EarthTile;
+            half4 _MossColor;
+            half _Wear, _EarthLevel, _Moss;
         CBUFFER_END
 
         struct Vertex
@@ -87,14 +104,43 @@ Shader "AIGC/Village Street"
 
             half Contact(float3 world, float4 foot)
             {
-                float2 delta = (world.xz - foot.xy) * float2(1.94, 1.3);
+                float2 delta = (world.xz - foot.xy) * float2(1.94, 1.3) / max(foot.w, 0.01);
                 return foot.z * exp2(-3.0 * dot(delta, delta));
+            }
+
+            // Mean brightness of the two paintings.
+            static const half EarthGreen = 0.097h, StoneGrey = 0.207h;
+
+            // Turns the clean paint into the worn one. Returns how much of the pixel is under earth or moss.
+            half Weather(inout half3 paint, half height, float2 ground)
+            {
+                half3 earth = SAMPLE_TEXTURE2D(_EarthMap, sampler_BaseMap, ground / _EarthTile.xy).rgb;
+                half4 wear = SAMPLE_TEXTURE2D(_WearMap, sampler_WearMap, (ground - _WearArea.xy) / _WearArea.zw);
+                half level = saturate(wear.r + _EarthLevel), grain = earth.g / EarthGreen;
+
+                // Every stone has its own tone, grime toward its rim and a film of dust.
+                half rim = 1.0h - smoothstep(0.3h, 1.0h, height);
+                half3 stone = paint * ((1.0h + (wear.b * 2.0h - 1.0h) * 0.5h) * (0.92h - 0.32h * rim) * wear.a);
+                half film = saturate(min(0.14h + 0.5h * level + 0.15h * rim, 0.7h) * min(0.5h + 0.5h * grain, 1.3h));
+                half3 dust = earth * (0.45h + dot(stone, 1.0h / 3.0h) / StoneGrey);
+                stone = lerp(stone, dust, film);
+
+                // Earth fills the joints first and then climbs the stones. Pebbles in it stick out.
+                half cover = smoothstep(-0.16h, 0.16h, level * 1.2h + (grain - 1.0h) * 0.25h - height - 0.06h);
+                half3 worn = lerp(stone, earth * (0.8h + 0.2h * wear.a), cover);
+                half moss = smoothstep(0.3h, 0.95h, wear.g * 1.3h - height * 0.7h + (grain - 1.0h) * 0.6h) * _Moss;
+                worn = lerp(worn, _MossColor.rgb * (0.5h + 0.6h * grain), moss);
+
+                paint = lerp(paint, worn, _Wear);
+                return max(cover, moss) * _Wear;
             }
 
             half4 Shade(Pixel p) : SV_Target
             {
                 half3 relief = SAMPLE_TEXTURE2D(_ReliefMap, sampler_BaseMap, p.uv).rgb;
-                half2 slope = (relief.xy * 2.0h - 1.0h) * _Relief;
+                half3 paint = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.uv).rgb;
+                half buried = Weather(paint, relief.z, p.world.xz);
+                half2 slope = (relief.xy * 2.0h - 1.0h) * _Relief * (1.0h - 0.8h * buried);
 
                 InputData d = (InputData)0;
                 d.positionWS = p.world;
@@ -107,8 +153,8 @@ Shader "AIGC/Village Street"
                 d.shadowMask = 1;
 
                 SurfaceData surface = (SurfaceData)0;
-                surface.albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.uv).rgb * p.tint.rgb * _BaseColor.rgb;
-                surface.smoothness = lerp(_Earth, _Smoothness, relief.z);
+                surface.albedo = paint * p.tint.rgb * _BaseColor.rgb;
+                surface.smoothness = lerp(_Earth, _Smoothness, relief.z * (1.0h - buried));
                 surface.normalTS = half3(0, 0, 1);
                 surface.occlusion = 1;
                 surface.alpha = 1;

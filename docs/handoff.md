@@ -2,7 +2,7 @@
 
 ## Village street and the way to the forest (ready for user playtest)
 
-**Build: `game/Builds/Phase4A-Village/AIGC.exe`** (rebuilt on 2026-12-24). Claude Code was the Unity integrator and releases ownership here. The first three rounds are committed, the lighting is not.
+**Build: `game/Builds/Phase4A-Village/AIGC.exe`** (rebuilt on 2026-12-25). Claude Code was the Unity integrator and releases ownership here. The first four rounds are committed, the worn street is not.
 
 - **What the user asked for** — One long dusk street as the village hub: tavern, road to the fields, blacksmith, church and gate, from left to right. The first try is one painted backdrop and a 3D ground. If that looks wrong, the important buildings get their own images in a later round. Villagers may be missing or be the earlier hunters.
 - **What changed** — The new room [VillageStreet](../game/README.md#play-phase4a-village), a two-way passage between it and ForestHeroine, and a general [exit and entry system](../game/README.md#play-phase4a-village) for rooms.
@@ -20,6 +20,19 @@
   - **Esc > Lighting** or `-stage-lighting off` shows the earlier look. The choice is shared with the forest.
   - New: `Editor/VillageStage.cs`, `Presentation/SunlitTone.cs`, `Village/Stage/`, [build_village_relief.py](../tools/pipeline/build_village_relief.py) and `VillageStageAssetTests`.
   - Changed: `StageLighting` (other materials and ambient light while the pass is on), `HeroineIllustrated.shader` (two global values, zero in the forest), `VillageStreet.cs` (three helpers opened to the installer), and one new group in `VillageStreet.unity`. No authored object in the scene changed, apart from the child list of `Scenery`.
+- **Fifth round, worn street, 2026-12-25** — The user found the street too clean and asked for dirt and age. No new image was needed, because the painted road dirt of the forest fits. See [how it works and how to tune it](../game/README.md#worn-street).
+  - Earth climbs over the stones, some stones have sunk, and every stone has its own tone, stains and grime. Moss grows at the kerb and soot lies at the forge. Both lights show it.
+  - New: [build_village_wear.py](../tools/pipeline/build_village_wear.py), `StreetEarth.png` and `StreetWear.png`.
+  - Changed: `PaintedStreet.shader`, the two street materials, `VillageStreet.cs`, `VillageStage.cs` and `VillageAssetTests`. `Street.mat` now uses the village street shader instead of `AIGC/Astra Surface`. The scene file did not change.
+  - Edit Mode, 126 of 126 (`game/Logs/WearEdit.xml`). Play Mode, 87 of 87, with the 21 explicit captures skipped (`WearPlay.xml`). The lighting capture ran separately (`WearCap2.xml`). Compare before and after in `game/Recordings/Phase4A-Village/50_compare_wear.png`, before on the left.
+  - Player, 1080p window, near the tavern: 59.9 FPS, p95 16.76 ms, max 19.17 ms, no frame over 20 ms (`WearBench.txt`). Not measured: the uncapped cost, other places on the street, and other resolutions. The look was checked in editor captures, not in the built player. Settings re-serialized by batch runs were restored.
+- **Sixth round, pavement, moss and size of the people, 2026-12-25** — The user asked for a lightly aged pavement, for moss on the lower part of the street, and for a better proportion of houses to people.
+  - The pavement is aged inside `StreetFront.png` by `worn_pavement` in `build_village_wear.py`. `StreetRelief.png` was computed again from it.
+  - The heroine and both villagers are [shown 1.25 times as large](../game/README.md#play-phase4a-village) in the village. Smaller houses with a closer camera would give the same picture, but every lamp, exit, shadow and layer would have to move. She is now slightly taller than the leaf of the tavern door (2.13 m against 2.05 m), so much more would look wrong in front of it, and an interior behind it would need a larger door or a size of 1.2. If the houses still look too big, the next step is a new, smaller tavern picture, as was done with the forge.
+  - Changed for it: `HunterPoser` (steps follow the size), `CombatFeedback` (keeps the size after defeat), `InteractionPrompt` (label over the larger head), `AstraGrounding` and `PaintedStreet.shader` (contact shadow). In rooms with size 1 they do the same as before.
+  - `VillageStreet.unity` changed only in the scale of the three people and the height of her visual.
+  - Edit Mode, 127 of 127 (`game/Logs/SizeEdit.xml`). Play Mode, 88 of 88, with the 21 explicit captures skipped (`SizePlay.xml`). New tests: the size and the unchanged body, and no sliding feet in a run or after a dodge. The lighting and motion captures ran separately (`SizeCap.xml`, `SizeMotion.xml`). Compare with the clean street and the old size in `game/Recordings/Phase4A-Village/51_compare_people.png`, before on the left.
+  - Player, 1080p window without focus, near the tavern: 60.0 FPS, p95 16.76 ms, max 17.21 ms (`SizeBench.txt`). The look was checked in editor captures, not in the built player. Settings re-serialized by batch runs were restored.
 - **New files**
   - Runtime: `RoomExit`, `RoomEntry`, `RoomTravel` and `Presentation/Bystander`. Third round: `Interactable`, `Interaction`, `InteractionPrompt`, `Presentation/SwingDoor` and `Village/Shaders/PaintedFlow.shader`.
   - Editor and tests: `VillageStreet.cs`, `VillageTests`, `VillageAssetTests`, `VillageCaptureTests` and `VillageRig`.
@@ -53,7 +66,7 @@
   - The houses are pictures, so their shadow on the street is the outline of the painting. It has no depth under eaves or awning.
   - The doors open, but she cannot go in, and a door is closed again after the room is loaded anew. Health is not carried between rooms. ForestAstra, ForestEncounter and the older builds do not lead to the village.
 - **Untested** — The user's playtest, the gate and the doors in the built player, the length of the load, the frame rate at the forge, church and gate, a physical gamepad, native fullscreen. The lighting was seen in the built player at the tavern only, and at the other places in the editor. The street front is slightly enlarged at 1600 rows, by about a fifth.
-- **Next check** — The user walks the street with the lighting on and off and judges three things: how dark the fronts are, how strong the sun and its shafts are, and whether the heroine stands out enough in the shade. Then F and B at both doors and the gate, and the strength of the smoke and flames. Open choices: a warmup trace for the village, interiors for tavern and church, and real villagers.
+- **Next check** — The user judges the size of the people, the dirt and moss on the street and the lighter wear of the pavement. Then the user walks the street with the lighting on and off and judges three things: how dark the fronts are, how strong the sun and its shafts are, and whether the heroine stands out enough in the shade. Then F and B at both doors and the gate, and the strength of the smoke and flames. Open choices: a warmup trace for the village, interiors for tavern and church, and real villagers.
 
 ## Heroine moves and the first hit feel (ready for user playtest)
 

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -57,6 +58,55 @@ namespace AIGC.Tests
             yield return new WaitForSeconds(1f);
             rig.Send();
             Assert.Greater(rig.X, 7f, "She walks past the notice board and its villager");
+        }
+
+        /// <summary>The village shows her larger than her body, so her steps have to follow the size and not only the speed.</summary>
+        [UnityTest]
+        public IEnumerator LargerHeroineKeepsHerFeetPlantedAndHerSize()
+        {
+            var poser = rig.Motor.GetComponentInChildren<HunterPoser>();
+            float size = rig.Motor.Visual.localScale.y;
+            Assert.Greater(size, 1.1f);
+            var feet = new List<(bool right, bool left, bool moving, bool busy, Vector3 r, Vector3 l)>();
+            new GameObject("After pose").AddComponent<AfterPose>().Do = () => feet.Add((poser.RightFootPlanted, poser.LeftFootPlanted,
+                rig.Player.Dodge.Moving, rig.Player.Dodge.Busy, poser.RightBall, poser.LeftBall));
+
+            rig.Send(null, 1);
+            yield return VillageRig.Until(() => rig.Body.linearVelocity.x >= rig.Motor.RunSpeed - 0.01f, 0.5f, "No full speed");
+            yield return new WaitForSeconds(0.2f);
+            feet.Clear();
+            yield return new WaitForSeconds(1f);
+            var slides = new List<float>();
+            for (int i = 1; i < feet.Count; i++)
+            {
+                if (feet[i - 1].right && feet[i].right)
+                    slides.Add(Mathf.Abs(feet[i].r.x - feet[i - 1].r.x));
+                if (feet[i - 1].left && feet[i].left)
+                    slides.Add(Mathf.Abs(feet[i].l.x - feet[i - 1].l.x));
+            }
+            Assert.Greater(slides.Count, 12, "Planted frames");
+            Assert.Less(slides.Max(), 0.02f, "The planted foot slides in a run");
+            Assert.Less(slides.Average(), 0.006f, "Mean slide in a run");
+            rig.Send();
+            yield return new WaitForSeconds(1.2f);
+
+            feet.Clear();
+            yield return rig.Tap(Key.K);
+            yield return VillageRig.Until(() => rig.Player.Dodge.Busy, 0.2f, "No dodge");
+            yield return VillageRig.Until(() => !rig.Player.Dodge.Busy, 0.6f, "The dodge does not end");
+            var landed = feet.SkipWhile(f => !f.moving).SkipWhile(f => f.moving).TakeWhile(f => f.busy).ToArray();
+            Assert.GreaterOrEqual(landed.Length, 5, "Frames after the dash");
+            foreach (var f in landed)
+            {
+                Assert.AreEqual(landed[0].r.x, f.r.x, 0.02f, "The leading foot slides after a dodge");
+                Assert.Less(Mathf.Abs(f.r.y), 0.06f, "The leading foot is on the street");
+            }
+
+            // Defeat squashes the visual. Getting up again has to give her this size back.
+            rig.Player.Health.TryDamage(new HitInfo(rig.Player.Health.Max, Vector2.zero));
+            yield return new WaitForSeconds(0.1f);
+            rig.Player.Health.Restore();
+            Assert.AreEqual(size, rig.Motor.Visual.localScale.y, 0.001f);
         }
 
         [UnityTest]

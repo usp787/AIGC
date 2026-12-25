@@ -89,6 +89,8 @@ Run `Builds/Phase4A-Village/AIGC.exe` on Windows, keeping its data folder and DL
 **How it is built** — The three source paintings are joined and cut into [layers](Assets/_Project/Village) by [build_village_backdrop.py](../tools/pipeline/build_village_backdrop.py). The street front stands at the kerb, 4 units behind the lane, with a 3D cobbled street in front of it. The layers themselves are unlit, and point lights at the painted lamps, doors and forge light the street and the characters. The [lighting pass](#village-lighting) goes on top. The camera is the forest camera, 3.5 units further back and at an almost fixed height. The picture stays filled up to a 21:9 screen.
 
 - **Parallax** — Fields, hills and sky stand at real depths behind the street front, so the camera makes the parallax and no script is involved. On the screen the hills move at 0.55 and the sky at 0.32 of the street's speed. The fields go from 1 at the wall to 0.94 at their far edge. All layers line up as painted when the camera is at the field road. Set the speeds in [VillageStreet.cs](Assets/_Project/Editor/VillageStreet.cs) and rebuild. Slower fields lean their fence posts more.
+- **Worn street** — [PaintedStreet.shader](Assets/_Project/Village/Stage/PaintedStreet.shader) lays earth, moss, grime, cracks and soot over the clean cobbles, in both lights. `StreetWear.png` says where and covers the whole street once, so the dirt does not repeat with the cobble tile. Earth gathers at the kerb, in two cart tracks, at the field road and at the gate, soot at the forge. Moss grows between the tracks. The pavement behind the kerb is part of the painting and is aged more lightly. See [how to change it](#worn-street).
+- **Size of the people** — The village shows the heroine and the villagers 1.25 times as large as the forest does, because the painted houses tower over a figure of 1.7 m. She is then about 2.1 m tall, a little more than the leaf of the tavern door (2.05 m). That does not show, because she never stands in it. An interior behind that door would need a larger door or a size of 1.2. Only the visual grows. Her body, speed, jump and reach are the same everywhere. Change `PeopleSize` in [VillageStreet.cs](Assets/_Project/Editor/VillageStreet.cs) and run **Tools > AIGC > Village > Resize people** (`-executeMethod AIGC.Editor.VillageStreet.ResizePeople`), which touches nothing else in the scene. Her steps follow the size, so her feet do not slide.
 - **Forge** — `Scenery/Forge` is an object of its own with its picture, smoke, flames, sparks and fire light. Its pivot is at its foot, so move or scale it in the scene. It stands at 0.67 of its painted size, which puts the eaves at about 2.5 m and the anvil at 0.95 m beside a heroine of 1.7 m. The wall, hedge, fields and hills go on behind it.
 - **Fire and smoke** — The painted flames and the painted smoke are pictures of their own. [PaintedFlow.shader](Assets/_Project/Village/Shaders/PaintedFlow.shader) bends them with noise that travels upward. Tune `Forge fire.mat` and `Forge smoke.mat` in [Village/Generated](Assets/_Project/Village/Generated): `_Rise` is the speed and `_Sway` the size of the movement. [FireFlicker](Assets/_Project/Runtime/Presentation/FireFlicker.cs) gives the flames and their light the same flicker. The lanterns at the tavern and the gate have a small halo that flickers too.
 - **Doors** — The painting shows both doors open. A [SwingDoor](Assets/_Project/Runtime/Presentation/SwingDoor.cs) covers them with leaves made from the painted planks and draws the swing in the perspective of the painting. `OpenAngle`, `Seconds` and the share of light through a closed door are fields on `Scenery/Doors`.
@@ -106,6 +108,22 @@ uv run tools/pipeline/build_village_backdrop.py
 **Edit the saved scene directly.** **Tools > AIGC > Village > Rebuild village scene** (`-executeMethod AIGC.Editor.VillageStreet.Rebuild`) replaces VillageStreet and every edit made in it, and leaves it without the lighting pass, so install that again afterwards. `ConnectForest` replaces only the `Village passage` object of ForestHeroine. **Build Windows player** in the same menu builds this edition and leaves the shared build list as it is.
 
 `-testFilter AIGC.Tests.VillageCaptureTests` writes views of the street to `Recordings/Phase4A-Village/`. To measure frame pacing, use the [benchmark command](#frame-rate) with `-benchmark-village`. The benchmark player runs back and forth near the tavern, so it covers neither the other buildings nor the gate.
+
+### Worn street
+
+Three values change the look. Try them in the Inspector on `Village/Generated/Street.mat` (plain lights) and `Village/Stage/Generated/Cobbled street.mat` (lighting pass), then put them into `Cobbles` in [VillageStreet.cs](Assets/_Project/Editor/VillageStreet.cs), because the installers overwrite the materials.
+
+- `_Wear` — 0 is the clean street, 1 the worn one.
+- `_EarthLevel` — above 0 buries more stones, below 0 frees them.
+- `_Moss` — strength of the green.
+
+**Tools > AIGC > Village > Update street surface** (`-executeMethod AIGC.Editor.VillageStreet.UpdateStreetSurface`) rewrites these two materials and leaves the scene alone. To move the dirt itself, edit [build_village_wear.py](../tools/pipeline/build_village_wear.py) and run it from the repository root. It takes a few seconds and always gives the same maps. Run it again after changing the cobble tile or its size.
+
+The pavement is aged in the picture itself, by `worn_pavement` in the same file. [build_village_backdrop.py](../tools/pipeline/build_village_backdrop.py) calls it for `StreetFront.png`, so change it there, then run that script and `build_village_relief.py`.
+
+```powershell
+uv run tools/pipeline/build_village_wear.py
+```
 
 ### Village lighting
 

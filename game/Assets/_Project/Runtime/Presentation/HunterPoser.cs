@@ -85,6 +85,10 @@ namespace AIGC
         private WeaponState weaponState = WeaponState.Drawn;
         private float armedTimer, sheatheTime, idleYaw, idleYawVelocity;
 
+        /// <summary>Size of the shown model. A room may show her larger than her body, and the ground then passes fewer of
+        /// the model's own metres.</summary>
+        private float Size => Mathf.Max(Model.lossyScale.y, 0.01f);
+
         public Transform Saber => saber;
         public Transform SaberTip { get; private set; }
         public Transform Scabbard => scabbard;
@@ -587,17 +591,17 @@ namespace AIGC
             {
                 float k = Mathf.Clamp01(speed / motor.RunSpeed);
                 float run = RigMath.Ease(speed / 1.4f);
-                float halfStep = Mathf.Lerp(0.2f, 0.43f, k);
+                float halfStep = Mathf.Lerp(0.2f, 0.43f, k), pace = speed / Size;
                 stance = Mathf.Lerp(0.6f, 0.3f, k);
                 if (IsHeroine)
                 {
                     // The speed is the motor's. The number of steps is chosen here, and the time a foot stays down
                     // follows from both. At full speed that is short, so most of a stride is spent in the air.
                     halfStep = Mathf.Lerp(0.16f, 0.45f, RigMath.EaseOut(k / 0.35f));
-                    float ground = Mathf.Max(speed / Mathf.Cos(activeYaw * Mathf.Deg2Rad), 0.1f);
+                    float ground = Mathf.Max(pace / Mathf.Cos(activeYaw * Mathf.Deg2Rad), 0.1f);
                     stance = Mathf.Clamp(2f * halfStep * Mathf.Lerp(WalkCadence, RunCadence, k) / ground, 0.18f, 0.62f);
                 }
-                AdvanceGait(speed, halfStep, stance, dt);
+                AdvanceGait(pace, halfStep, stance, dt);
                 float lift = 0.05f + 0.12f * k;
                 float dir = forward >= 0f ? 1f : -1f;
                 var r = IsHeroine ? StrideFoot(gaitPhase + 0.5f, halfStep, stance, k) : GaitFoot(gaitPhase + 0.5f, halfStep, stance, lift);
@@ -994,7 +998,7 @@ namespace AIGC
         private BodyPose DodgeStepPose(in BodyPose loco, float t, bool grounded, float dt)
         {
             var spec = combat.Dodge.Spec;
-            float x = Model.position.x, across = motor.Facing * Mathf.Cos(activeYaw * Mathf.Deg2Rad);
+            float x = Model.position.x, across = motor.Facing * Mathf.Cos(activeYaw * Mathf.Deg2Rad) * Size;
             float Ahead(float world) => (world - x) / across;
             if (t < dodgeTime)
             {

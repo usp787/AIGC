@@ -24,6 +24,7 @@ namespace AIGC.Editor
         public const string Root = "Assets/_Project/Village";
         public const string Output = Root + "/Generated";
         public const string CobblesPath = Root + "/StreetCobbles.png";
+        public const string EarthPath = Root + "/StreetEarth.png", WearPath = Root + "/StreetWear.png";
         public const string VolumePath = Root + "/VillageVolume.asset";
         public const string BuildPath = "Builds/Phase4A-Village/AIGC.exe";
         /// <summary>The entry in the village for whoever comes out of the forest, and the one in the forest.</summary>
@@ -67,8 +68,14 @@ namespace AIGC.Editor
         /// <summary>Width of one cobble tile, and how far it stretches in depth. The painting looks down on its street more
         /// steeply than the camera does, so its stones look deeper.</summary>
         const float TileWidth = 4.8f, TileStretch = 2f;
+        /// <summary>The part of the street under the wear map: left, near, width and depth. Equal to AREA in
+        /// tools/pipeline/build_village_wear.py, which also reads the size of the tile.</summary>
+        public static readonly Vector4 WearArea = new(-8f, -6.24f, 98f, 10.24f);
 
         const float Body = 0.82f;
+        /// <summary>How much larger the village shows its people. The painted houses tower over a figure of 1.7 m. At this
+        /// size she is 2.1 m, about as tall as the leaf of the tavern door. Bodies, speeds and jumps stay.</summary>
+        public const float PeopleSize = 1.25f;
         public const float SpawnX = 4.2f, EndX = 76.7f, ReturnX = 72.4f;
         /// <summary>From here on the painted arch is in front of the player. Its middle is at GateX in the painting.</summary>
         const float GateLeft = 74f, GateX = 75.98f;
@@ -110,7 +117,7 @@ namespace AIGC.Editor
                 AssetDatabase.CreateFolder(Root, "Generated");
             foreach (string layer in new[] { "StreetFront", "StreetFields", "StreetHills", "StreetSky", "Forge", "ForgeFire", "ForgeSmoke", "TavernDoor", "ChurchDoor" })
                 ConfigureTexture($"{Root}/{layer}.png", 16384, TextureWrapMode.Clamp);
-            ConfigureTexture(CobblesPath, 1024, TextureWrapMode.Repeat);
+            ConfigureStreet();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var room = new GameObject("VillageStreet");
@@ -185,8 +192,37 @@ namespace AIGC.Editor
             motor.Spawn = spawn;
             motor.FallZone = fall;
             PrefabUtility.RecordPrefabInstancePropertyModifications(motor);
+            Enlarge(motor);
             BuildCamera(room, player.transform, bounds, new Vector3(0f, height - Body, -CameraDistance), pitch);
             return player;
+        }
+
+        /// <summary>Enlarges the visual alone. It turns about the middle of the body, so it moves up to keep the feet down.</summary>
+        static void Enlarge(PlayerMotor motor)
+        {
+            motor.Visual.localScale = Vector3.one * PeopleSize;
+            motor.Visual.localPosition = new Vector3(0f, Body * (PeopleSize - 1f), 0f);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(motor.Visual);
+        }
+
+        /// <summary>Gives the heroine and the villagers in the saved scene <see cref="PeopleSize"/>. Nothing else changes.</summary>
+        [MenuItem("Tools/AIGC/Village/Resize people")]
+        public static void ResizePeople()
+        {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            Enlarge(Object.FindAnyObjectByType<PlayerMotor>()
+                ?? throw new InvalidOperationException($"{ScenePath} has no player."));
+            foreach (var villager in Object.FindObjectsByType<Bystander>(FindObjectsInactive.Include))
+            {
+                villager.transform.localScale = Vector3.one * PeopleSize;
+                EditorUtility.SetDirty(villager.transform);
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene))
+                throw new InvalidOperationException($"Could not save {ScenePath}.");
+            Debug.Log($"[Village] The people are {PeopleSize} times their size in the forest.");
         }
 
         static void Entry(Transform parent, string id, Vector2 position, int facing)
@@ -452,20 +488,59 @@ namespace AIGC.Editor
                         mesh.Quad(k - rows.Length - 1, k - 1, k, k - rows.Length);
                 }
             }
-            var material = Shaded("Street", "AIGC/Astra Surface");
-            foreach (string keyword in new[] { "_BARK", "_ACTOR", "_CUTOUT" })
-                material.DisableKeyword(keyword);
-            material.SetFloat("_Bark", 0f);
-            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(CobblesPath));
-            material.SetTexture("_BumpMap", null);
-            // Takes the warmth of the light back out, down to the grey beige of the painted street.
-            material.SetColor("_BaseColor", new Color(0.93f, 1f, 0.965f));
-            material.SetFloat("_Smoothness", 0.08f);
-            material.SetFloat("_Paint", 0f);
-            Keep(material);
-            var street = mesh.Save(scenery, "Cobbled street", material, false, Output);
+            var street = mesh.Save(scenery, "Cobbled street", StreetMaterial(), false, Output);
             var contact = street.gameObject.AddComponent<AstraGrounding>();
             contact.Bodies = new[] { player.GetComponent<Health>() };
+        }
+
+        static void ConfigureStreet()
+        {
+            ConfigureTexture(CobblesPath, 1024, TextureWrapMode.Repeat);
+            ConfigureTexture(EarthPath, 1024, TextureWrapMode.Repeat);
+            ConfigureTexture(WearPath, 8192, TextureWrapMode.Clamp, false);
+        }
+
+        /// <summary>The street in the original lights: no relief and no shine.</summary>
+        static Material StreetMaterial()
+        {
+            var material = Shaded("Street", "AIGC/Village Street");
+            // Takes the warmth of the light back out, down to the grey beige of the painted street.
+            material.SetColor("_BaseColor", new Color(0.93f, 1f, 0.965f));
+            material.SetFloat("_Relief", 0f);
+            material.SetFloat("_Smoothness", 0.08f);
+            material.SetFloat("_Earth", 0.08f);
+            Cobbles(material);
+            Keep(material);
+            return material;
+        }
+
+        /// <summary>The painted cobbles and their wear, the same in both lights. Start tuning here: _Wear 0 is the clean street,
+        /// _EarthLevel buries more or fewer stones, and _Moss is the strength of the green.</summary>
+        internal static void Cobbles(Material material)
+        {
+            Texture2D Map(string path) => AssetDatabase.LoadAssetAtPath<Texture2D>(path)
+                ?? throw new InvalidOperationException($"Missing {path}.");
+            material.SetTexture("_BaseMap", Map(CobblesPath));
+            material.SetTexture("_ReliefMap", Map($"{VillageStage.Root}/CobblesRelief.png"));
+            material.SetTexture("_EarthMap", Map(EarthPath));
+            material.SetTexture("_WearMap", Map(WearPath));
+            material.SetVector("_WearArea", WearArea);
+            material.SetVector("_EarthTile", new Vector4(6.1f, 12.2f));
+            material.SetFloat("_Wear", 1f);
+            material.SetFloat("_EarthLevel", 0f);
+            material.SetFloat("_Moss", 0.8f);
+            material.SetColor("_MossColor", new Color(0.306f, 0.33f, 0.165f));
+        }
+
+        /// <summary>Rewrites the two street materials and nothing else. The scene keeps its references to them.</summary>
+        [MenuItem("Tools/AIGC/Village/Update street surface")]
+        public static void UpdateStreetSurface()
+        {
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            ConfigureStreet();
+            StreetMaterial();
+            VillageStage.StreetMaterial();
+            Debug.Log("[Village] Updated the street materials.");
         }
 
         static void Lighting()
@@ -608,6 +683,7 @@ namespace AIGC.Editor
                 ?? throw new InvalidOperationException($"Missing model {model}.");
             var stand = Child(parent, name);
             stand.position = position;
+            stand.localScale = Vector3.one * PeopleSize;
             // The poser expects the visual to turn for the facing, as PlayerMotor does.
             stand.rotation = Quaternion.Euler(0f, facing < 0 ? 180f : 0f, 0f);
             var body = (GameObject)PrefabUtility.InstantiatePrefab(asset, stand);
@@ -648,12 +724,12 @@ namespace AIGC.Editor
             return light;
         }
 
-        static void ConfigureTexture(string path, int size, TextureWrapMode wrap)
+        static void ConfigureTexture(string path, int size, TextureWrapMode wrap, bool colours = true)
         {
             var importer = AssetImporter.GetAtPath(path) as TextureImporter
-                ?? throw new InvalidOperationException($"Missing {path}. Run tools/pipeline/build_village_backdrop.py.");
+                ?? throw new InvalidOperationException($"Missing {path}. Run the build_village scripts in tools/pipeline.");
             importer.textureType = TextureImporterType.Default;
-            importer.sRGBTexture = true;
+            importer.sRGBTexture = colours;
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency = false; // The pipeline already carries the colours past the edges.
             importer.npotScale = TextureImporterNPOTScale.None;
@@ -661,7 +737,8 @@ namespace AIGC.Editor
             importer.mipmapEnabled = true;
             importer.wrapMode = wrap;
             importer.filterMode = FilterMode.Trilinear;
-            importer.anisoLevel = wrap == TextureWrapMode.Repeat ? 8 : 1;
+            // The street is seen at a low angle.
+            importer.anisoLevel = wrap == TextureWrapMode.Repeat || !colours ? 8 : 1;
             importer.textureCompression = TextureImporterCompression.CompressedHQ;
             // Unity keeps the layers uncompressed, also with a BC7 override, because they are no powers of two and have
             // mipmaps. They take about 100 MB of graphics memory and show no block artefacts.

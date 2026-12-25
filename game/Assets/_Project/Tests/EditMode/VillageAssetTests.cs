@@ -48,6 +48,70 @@ namespace AIGC.Tests
         }
 
         [Test]
+        public void StreetIsWornInBothLightsAndTheWearSpansWhatTheCameraSees()
+        {
+            var earth = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "StreetEarth.png");
+            var wear = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "StreetWear.png");
+            Assert.IsNotNull(earth, "Run tools/pipeline/build_village_wear.py");
+            Assert.IsNotNull(wear, "Run tools/pipeline/build_village_wear.py");
+            Assert.AreEqual(TextureWrapMode.Repeat, earth.wrapMode);
+            Assert.AreEqual(new Vector2Int(8192, 512), new Vector2Int(wear.width, wear.height));
+            Assert.AreEqual(TextureWrapMode.Clamp, wear.wrapMode);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(Root + "StreetWear.png");
+            Assert.IsFalse(importer.sRGBTexture, "The wear map holds amounts, not colours");
+            Assert.IsTrue(importer.DoesSourceTextureHaveAlpha(), "Cracks and stains are in alpha");
+
+            foreach (string path in new[] { "Generated/Street.mat", "Stage/Generated/Cobbled street.mat" })
+            {
+                var street = AssetDatabase.LoadAssetAtPath<Material>(Root + path);
+                Assert.AreEqual("AIGC/Village Street", street.shader.name, path);
+                Assert.AreEqual(wear, street.GetTexture("_WearMap"), path);
+                Assert.AreEqual(earth, street.GetTexture("_EarthMap"), path);
+                Assert.IsNotNull(street.GetTexture("_ReliefMap"), $"{path} needs the height of the stones");
+                Assert.Greater(street.GetFloat("_Wear"), 0f, path);
+            }
+
+            WithScenes((village, _) =>
+            {
+                var street = All<MeshRenderer>(village).Single(r => r.name == "Cobbled street");
+                Assert.AreEqual("Street", street.sharedMaterial.name);
+                Assert.AreEqual(Vector3.zero, street.transform.position, "The wear map lies in world units");
+                // The map ends at the kerb. The camera sees 2 units past both ends of the lane and down to about z -5.4.
+                var lane = All<BoxCollider2D>(village).Single(c => c.name == "Camera bounds").bounds;
+                var area = street.sharedMaterial.GetVector("_WearArea");
+                Assert.Less(area.x, lane.min.x - 2f);
+                Assert.Greater(area.x + area.z, lane.max.x + 2f);
+                Assert.Less(area.y, -5.5f);
+                Assert.AreEqual(street.bounds.max.z, area.y + area.w, 0.001f);
+            });
+        }
+
+        [Test]
+        public void PeopleAreShownLargerButHardlyTallerThanTheTavernDoor()
+        {
+            WithScenes((village, forest) =>
+            {
+                PlayerMotor here = All<PlayerMotor>(village).Single(), there = All<PlayerMotor>(forest).Single();
+                float size = here.Visual.localScale.y;
+                Assert.Greater(size, 1.1f, "The houses tower over her at her own size");
+                Assert.AreEqual(Vector3.one, there.Visual.localScale, "Only the village enlarges her");
+                Assert.AreEqual(Vector3.one, here.transform.localScale, "Her body keeps its size");
+                Assert.AreEqual(there.GetComponent<CapsuleCollider2D>().size, here.GetComponent<CapsuleCollider2D>().size);
+                // The models hang half a body below the visual.
+                float half = -here.GetComponentInChildren<HunterPoser>(true).Model.localPosition.y;
+                Assert.AreEqual(-half, here.Visual.localPosition.y - half * size, 0.001f, "Her feet stay on the street");
+                foreach (var villager in All<Bystander>(village))
+                {
+                    Assert.AreEqual(size, villager.transform.localScale.y, 0.001f, villager.name);
+                    Assert.AreEqual(0f, villager.transform.position.y, 0.001f, villager.name);
+                }
+                // She is 1.7 m tall and never stands in the doorway. Much taller than the door would look wrong in front of it.
+                var door = All<SwingDoor>(village).OrderBy(d => d.Arch.First().x).First();
+                Assert.Less(1.7f * size, door.Arch.Max(p => p.y) * 1.05f, "She outgrows the door");
+            });
+        }
+
+        [Test]
         public void ExitsLeadToEntriesThatExistAndNobodyArrivesInsideAnExit()
         {
             WithScenes((village, forest) =>
@@ -124,7 +188,7 @@ namespace AIGC.Tests
         public void VillageArtStaysInTheVillage()
         {
             var village = AssetDatabase.GetDependencies(Scenes + Village + ".unity");
-            foreach (string path in Layers.Select(l => l.File).Append("StreetCobbles.png").Append("VillageVolume.asset"))
+            foreach (string path in Layers.Select(l => l.File).Concat(new[] { "StreetCobbles.png", "StreetEarth.png", "StreetWear.png", "VillageVolume.asset" }))
                 CollectionAssert.Contains(village, Root + path);
             foreach (string other in new[] { Forest, "ForestAstra", "ForestEncounter", "CombatRoom", "FirstRoom" })
                 Assert.IsFalse(AssetDatabase.GetDependencies($"{Scenes}{other}.unity").Any(a => a.StartsWith(Root)), other);

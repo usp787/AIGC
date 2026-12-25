@@ -37,7 +37,8 @@ namespace AIGC
                     float lift = bounds.min.y - Height;
                     // On the way out of a room only the visual walks on, possibly into the picture.
                     Vector3 at = motors[i] && motors[i].Leaving ? motors[i].Visual.position : new Vector3(bounds.center.x,0,0);
-                    foot = new Vector4(at.x, at.z, Mathf.Clamp01(1 - Mathf.Abs(lift)*1.32f), 0);
+                    // The last value is the size of the visual, for the surfaces that fit the shadow to it.
+                    foot = new Vector4(at.x, at.z, Mathf.Clamp01(1 - Mathf.Abs(lift)*1.32f), motors[i] ? motors[i].Visual.lossyScale.y : 1);
                 }
                 block.SetVector(Feet[i],foot);
             }

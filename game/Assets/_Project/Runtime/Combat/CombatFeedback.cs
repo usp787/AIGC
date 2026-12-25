@@ -40,7 +40,7 @@ namespace AIGC
         private bool hidden;
         private float flashUntil = float.NegativeInfinity;
         private float defeatedAt = float.NegativeInfinity;
-        private Vector3 rest;
+        private Vector3 rest, size = Vector3.one;
         private float rattle;
 
         /// <summary>Colour set by the owner each frame, e.g. an attack telegraph. Null keeps the material colour.</summary>
@@ -58,7 +58,10 @@ namespace AIGC
                     tintTargets.Add(r);
             }
             if (VisualRoot != null)
+            {
                 rest = VisualRoot.localPosition;
+                size = VisualRoot.localScale;
+            }
             block = new MaterialPropertyBlock();
             health.Damaged += hit => { flashUntil = Time.time + flashSeconds; rattle = hit.Freeze * RattleWidth; UpdateBar(); };
             health.Died += () => defeatedAt = Time.time;
@@ -70,7 +73,7 @@ namespace AIGC
         {
             defeatedAt = float.NegativeInfinity;
             if (VisualRoot != null)
-                VisualRoot.localScale = Vector3.one;
+                VisualRoot.localScale = size;
             UpdateBar();
         }
 
@@ -139,7 +142,7 @@ namespace AIGC
             if (health.Dead && VisualRoot != null)
             {
                 float t = Mathf.Clamp01((Time.time - defeatedAt) / defeatSquashSeconds);
-                VisualRoot.localScale = new Vector3(1f + 0.15f * t, Mathf.Lerp(1f, 0.3f, t), 1f);
+                VisualRoot.localScale = Vector3.Scale(size, new Vector3(1f + 0.15f * t, Mathf.Lerp(1f, 0.3f, t), 1f));
             }
         }
     }

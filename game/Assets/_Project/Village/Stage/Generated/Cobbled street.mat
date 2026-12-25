@@ -27,17 +27,31 @@ Material:
         m_Texture: {fileID: 2800000, guid: d4895e5e3e37f4c41a9e8dbd15889062, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _EarthMap:
+        m_Texture: {fileID: 2800000, guid: d0400bbecacfef74c8d0ab469056aae0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _ReliefMap:
         m_Texture: {fileID: 2800000, guid: d9b854d9ee00ebe42b0d89fe74a93131, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _WearMap:
+        m_Texture: {fileID: 2800000, guid: 9bbf10b61c361124e9af612b233fba0d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Contact: 0.79
     - _Earth: 0.05
+    - _EarthLevel: 0
+    - _Moss: 0.8
     - _Relief: 0.6
     - _Smoothness: 0.42
+    - _Wear: 1
     m_Colors:
     - _BaseColor: {r: 0.95, g: 0.97, b: 1, a: 1}
+    - _EarthTile: {r: 6.1, g: 12.2, b: 0, a: 0}
+    - _MossColor: {r: 0.28, g: 0.375, b: 0.17, a: 1}
+    - _WearArea: {r: -8, g: -6.24, b: 98, a: 10.24}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

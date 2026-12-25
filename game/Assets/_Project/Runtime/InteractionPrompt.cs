@@ -7,7 +7,7 @@ namespace AIGC
     [DefaultExecutionOrder(1000)] // After the camera has moved.
     public sealed class InteractionPrompt : MonoBehaviour
     {
-        /// <summary>Height over the centre of the player's body.</summary>
+        /// <summary>Height over the centre of the player's visual, which may be larger than the body.</summary>
         private const float Rise = 1.3f;
         private const float FadeSeconds = 0.12f;
         /// <summary>Smallest distance to the side of the screen.</summary>
@@ -44,7 +44,7 @@ namespace AIGC
                 plate.sizeDelta = new Vector2(label.preferredWidth + 44f, 46f);
             }
             // Anchors instead of pixels, so the canvas scale does not matter.
-            Vector2 place = camera.WorldToViewportPoint(item.Visitor.transform.position + Vector3.up * Rise);
+            Vector2 place = camera.WorldToViewportPoint(item.Visitor.Visual.TransformPoint(Vector3.up * Rise));
             // At the end of a room the player stands close to the side of the screen.
             float half = plate.sizeDelta.x / 2f / screen.rect.width, margin = Margin / screen.rect.width;
             place.x = Mathf.Clamp(place.x, half + margin, 1f - half - margin);

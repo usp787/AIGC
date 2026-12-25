@@ -7,7 +7,8 @@
 Reads the raw Gemini takes from scratch/art-demo/village-street/ (Git-ignored, see
 art/concepts/border-village/street-backdrop-requests.md) and writes to game/Assets/_Project/Village/:
 
-    StreetFront.png     tavern, walls, hedges, church, gate and pavement, without the forge. See-through elsewhere
+    StreetFront.png     tavern, walls, hedges, church, gate and pavement, without the forge. See-through elsewhere.
+                        The pavement is aged a little by worn_pavement in build_village_wear.py
     Forge.png           the forge alone, at its painted size and without its flames. The scene scales it
     ForgeFire.png       the light of the flames, to be added on top of the forge
     ForgeSmoke.png      the smoke over its chimney
@@ -31,6 +32,8 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+
+from build_village_wear import worn_pavement
 
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "scratch" / "art-demo" / "village-street"
@@ -669,6 +672,8 @@ def main():
         "StreetHills.png": (hills, hills_alpha),
         "StreetSky.png": (sky, None),
     }
+    rgb, alpha = layers["StreetFront.png"]
+    layers["StreetFront.png"] = worn_pavement(rgb), alpha
     for name, (rgb, alpha) in layers.items():
         x0, y0, x1, y1 = BOXES[name]
         save(OUTPUT / name, rgb[y0:y1, x0:x1], None if alpha is None else alpha[y0:y1, x0:x1])

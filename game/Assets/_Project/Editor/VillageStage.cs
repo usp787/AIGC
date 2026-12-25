@@ -167,14 +167,20 @@ namespace AIGC.Editor
             Keep(smoke);
             yield return Use(plume, smoke);
 
+            yield return Use(find("Cobbled street"), StreetMaterial());
+        }
+
+        internal static Material StreetMaterial()
+        {
             var stones = Shaded("Cobbled street", "AIGC/Village Street");
-            stones.SetTexture("_BaseMap", Picture(VillageStreet.CobblesPath));
-            stones.SetTexture("_ReliefMap", Picture($"{Root}/CobblesRelief.png"));
+            VillageStreet.Cobbles(stones);
+            // The low sun turns the moss brown, so it is greener here.
+            stones.SetColor("_MossColor", new Color(0.28f, 0.375f, 0.17f));
             stones.SetColor("_BaseColor", new Color(0.95f, 0.97f, 1f));
             stones.SetFloat("_Relief", 0.6f);
             stones.SetFloat("_Smoothness", 0.42f);
             Keep(stones);
-            yield return Use(find("Cobbled street"), stones);
+            return stones;
         }
 
         static StageLighting.Repaint Use(Renderer renderer, Material material)
