@@ -3,7 +3,10 @@ using UnityEngine.UI;
 
 namespace AIGC
 {
-    /// <summary>Screen overlay built at runtime: player health, objective, controls and a result banner.</summary>
+    /// <summary>
+    /// Screen overlay built at runtime: player health, objective, controls and a result banner. It makes room while a
+    /// <see cref="RevealCamera"/> shows something.
+    /// </summary>
     [RequireComponent(typeof(CombatRoom))]
     public sealed class CombatHud : MonoBehaviour
     {
@@ -14,16 +17,21 @@ namespace AIGC
         [SerializeField] private Color empty = new(0.08f, 0.12f, 0.18f, 0.85f);
 
         private CombatRoom room;
+        private RevealCamera view;
+        private CanvasGroup group;
         private Image[] pips;
         private Text objective;
         private Text banner;
         private string shownObjective;
         private int shownHealth = -1;
 
+        /// <summary>How visible the overlay is, from 0 to 1.</summary>
+        public float Alpha => group.alpha;
+
         private void Awake()
         {
             room = GetComponent<CombatRoom>();
-            var canvasObject = new GameObject("HUD", typeof(Canvas), typeof(CanvasScaler));
+            var canvasObject = new GameObject("HUD", typeof(Canvas), typeof(CanvasScaler), typeof(CanvasGroup));
             canvasObject.transform.SetParent(transform, false);
             var canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -32,6 +40,8 @@ namespace AIGC
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
+            group = canvasObject.GetComponent<CanvasGroup>();
+            view = FindAnyObjectByType<RevealCamera>();
             var root = canvasObject.transform;
 
             int max = room.Player != null ? room.Player.Health.Max : 0;
@@ -76,6 +86,9 @@ namespace AIGC
 
         private void LateUpdate()
         {
+            // Gone early on the way there, and back only at the end of the return.
+            if (view != null)
+                group.alpha = Mathf.Clamp01(1f - 3f * view.Share);
             if (room.Player != null && room.Player.Health.Current != shownHealth)
             {
                 shownHealth = room.Player.Health.Current;

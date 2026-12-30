@@ -6,7 +6,7 @@ namespace AIGC
     /// Leads to a named entry in another room, when the player presses the interact key in it or as soon as the player
     /// walks in. Without the other room in the build, the exit shows no prompt and does nothing.
     /// </summary>
-    public sealed class RoomExit : Interactable
+    public class RoomExit : Interactable
     {
         [Tooltip("Name of the scene to load.")]
         public string Destination;
@@ -46,19 +46,26 @@ namespace AIGC
 
         public override void Use()
         {
-            var travel = RoomTravel.Instance;
             var motor = Visitor;
-            if (travel == null || motor == null || !travel.Go(Destination, EntryId))
-                return;
+            if (motor != null && StartTravel())
+                TakeOver(motor);
+        }
+
+        /// <summary>Starts the fade to the other room.</summary>
+        protected bool StartTravel() => RoomTravel.Instance != null && RoomTravel.Instance.Go(Destination, EntryId);
+
+        /// <summary>The player takes no more input and walks toward the other room, after a wait if there is one.</summary>
+        protected void TakeOver(PlayerMotor motor, float wait = 0f)
+        {
             if (motor.TryGetComponent(out PlayerCombat combat))
             {
                 // Nothing may hit the player or start a strike on the way out.
-                combat.Health.Shield(10f);
+                combat.Health.Shield(10f + wait);
                 combat.enabled = false;
             }
             Vector3 way = Toward - motor.transform.position;
             way.y = 0f;
-            motor.Leave(way);
+            motor.Leave(way, wait);
         }
 
         private void OnDrawGizmos()

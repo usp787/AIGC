@@ -26,10 +26,13 @@ namespace AIGC.Editor
         /// <summary>The entry here for whoever comes from the forest road, and the one on the forest road.</summary>
         public const string FromForest = "From the forest road", FromHere = "From the fallen trees";
         public const string PassageName = "Fallen trees passage";
+        /// <summary>The entry here for whoever comes back from the castle.</summary>
+        public const string FromCastle = "From the castle gate";
 
         // Gameplay layout. The road enters at Y = 0 and leaves at Y = 1. Lower ground runs under everything.
         public const float RoomWidth = 46f, SpawnX = 3.4f;
         const float Body = 0.82f, GoblinBody = 0.7f;
+        const float GoblinX = 38.4f, FightEnd = 41f;
         const float WestEnd = 9f, WestTop = 0f, EastStart = 33f, EastTop = 1f, LowPath = -2.6f;
         /// <summary>The hollow under the western road: from here to its end, and the height of its ceiling.</summary>
         const float HollowStart = 4.6f, HollowTop = -0.5f, HollowBack = 2.4f;
@@ -103,6 +106,7 @@ namespace AIGC.Editor
             pass.LoadMaterials();
             var player = Course(room);
             var (encounter, goblin) = FarBank(room);
+            CastlePassage(room);
             var scenery = Child(room, "Scenery");
             var bodies = new[] { player.GetComponent<Health>(), goblin };
             Backdrop(scenery);
@@ -120,7 +124,7 @@ namespace AIGC.Editor
             state.ExitWaiting = unlit;
             state.ExitReached = lit;
             state.TrainingHint = "Cross the gully on the fallen trees. A dodge in mid-air carries further than a jump.";
-            state.ClearedHint = "The way is clear. The road ends here for now. Press R / View to fight again, or go back west.";
+            state.ClearedHint = "The way is clear. The castle gate lies ahead. Press R / View to fight again.";
             room.gameObject.AddComponent<CombatHud>();
 
             // The builder saves its own assets one by one. SaveAssets would also write materials that Unity upgraded in memory.
@@ -204,21 +208,30 @@ namespace AIGC.Editor
         static (Encounter, Health) FarBank(Transform room)
         {
             var encounters = Child(room, "Encounters");
-            var goblin = Instance(GoblinIllustrated.PrefabPath("GoblinBlade"), encounters, new Vector3(41.5f, EastTop + GoblinBody, 0f));
+            var goblin = Instance(GoblinIllustrated.PrefabPath("GoblinBlade"), encounters, new Vector3(GoblinX, EastTop + GoblinBody, 0f));
             var pursuer = goblin.GetComponent<Pursuer>();
             var settings = new SerializedObject(pursuer);
-            // It turns back before the lip and leaves the player room to land.
-            settings.FindProperty("leash").vector2Value = new Vector2(EastStart + 1.4f, RoomWidth - 1.2f);
+            // It turns back before the lip and leaves the player room to land. In the east it keeps away from the arrival.
+            settings.FindProperty("leash").vector2Value = new Vector2(EastStart + 1.4f, FightEnd - 0.4f);
             settings.ApplyModifiedPropertiesWithoutUndo();
             PrefabUtility.RecordPrefabInstancePropertyModifications(pursuer);
-            // Behind the longest landing after the widest gap, and above the low path.
-            var trigger = Block(encounters, "Far bank", EastStart + 2.5f, RoomWidth, EastTop + 8f, EastTop + 0.2f);
+            // Behind the longest landing after the widest gap, above the low path, and short of whoever comes from the castle.
+            var trigger = Block(encounters, "Far bank", EastStart + 2.5f, FightEnd, EastTop + 8f, EastTop + 0.2f);
             trigger.isTrigger = true;
             var encounter = trigger.gameObject.AddComponent<Encounter>();
             encounter.Title = "Far bank";
             encounter.Hint = "The raised cleaver comes before each swing. Dodge through, then strike.";
             encounter.Enemies = new[] { goblin.GetComponent<Health>() };
             return (encounter, encounter.Enemies[0]);
+        }
+
+        /// <summary>The way on to the castle. A shrine and a broken viaduct will lie in between.</summary>
+        static void CastlePassage(Transform room)
+        {
+            var passage = Child(room, "Castle passage");
+            Entry(passage, FromCastle, new Vector2(RoomWidth - 3f, EastTop + Body), -1);
+            Exit(passage, "To the castle gate", RoomWidth - 0.95f, RoomWidth - 0.05f, EastTop, "GreatGate", GreatGateRoom.FromForest,
+                "Go on to the castle", new Vector3(RoomWidth + 8f, 0f, 0f));
         }
 
         static GameObject Instance(string path, Transform parent, Vector3 position)

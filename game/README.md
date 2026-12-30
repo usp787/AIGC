@@ -74,6 +74,45 @@ Only run a deliberate reset after preserving affected work and coordinating with
 & 'game\Builds\Phase2\AIGC.exe' -screen-fullscreen 1 -screen-width 1920 -screen-height 1080 -benchmark -benchmark-out "$PWD\game\Logs\FramePacing.txt"
 ```
 
+## Play Phase4C-Castle
+
+Run `Builds/Phase4C-Castle/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in the [village](#play-phase4a-village). Go through the gate, along the [forest road](#play-phase3e-stage) and across the [fallen trees](#play-phase4b-fallentrees). The far end of the gully leads to the castle. Tab also reaches both new rooms directly. The [controls](#play-combatroom) are the usual ones.
+
+- **[GreatGate](Assets/_Project/Scenes/GreatGate.unity)** — A terrace of 47 units under the burning sky, with one gate of 21 units in the middle. The camera follows her as in the forest, so the gate towers out of the picture.
+- **Opening the gate** — F, or B on a gamepad. She turns to the gate and waits, the camera draws back until all of it is in the picture, the leaves swing inward, and she walks into the dark by herself. The gate is closed again on every visit, also after a retry.
+- **[GrandHall](Assets/_Project/Scenes/GrandHall.unity)** — She arrives at the left end. Walking out there leads back to the gate without a key. The stairs, the gallery and the doors are painted and do not work yet.
+- **The saint** — In front of the damaged statue, whose raised hand is empty, F or B lets the camera rise from its foot until the whole statue is in the picture. The same key ends it at any time. Once the camera has arrived, a step is enough. Talking and reactions come later.
+- **Not there yet** — Enemies, sound, and the two rooms between the forest and the castle: the wayside shrine and the overlook with the broken viaduct. Until they exist, the gully leads straight to the gate.
+
+### Castle camera and gate size
+
+Both are meant to be changed by hand. Open the scene and select `GreatGate/Side camera` or `GrandHall/Side camera`. Its [Reveal Camera](Assets/_Project/Runtime/RevealCamera.cs) has a usual framing and one that shows the gate or the statue. Outside Play Mode, drag **Preview** to see every moment of the way between them. The picture follows each change at once. The game ignores Preview, but set it back to 0 before saving, because a test checks that.
+
+| Value | Meaning | Gate | Hall |
+| --- | --- | --- | --- |
+| Usual, Shown: Distance | Metres to the lane. Larger shows more and makes her smaller. | 20, 47 | 20, 19 |
+| Usual, Shown: Pitch | Degrees the camera looks down. A negative value looks up. | 5, 2 | 4.5, -4.5 |
+| Usual, Shown: Ground | Height of the lane in the picture, as a share from below | 0.145, 0.105 | 0.165, 0.01 |
+| Through | A framing on the way, close to the foot of the statue, from where the picture rises | none | 12, 3, 0.1 |
+| Through At | Share of the time in which the picture gets there. 0 goes straight to Shown. | 0 | 0.3 |
+| Reveal Time, Return Time | Seconds of the way there and back | 2.2, 1 | 3.4, 1.2 |
+| Centre | How far the picture leaves her for the middle of the gate or statue | 0.95 | 1 |
+
+The leaves of the gate start to move after `Pause` on `GreatGate/Great gate`, 1.4 s. For another size of the gate, change `GateSize` in [GreatGateRoom.cs](Assets/_Project/Editor/GreatGateRoom.cs) and rebuild the room, because the leaves, lanterns and lamps have to grow with it. The size of the saint is `SaintScale` in [GrandHall.cs](Assets/_Project/Editor/GrandHall.cs), in pixels per metre, so a smaller number makes her larger.
+
+### How the castle rooms are built
+
+The rooms are pictures at real depths, like the village. [build_castle_rooms.py](../tools/pipeline/build_castle_rooms.py) cuts them out of the castle images and writes [measures.json](Assets/_Project/Castle/measures.json), which tells the builders where lanterns, candles and axes are. [CastleKit](Assets/_Project/Editor/CastleKit.cs) holds what both builders share. Generated materials and meshes are in [Castle/Generated](Assets/_Project/Castle/Generated).
+
+- **Sky** — [ThermalSky.shader](Assets/_Project/Castle/Shaders/ThermalSky.shader) reads the painted clouds as heat and colours them with a palette. The clouds drift, boil and shift their colours slowly. Contrast, Level, Pulse and Glow are on `Thermal sky.mat`. Green in Glow turns the yellow into lemon, so it is almost only red.
+- **Floor** — [CastleFloor.shader](Assets/_Project/Castle/Shaders/CastleFloor.shader) mirrors the finished picture. It knows the depths of the wall, the gate or statue, and the heroine (`_Planes`), so there is no second camera. What is outside the screen has no reflection. Everything it mirrors has to be drawn at a render queue of 2500 or less. On the terrace only the wet patches mirror.
+- **Gate** — [GreatGate](Assets/_Project/Runtime/GreatGate.cs) is a [RoomExit](Assets/_Project/Runtime/RoomExit.cs) with two hinges. It asks the camera for the whole gate, shakes it and lets dust fall. Behind the leaves is a black box.
+- **Things worth a look** — [Landmark](Assets/_Project/Runtime/Landmark.cs) is an [Interactable](Assets/_Project/Runtime/Interactable.cs) that lets the Reveal Camera of its room show something while the heroine stands still. It has no label while the picture moves, and the HUD fades out until the camera is back. Dialogue can start from it later.
+
+**Edit the saved scenes directly.** The menu **Tools > AIGC > Castle** has one command for each room that replaces the scene and every edit made in it (`-executeMethod AIGC.Editor.GreatGateRoom.Rebuild` or `GrandHall.Rebuild`). It also resets the materials in Castle/Generated, for example the sky, so note values worth keeping in the builder. `GreatGateRoom.Install` does both. **Build Windows player** in the same menu builds this edition and leaves the shared build list as it is.
+
+`-testFilter AIGC.Tests.CastleCaptureTests` writes views of both rooms and of the opening to `Recordings/Phase4C-Castle/`. To measure frame pacing, use the [benchmark command](#frame-rate) with `-benchmark-gate` or `-benchmark-hall`. The benchmark player starts beside the gate or the statue, where the most is in the picture, and all exits are off.
+
 ## Play Phase4B-FallenTrees
 
 Run `Builds/Phase4B-FallenTrees/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in the [village](#play-phase4a-village). Go through the gate, along the [forest road](#play-phase3e-stage) and past the lantern at its east end, which leads on to [FallenTrees](Assets/_Project/Scenes/FallenTrees.unity). Tab also reaches the room directly. The [controls](#play-combatroom) are the usual ones.
@@ -83,7 +122,7 @@ Run `Builds/Phase4B-FallenTrees/AIGC.exe` on Windows, keeping its data folder an
 - **Falling** — Costs time, not health. The low path runs under everything, and a rock on each side of the second trunk leads back up.
 - **Secret** — There is something on the low path, under the road the heroine arrives on. It gives nothing yet, and what it will be is open.
 - **Fight** — One cleaver goblin waits on the far bank and never leaves it. The lantern behind it lights when it is down.
-- **End of the road** — The wayside shrine is the next room and does not exist yet, so the only way out is back west.
+- **End of the road** — In this build the only way out is back west. In [Phase4C-Castle](#play-phase4c-castle) the far bank leads on to the castle gate, and the goblin waits a little further west, so that nobody meets it on the way back.
 
 **How it is built** — [FallenTrees.cs](Assets/_Project/Editor/FallenTrees.cs) builds the room from textures and backdrop layers that the forest already had. There are no new images. Its meshes and two materials are in [FallenTrees/Generated](Assets/_Project/Forest/FallenTrees/Generated). The size of every gap, trunk and rock is a constant at the top of the file, and the colliders under `Course` in the scene are separate from the scenery.
 

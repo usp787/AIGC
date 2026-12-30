@@ -17,13 +17,16 @@ namespace AIGC.Tests
 {
 #if UNITY_EDITOR
     /// <summary>
-    /// Registers the village and the two forest rooms in the build list for one test run, because a retry needs a build
+    /// Registers the rooms from the village to the castle in the build list for one test run, because a retry needs a build
     /// index. The saved list stays as it is.
     /// </summary>
     public sealed class VillageTestScenes : IPrebuildSetup, IPostBuildCleanup
     {
         private static readonly string[] Paths =
-            { "Assets/_Project/Scenes/VillageStreet.unity", "Assets/_Project/Scenes/ForestHeroine.unity", "Assets/_Project/Scenes/FallenTrees.unity" };
+        {
+            "Assets/_Project/Scenes/VillageStreet.unity", "Assets/_Project/Scenes/ForestHeroine.unity", "Assets/_Project/Scenes/FallenTrees.unity",
+            "Assets/_Project/Scenes/GreatGate.unity", "Assets/_Project/Scenes/GrandHall.unity"
+        };
         private const string AddedKey = "AIGC.VillageTestScenes.Added";
 
         public void Setup()
@@ -49,7 +52,8 @@ namespace AIGC.Tests
     /// gamepad after <see cref="AddPad"/>.</summary>
     public sealed class VillageRig
     {
-        public const string Village = "VillageStreet", Forest = "ForestHeroine", FallenTrees = "FallenTrees";
+        public const string Village = "VillageStreet", Forest = "ForestHeroine", FallenTrees = "FallenTrees",
+            Gate = "GreatGate", Hall = "GrandHall";
 
         public CombatRoom Room;
         public PlayerCombat Player;

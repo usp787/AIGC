@@ -2,7 +2,9 @@
 
 An original side-scrolling action game for Windows. The player explores connected rooms, defeats a boss, earns a movement ability and returns to reach a place they saw earlier. Characters and environments are 3D. Movement and combat stay on a 2D plane.
 
-**[Phase4B-FallenTrees playtest](game/README.md#play-phase4b-fallentrees)** — Run `game/Builds/Phase4B-FallenTrees/AIGC.exe` for the newest build. It starts in the village and leads through the forest road to a new room, a gully crossed on fallen trunks.
+**[Phase4C-Castle playtest](game/README.md#play-phase4c-castle)** — Run `game/Builds/Phase4C-Castle/AIGC.exe` for the newest build. It starts in the village and leads through the forest to the castle: a colossal gate under a burning sky, and the entrance hall behind it.
+
+**[Phase4B-FallenTrees playtest](game/README.md#play-phase4b-fallentrees)** — Run `game/Builds/Phase4B-FallenTrees/AIGC.exe` for the same way without the castle. It ends at a gully crossed on fallen trunks.
 
 **[Phase4A-Village playtest](game/README.md#play-phase4a-village)** — Run `game/Builds/Phase4A-Village/AIGC.exe` for the village and the forest room without the new one. The village is a dusk street from the tavern to the gate. The gate leads to the forest room of Phase3E-Stage and back.
 

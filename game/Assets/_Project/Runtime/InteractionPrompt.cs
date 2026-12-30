@@ -33,7 +33,7 @@ namespace AIGC
         {
             var item = Interaction.Current;
             var camera = Camera.main;
-            bool show = item != null && item.Visitor != null && camera != null;
+            bool show = item != null && item.Visitor != null && camera != null && !string.IsNullOrEmpty(item.Prompt);
             group.alpha = Mathf.MoveTowards(group.alpha, show ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds);
             if (!show)
                 return;

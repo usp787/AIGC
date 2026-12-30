@@ -34,7 +34,7 @@ namespace AIGC
         private bool held;
         private Vector2 heldVelocity;
         private Vector3 way;
-        private float leaving = -1f;
+        private float leaving = -1f, leaveAfter;
 
         public bool Grounded { get; private set; }
         /// <summary>Horizontal move input sampled this frame, from -1 to 1.</summary>
@@ -50,7 +50,8 @@ namespace AIGC
         /// <summary>True while the player walks out of the room. Only loading another room ends it.</summary>
         public bool Leaving => leaving >= 0f;
         /// <summary>The speed to pose. It differs from the body's while the player walks out of the room.</summary>
-        public Vector2 ShownVelocity => Leaving ? new Vector2(ExitSpeed * Facing, 0f) : body.linearVelocity;
+        public Vector2 ShownVelocity =>
+            Leaving && leaving < leaveAfter ? Vector2.zero : Leaving ? new Vector2(ExitSpeed * Facing, 0f) : body.linearVelocity;
 
         private void Awake()
         {
@@ -182,12 +183,13 @@ namespace AIGC
 
         /// <summary>
         /// Hands the player over to a room exit. The body stops, and only the visual walks on in the given direction,
-        /// which may lead into the picture.
+        /// which may lead into the picture. With a wait, the player first turns that way and stands.
         /// </summary>
-        public void Leave(Vector3 direction)
+        public void Leave(Vector3 direction, float wait = 0f)
         {
             if (Leaving)
                 return;
+            leaveAfter = wait;
             Hold(false);
             StopDash();
             way = direction.normalized;
@@ -202,7 +204,8 @@ namespace AIGC
             var from = Quaternion.Euler(0f, Facing < 0 ? 180f : 0f, 0f);
             var to = Quaternion.Euler(0f, -Mathf.Atan2(way.z, way.x) * Mathf.Rad2Deg, 0f);
             Visual.localRotation = Quaternion.Slerp(from, to, leaving / ExitTurn);
-            Visual.localPosition += way * (ExitSpeed * Time.deltaTime);
+            if (leaving >= leaveAfter)
+                Visual.localPosition += way * (ExitSpeed * Time.deltaTime);
         }
 
         private void StopDash()

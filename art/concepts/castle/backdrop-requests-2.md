@@ -172,7 +172,7 @@ AVOID: people, faces, eyes with lashes, saints, animals, crosses, pentagrams, le
 
 ## I7 — Saint
 
-The raised hand is empty on purpose. What she holds is a separate picture, so it can change with the story. The proposal is that she is the same woman as the small wooden figure from the wayside shrine: the castle took the village's saint and built her again in marble. **To drop that idea, attach only the hall and delete the second reference and the words in square brackets.**
+The raised hand is empty on purpose. What she holds is a separate picture, so it can change with the story. She is the same woman as the small wooden figure from the wayside shrine: the castle took the village's saint and built her again in marble. The user confirmed this on 2026-12-29 and wants the hand to stay empty for now. To drop the idea, attach only the hall and delete the second reference and the words in square brackets.
 
 ```text
 Generate ONE vertical 2:3 image at the highest available resolution. Follow this specification literally and keep every item in the AVOID list out of the picture.

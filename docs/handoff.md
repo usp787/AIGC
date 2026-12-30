@@ -1,30 +1,48 @@
 # Development handoff
 
-## Next levels: forest to castle (first room played, all images ready)
+## Great gate and entrance hall, second round (ready for user playtest)
 
-**Build: `game/Builds/Phase4B-FallenTrees/AIGC.exe`** (rebuilt on 2026-12-29). Claude Code was the Unity integrator and releases ownership here. Nothing of this section is committed.
+**Build: `game/Builds/Phase4C-Castle/AIGC.exe`** (rebuilt on 2026-12-29). Claude Code was the Unity integrator and releases ownership here. This section is not committed. The work on the fallen trees and all castle documents before it are.
+
+- **What the user asked for first** — One colossal gate seen from the front, with camera and size easy to change later. Behind it a gold and red hall after the GPT picture, with a damaged saint in the middle. Her raised hand stays empty for now, and she is the woman of the village shrine figure. The gate and the hall come first, the shrine and the overlook later.
+- **What the user changed after playing it**
+  - The camera draws back only for the key at the gate, not while walking. The same goes for the hall.
+  - Behind the open gate there is only black.
+  - She arrives at the left of the hall, and going left leads back.
+  - F or B in front of the saint lets the camera rise until the statue is in the picture. Dialogue and reactions come later.
+  - The gate is closed again on every visit.
+- **Result** — Two new rooms, [GreatGate and GrandHall](../game/README.md#play-phase4c-castle). The far bank of the fallen trees leads to the gate directly until the two rooms between them exist.
+- **To tune** — [Camera and gate size](../game/README.md#castle-camera-and-gate-size).
+- **New files**
+  - Runtime: `GreatGate.cs`, `RevealCamera.cs` and `Landmark.cs`.
+  - Editor: `CastleKit.cs` (shared by the castle builders), `GreatGateRoom.cs` and `GrandHall.cs`.
+  - Tests: `CastleTests`, `CastleAssetTests` and `CastleCaptureTests`.
+  - Assets: `Assets/_Project/Castle/` with three shaders, both scenes, and [build_castle_rooms.py](../tools/pipeline/build_castle_rooms.py).
+- **Changed files**
+  - `PlayerMotor` and `RoomExit`: an exit can make her wait before she walks. `RoomExit` is no longer sealed, because the gate derives from it.
+  - `InteractionPrompt`: an interactable with an empty prompt works without a label.
+  - `CombatHud`: fades out while a Reveal Camera shows something, because its hint covered the raised hand of the saint. Rooms without that camera are as before.
+  - `FallenTrees.cs` and `FallenTrees.unity`: the way to the castle, a new hint, and the goblin 2.4 units further west with a shorter leash and trigger. An object by object comparison shows no other change in the scene.
+  - `FramePacingProbe`: `-benchmark-gate` and `-benchmark-hall`. It turns everything with a key or an exit off during a benchmark. `VillageRig` and both test assemblies know the castle.
+- **Verification**
+  - Edit Mode, 138 of 138 (`game/Logs/CastleEdit.xml`). Play Mode, 104 of 104, with the 29 explicit captures skipped (`CastlePlay.xml`). The five castle captures ran separately (`castle4.xml`), before the HUD learned to fade.
+  - The castle tests cover the way from the forest into the hall and back without bouncing, a gate that is closed on every visit, a retry during the opening, a camera that stays close until the key, the whole gate and the whole statue in the picture, leaving the statue by key, step and dodge, and both ends of both rooms.
+  - A second run of the builders changed no asset and no object in the scenes.
+  - Player, RTX 4060 Laptop, 1080p window, with the gate or the statue in the picture: 60 FPS in both rooms, max 17.12 and 17.11 ms after the warm-up, no frame over 20 ms (`CastleBenchGate.txt`, `CastleBenchHall.txt`). Uncapped, a frame takes about 2.1 and 2.3 ms (`CastleBench*Uncapped.txt`).
+  - The built player showed the closed gate and the statue as in the editor, one picture each.
+  - Settings re-serialized by batch runs were restored.
+- **Not checked** — Playing by hand or with a real gamepad. The opening of the gate and the rising camera were seen only in editor captures, `game/Recordings/Phase4C-Castle/`, so a short stall the first time in the player is possible. Neither room has a [pipeline warmup](../game/README.md#pipeline-warmup) trace.
+- **Known limits** — No sound and no enemies. The stairs, the gallery and the doors of the hall are painted. The hall picture is enlarged and looks slightly soft at 1080p, most of all while the camera is close to the foot of the statue. What lies outside the screen has no reflection in the floors.
+- **Next check** — The user plays both rooms again. Then come the wayside shrine and the overlook with the broken viaduct, which go between the fallen trees and the gate.
+
+## Forest to castle: plan and earlier work
 
 - **Plan** — Seven rooms from the forest road to a castle chapel. The user chose the direction on 2026-12-29 and confirmed the first two rewards: the shrine figure at the end of the gallery and the church bell after the chapel boss. The decisions and the room list are in the [castle image requests](../art/concepts/castle/backdrop-requests.md).
-- **Images** — All sixteen of the first round exist, in the ignored `scratch/art-demo/castle/`. The [second round](../art/concepts/castle/backdrop-requests-2.md) exists too: a colossal gate, a gold and red hall and gallery, a damaged saint, what she holds, a rose window and a carpet. `names.md` in that folder lists every file.
-- **Look of the castle** — The user chose the hall by GPT, `i1b-grand-hall.png`, over the one by Gemini, and all castle work follows it. The other pictures need no second generation. [grade_castle_art.py](../tools/pipeline/grade_castle_art.py) gives them its gold, red and black. Results and `compare.png` are in `scratch/art-demo/castle/graded/`. The hall has 1911 pixels for about two screens, so it is enlarged about 1.6 times in the game. A sharpened test crop looked fine beside the gallery.
-- **I1b candidate** — Codex generated `scratch/art-demo/castle/i1b-grand-hall.png` from the chapel reference and verified the 1911 × 819 PNG. The runners and gold rails extend into the dark lower band. Check heroine contrast there before using this candidate in Unity.
-- **Sky** — The user wants the contrast of the thermal sky in the GPT concept. No new image is needed: [build_castle_sky.py](../tools/pipeline/build_castle_sky.py) recolours E2. The result waits for the user's verdict in `e2-sky-compare.png`. No room uses it yet.
-- **Built** — [Fallen trees](../game/README.md#play-phase4b-fallentrees), from existing textures and layers only. The user played it on 2026-12-29 and found the hidden hollow.
-- **Second change, 2026-12-29** — The user asked for no key between forest rooms and from the forest to the village. The three forest exits now work [by walking out](../game/README.md#play-phase4b-fallentrees), 0.9 units wide at the edge of the room. The village gate keeps the key, because the user did not name it.
-  - `RoomExit.Automatic`, `Interactable.NeedsKey` and `Interaction` are the new code. `VillageStreet.ConnectForest` and `FallenTrees.Install` placed the exits. A comparison with the previous scenes shows only the three exits changed.
-- **New files** — `Editor/FallenTrees.cs`, `Runtime/OldLantern.cs`, `Runtime/Presentation/HiddenRoom.cs`, `Forest/FallenTrees/`, `Scenes/FallenTrees.unity`, `FallenTreesTests`, `FallenTreesAssetTests`, `FallenTreesCaptureTests`, `tools/pipeline/build_castle_sky.py` and `tools/pipeline/grade_castle_art.py`.
-- **Changed files**
-  - `ForestHeroine.unity`: the passage east, both exits, a new hint after the fight, and a fight trigger that ends at x 35 instead of 40.
-  - `ForestStage.cs` and `ForestEncounterBuilder.cs`: helpers opened to the new builder, same behaviour.
-  - `CombatRoom.cs` and `FramePacingProbe.cs`: `-benchmark-fallen`. The village tests know the new room and the exits.
-- **Verification**
-  - With the new exits: Edit Mode, 132 of 132 (`game/Logs/AutoExitEdit.xml`). Play Mode, 98 of 98, with the 24 explicit captures skipped (`AutoExitPlayAll.xml`). New tests: she leaves without a label or a key, a step back after arriving stays in the room, a jump into the exit waits for the landing, and an exit without its room is a wall.
-  - The rebuilt player started and ran the benchmark at 60.0 FPS, max 17.47 ms (`AutoExitBench.txt`).
-  - The first build of the room: a second rebuild changed none of the 125 generated files. 1080p window: 60.0 FPS, max 17.51 ms (`FallenBench.txt`, `FallenBenchAgain.txt`). Its very first start had one frame of 73 ms, and later runs had none. This room has no [pipeline warmup](../game/README.md#pipeline-warmup) trace.
-  - Settings re-serialized by batch runs were restored.
-- **Not checked** — The new exits in the built player by hand or with a gamepad. The captures were not repeated after the exits changed.
-- **Open** — What the hollow gives. The user decided against a resting place and wants to choose later. What the saint holds, with three candidates in the second round. Whether she is the woman of the shrine figure.
-- **Next check** — The user looks at `graded/compare.png` and `e2-sky-compare.png` and settles the open points. Then build the rooms, starting with the great gate and the entrance hall. No further image is needed for any of the rooms.
+- **Images** — All of both rounds exist, in the ignored `scratch/art-demo/castle/`. `names.md` in that folder lists every file. No further image is needed for any of the rooms.
+- **Look of the castle** — The user chose the hall by GPT, `i1b-grand-hall.png`, and all castle work follows it. [grade_castle_art.py](../tools/pipeline/grade_castle_art.py) gives the Gemini pictures its gold, red and black, with results in `graded/`. [build_castle_sky.py](../tools/pipeline/build_castle_sky.py) turns the painted sky into heat and a palette.
+- **[Fallen trees](../game/README.md#play-phase4b-fallentrees)** — Played by the user on 2026-12-29, who found the hidden hollow. It stays as it is and is not a resting place. Its purpose comes later.
+- **Exits without a key** — The user asked for no key between forest rooms and from the forest to the village. The village gate keeps the key, because the user did not name it.
+- **Later** — Long gallery, chapel, living armour and gargoyle. After the rooms: the boss, the double jump and saving.
 
 ## Village street and the way to the forest (ready for user playtest)
 

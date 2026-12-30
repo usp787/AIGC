@@ -9,7 +9,7 @@ namespace AIGC
     [RequireComponent(typeof(Collider2D))]
     public abstract class Interactable : MonoBehaviour
     {
-        /// <summary>What the key does here, in a few words.</summary>
+        /// <summary>What the key does here, in a few words. While it is empty, the key works without a label.</summary>
         public abstract string Prompt { get; }
         /// <summary>False for something that happens by itself as soon as it is <see cref="Ready"/>. It shows no prompt.</summary>
         public virtual bool NeedsKey => true;

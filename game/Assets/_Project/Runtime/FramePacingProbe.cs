@@ -21,7 +21,8 @@ namespace AIGC
     /// player runs the combat benchmark: it loads CombatRoom whatever the startup scene is, drives a virtual gamepad
     /// in the last arena, records unscaled frame times after a warm-up, writes a report and quits. Optional:
     /// -benchmark-warmup, -benchmark-seconds and -benchmark-out. Use -benchmark-forest for ForestAstra
-    /// or -benchmark-fallen for FallenTrees, or -benchmark-village for VillageStreet, which has no enemies.
+    /// or -benchmark-fallen for FallenTrees, or -benchmark-village, -benchmark-gate or -benchmark-hall for VillageStreet,
+    /// GreatGate or GrandHall, which have no enemies.
     /// -benchmark-uncapped lifts the 60 FPS cap for the run, so frame times show the cost of a change, not the cap.
     /// The report also lists every frame over 25 ms in the whole run with the gameplay events around it.
     /// -benchmark-trace followed by a file path saves every pipeline state the run draws with, as a collection for
@@ -77,6 +78,8 @@ namespace AIGC
                     case "-benchmark-forest": benchmark = true; benchmarkForest = true; benchmarkScene = "ForestAstra"; break;
                     case "-benchmark-village": benchmark = true; benchmarkScene = "VillageStreet"; break;
                     case "-benchmark-fallen": benchmark = true; benchmarkScene = "FallenTrees"; break;
+                    case "-benchmark-gate": benchmark = true; benchmarkScene = "GreatGate"; break;
+                    case "-benchmark-hall": benchmark = true; benchmarkScene = "GrandHall"; break;
                     case "-benchmark-uncapped": uncapped = true; break;
                     case "-benchmark-warmup": warmup = ParseSeconds(args, ++i, warmup); break;
                     case "-benchmark-seconds": duration = ParseSeconds(args, ++i, duration); break;
@@ -117,6 +120,16 @@ namespace AIGC
                 return;
             }
             room.BeginBenchmark();
+            // The bot must not walk or press its way into another room, or use anything else.
+            foreach (var item in FindObjectsByType<Interactable>(FindObjectsInactive.Exclude))
+                item.GetComponent<Collider2D>().enabled = false;
+            var large = FindAnyObjectByType<RevealCamera>();
+            if (large != null)
+            {
+                // The largest picture that the room can show.
+                room.Player.Motor.Warp(new Vector2(large.Focus - 4f, room.Player.transform.position.y));
+                large.Reveal = true;
+            }
             if (uncapped)
             {
                 QualitySettings.vSyncCount = 0;
