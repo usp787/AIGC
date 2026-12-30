@@ -3,9 +3,8 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 using static AIGC.Editor.CastleKit;
+using static AIGC.Editor.RoomKit;
 
 namespace AIGC.Editor
 {
@@ -20,7 +19,7 @@ namespace AIGC.Editor
     {
         public const string ScenePath = Scenes + "GreatGate.unity";
         public const string BuildPath = "Builds/Phase4C-Castle/AIGC.exe";
-        public const string FromForest = "From the forest", FromHall = "From the entrance hall";
+        public const string FromOverlook = "From the overlook", FromHall = "From the entrance hall";
 
         // Start tuning here. The scene keeps the camera values on "Side camera" and the gate under "Scenery/Gate".
         /// <summary>1 is 90 pixels of the painting per unit: 21 units to the tip of the spire, leaves of 12 units.</summary>
@@ -48,7 +47,7 @@ namespace AIGC.Editor
         public static void Build()
         {
             ProjectChecks.Run();
-            string[] path = { VillageStreet.ScenePath, HeroineForest.ScenePath, FallenTrees.ScenePath, ScenePath, GrandHall.ScenePath };
+            string[] path = { VillageStreet.ScenePath, HeroineForest.ScenePath, FallenTrees.ScenePath, WaysideShrine.ScenePath, CastleOverlook.ScenePath, ScenePath, GrandHall.ScenePath };
             foreach (string scene in path)
             {
                 if (!AssetDatabase.LoadAssetAtPath<SceneAsset>(scene))
@@ -59,7 +58,7 @@ namespace AIGC.Editor
                 .Select(s => s.path)).ToArray(), BuildPath);
         }
 
-        /// <summary>Seeds both castle rooms.</summary>
+        /// <summary>Seeds the gate and the hall.</summary>
         public static void Install()
         {
             Rebuild();
@@ -87,34 +86,29 @@ namespace AIGC.Editor
             CurtainWall(Child(scenery, "Curtain wall"));
             Gate(Child(scenery, "Gate"), view);
             WestTrees(Child(scenery, "Trees"));
-            Lights(Child(room.transform, "Lighting"), player.transform);
+            BurningSky(Child(room.transform, "Lighting"), player.transform);
             Air(Child(scenery, "Air"));
 
             var passages = Child(room.transform, "Passages");
-            Entry(passages, FromForest, SpawnX, 1);
-            // In front of the closed gate, with the way back to the forest before her.
+            Entry(passages, FromOverlook, SpawnX, 1);
+            // In front of the closed gate, with the way back before her.
             Entry(passages, FromHall, GateX, -1);
             // No key: the trunk at the edge of the forest hides the step.
-            Exit<RoomExit>(passages, "To the fallen trees", 0.05f, 0.95f, "FallenTrees", FallenTrees.FromCastle, "Return to the forest", new Vector3(-8f, 0f, 0f)).Automatic = true;
+            WestExit(passages);
             State(room, player, $"The castle gate. Go up to it and press {Interaction.Keys}.");
             Save(scene, ScenePath);
         }
+
+        /// <summary>The way back to the broken bridge.</summary>
+        internal static void WestExit(Transform passages) => Exit<RoomExit>(passages, "To the overlook", 0.05f, 0.95f, "CastleOverlook", CastleOverlook.FromGate,
+            "Return to the overlook", new Vector3(-8f, 0f, 0f)).Automatic = true;
 
         // ------------------------------------------------------------------------------------------------------------
         // Far away
 
         static void Distance(Transform root)
         {
-            var sky = Shaded("Thermal sky", "AIGC/Thermal Sky");
-            sky.SetTexture("_HeatMap", Picture("SkyHeat"));
-            sky.SetTexture("_Palette", Picture("SkyPalette"));
-            sky.SetColor("_Mist", new Color(0.23f, 0.12f, 0.36f));
-            sky.SetVector("_MistSpan", new Vector4(0.24f, 0.47f));
-            sky.SetFloat("_Contrast", 1.12f);
-            sky.SetFloat("_Level", -0.04f);
-            sky.SetFloat("_Brightness", 1f);
-            // Red only. More green turns the yellow into lemon.
-            sky.SetColor("_Glow", new Color(0.5f, 0.05f, 0f));
+            var sky = Sky("Thermal sky", new Color(0.23f, 0.12f, 0.36f), new Vector2(0.24f, 0.47f));
             Keep(sky);
             // One picture is 150 units wide and repeats, so every screen is filled.
             const float width = 150f;
@@ -123,7 +117,7 @@ namespace AIGC.Editor
             // The keep behind the wall, sunk in the haze.
             var towers = Painted("Castle towers", "CastleTowers", 2, new Color(0.62f, 0.36f, 0.78f), new Color(0.46f, 0.28f, 0.56f), new Vector2(2f, 26f), "CastleTowersRelief");
             towers.SetColor("_OwnLight", new Color(1.6f, 0.9f, 0.35f));
-            Rim(towers, SkyRim * 0.8f, 3f);
+            Rim(towers, Sun, SkyRim * 0.8f, 3f);
             Keep(towers);
             var m = Of("CastleTowers");
             const float unit = 36f, keepX = GateX + 16f, foot = -3.5f;
@@ -144,36 +138,12 @@ namespace AIGC.Editor
             Sheet(root, "Mist below", Mist("Mist below", new Color(0.26f, 0.13f, 0.38f, 1f), 1f, new Vector2(8f, 2f), 0.06f, 0.15f, 8), EastEdge - 6f, 110f, -18f, 1.5f, 13f);
         }
 
-        static void Rim(Material material, Color color, float width)
-        {
-            material.SetVector("_Sun", Sun);
-            material.SetColor("_RimColor", color);
-            material.SetFloat("_RimWidth", width);
-            material.SetVector("_RimReach", new Vector4(26f, 0.45f));
-        }
-
         // ------------------------------------------------------------------------------------------------------------
         // Terrace
 
         static void Terrace(Transform root, GameObject player)
         {
-            var paving = Shaded("Flagstones", "AIGC/Castle Floor");
-            paving.SetTexture("_BaseMap", Picture("Flagstones"));
-            paving.SetTexture("_ReliefMap", Picture("FlagstonesRelief"));
-            paving.SetColor("_BaseColor", new Color(0.74f, 0.78f, 1f));
-            paving.SetFloat("_Relief", 0.8f);
-            paving.SetFloat("_Smoothness", 0.55f);
-            paving.SetFloat("_Contact", 0.75f);
-            paving.SetFloat("_Mirror", 0.85f);
-            paving.SetColor("_MirrorTint", Color.white);
-            paving.SetColor("_MirrorRest", new Color(0.30f, 0.07f, 0.10f));
-            paving.SetVector("_Planes", new Vector4(GateZ, WallZ));
-            paving.SetFloat("_Blur", 0.0022f);
-            paving.SetFloat("_Fade", 14f);
-            paving.EnableKeyword("_PUDDLES");
-            paving.SetFloat("_Puddles", 1f);
-            paving.SetVector("_Wet", new Vector4(4.2f, 0.44f));
-            Keep(paving);
+            var paving = Paving("Flagstones", new Vector2(GateZ, WallZ), 14f);
             float[] rows = { TerraceEdge + 0.6f, 5f, 4f, 3f, 2f, 1f, 0f, -1f, -2f, -3.2f, -4.6f, -6.4f, -8.6f, -11f, -14f };
             var ground = Ground(root, "Flagstones", paving, -16f, EastEdge + 0.3f, rows, 1f, new Vector2(3.1f, 4.6f), 0f, (x, z) =>
             {
@@ -191,7 +161,7 @@ namespace AIGC.Editor
             var stone = Painted("Balustrade", "Balustrade", 12, new Color(0.40f, 0.30f, 0.46f), new Color(0.66f, 0.50f, 0.60f), new Vector2(0f, 1.3f), "BalustradeRelief");
             stone.SetFloat("_Relief", 0.8f);
             stone.SetFloat("_LampShare", 0.5f);
-            Rim(stone, SkyRim * 1.3f, 7f);
+            Rim(stone, Sun, SkyRim * 1.3f, 7f);
             Keep(stone);
             var m = Of("Balustrade");
             const float high = 1.24f;
@@ -224,7 +194,7 @@ namespace AIGC.Editor
             var stone = Painted("Curtain wall", "CurtainWall", 14, ShadeFoot * 0.92f, new Color(0.72f, 0.54f, 0.68f), new Vector2(0f, 10f), "CurtainWallRelief");
             stone.SetFloat("_Relief", 0.6f);
             stone.SetFloat("_LampShare", 0.5f);
-            Rim(stone, SkyRim, 4f);
+            Rim(stone, Sun, SkyRim, 4f);
             Keep(stone);
             var m = Of("CurtainWall");
             float width = m.Width / m.scale, height = m.Height / m.scale;
@@ -236,7 +206,7 @@ namespace AIGC.Editor
             var pier = Painted("Wall pier", "GatePier", 15, ShadeFoot, ShadeTop * 0.9f, new Vector2(0f, 12f), "GatePierRelief");
             pier.SetFloat("_Relief", 0.6f);
             pier.SetFloat("_LampShare", 0.5f);
-            Rim(pier, SkyRim, 4f);
+            Rim(pier, Sun, SkyRim, 4f);
             Keep(pier);
             foreach (float x in new[] { WestWallStart, EastWallEnd })
                 Standing(root, "Wall pier", pier, "GatePier", x, WallZ - 0.3f, 112f);
@@ -249,7 +219,7 @@ namespace AIGC.Editor
             stone.SetFloat("_Relief", 0.7f);
             stone.SetFloat("_LampShare", 0.62f);
             stone.SetColor("_OwnLight", new Color(1.5f, 1.15f, 0.7f));
-            Rim(stone, SkyRim, 4.5f);
+            Rim(stone, Sun, SkyRim, 4.5f);
             Keep(stone);
             // No shadow: it would reach over the whole terrace and end where the shadows of the camera end.
             Standing(root, "Great gate", stone, "GreatGate", GateX, GateZ, unit);
@@ -358,35 +328,6 @@ namespace AIGC.Editor
 
         // ------------------------------------------------------------------------------------------------------------
         // Light and air
-
-        static void Lights(Transform root, Transform player)
-        {
-            Ambient(new Color(0.40f, 0.26f, 0.50f), new Color(0.42f, 0.24f, 0.36f), new Color(0.12f, 0.07f, 0.13f));
-            // The sky is brightest behind the castle, so the shadows fall toward the camera.
-            var glow = Child(root, "Burning sky").gameObject.AddComponent<Light>();
-            glow.type = LightType.Directional;
-            glow.color = new Color(1f, 0.60f, 0.38f);
-            glow.intensity = 1.35f;
-            glow.shadows = LightShadows.Soft;
-            glow.shadowStrength = 0.85f;
-            glow.lightmapBakeType = LightmapBakeType.Realtime;
-            glow.transform.rotation = Quaternion.Euler(34f, 202f, 0f);
-            Tone(root, player, glow, new Color(0.90f, 0.76f, 0.94f), new Color(0.62f, 0.20f, 0.03f));
-            Volume(root, "GateVolume", profile =>
-            {
-                var bloom = Effect<Bloom>(profile);
-                bloom.threshold.Override(0.92f);
-                bloom.intensity.Override(0.65f);
-                bloom.scatter.Override(0.68f);
-                var color = Effect<ColorAdjustments>(profile);
-                color.postExposure.Override(0.1f);
-                color.contrast.Override(10f);
-                color.saturation.Override(2f);
-                var vignette = Effect<Vignette>(profile);
-                vignette.intensity.Override(0.33f);
-                vignette.smoothness.Override(0.5f);
-            });
-        }
 
         static void Air(Transform root)
         {

@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2", "opencv-python-headless>=4.10"]
 # ///
-"""Cut the castle pictures into the layers of the great gate and the entrance hall.
+"""Cut the castle pictures into the layers of the rooms from the wayside shrine to the entrance hall.
 
 Reads scratch/art-demo/castle/ and writes to game/Assets/_Project/Castle/. Run build_castle_sky.py and grade_castle_art.py
 first, because the sky and the graded pictures come from them.
@@ -17,6 +17,13 @@ Outside:
     Balustrade      the rail of the terrace, repeats across
     CastleTowers    the castle beyond the wall
     Flagstones      the paving, repeats both ways
+On the way there:
+    Shrine          the wayside shrine with its empty niche. Its points are the wicks of the three candles.
+    CandleFlame     for its candles
+    CastleVista     the whole castle on its rock with the viaduct that ends in mid-air
+    Masonry         courses of the same stone, repeats both ways
+    BridgeArch      one bay of the broken bridge from the middle of a pier to the next, repeats across. The arch is open.
+    BridgePier      one pier of it, from the road down
 Inside:
     HallWall        the back wall without its painted floor, two bays wider than the picture
     HallPillar      one column for the foreground, a little soft
@@ -34,11 +41,13 @@ and candles as x, y, x, y and so on.
 All coordinates below are pixels of the source pictures. New takes need new numbers.
 
 Run from the repository root:
-    uv run tools/pipeline/build_castle_rooms.py
+    uv run tools/pipeline/build_castle_rooms.py                 everything
+    uv run tools/pipeline/build_castle_rooms.py shrine bridge   only these parts
 """
 
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import cv2
@@ -67,6 +76,12 @@ WHOLE_COLUMN = (366, 444)
 HALL_SCALE = 53.5
 CANDLES = [(57, 228), (352, 228), (455, 228), (61, 538), (337, 538), (674, 482), (1243, 482), (1457, 228), (1567, 228), (1576, 538),
            (1855, 538), (1855, 228)]
+
+# The bridge is drawn here, after the viaduct of prompt E1, in the stone of the wall. A bay is eight stones wide.
+BRIDGE_SCALE, BRIDGE_COURSE = 120, 64
+BAY, PIER_WIDTH, BRIDGE_DEPTH = 1024, 192, 576          # Width of a bay and of a pier, and from the road to the foot of the arches
+CROWN = 132                                             # From the road to the highest point of the opening
+CANDLES_SHRINE = [(866, 1236), (934, 1184), (1124, 1218)]
 
 measures = {}
 
@@ -282,6 +297,31 @@ def gate():
     return picture, colour, alpha
 
 
+def courses(stone, random, width, height, course, model):
+    """Courses of stones picked at random from the 32 of the picture of prompt E4, which has 8 rows of 4 with every second row
+    half a stone on. Repeats across."""
+    tile = resize(stone, 2048 * course // 256, 2048 * course // 256)
+    long, rows = 2 * course, -(-height // course)
+    result = np.empty((rows * course, width, 3), np.float32)
+    for row in range(rows):
+        for i in range(width // long):
+            source, column = random.choice([r for r in range(8) if r % 2 == row % 2]), random.integers(4)
+            cut = np.roll(tile, -int(column * long + (course if row % 2 == 0 else 0)), 1)
+            piece = cut[source * course:(source + 1) * course, :long]
+            result[row * course:(row + 1) * course, i * long:(i + 1) * long] = piece * random.uniform(0.86, 1.1)
+        if row % 2 == 0:
+            # Around the end, so the wall repeats across.
+            result[row * course:(row + 1) * course] = np.roll(result[row * course:(row + 1) * course], course, 1)
+    return stone_tint(like(sharpen(result[:height], 1.2, 0.4), model))
+
+
+def stone_tint(picture):
+    """One tint for all. The stones of the gate differ in tone, hardly in colour."""
+    lab = cv2.cvtColor(picture, cv2.COLOR_BGR2Lab)
+    lab[..., 1:] = lab[..., 1:].mean((0, 1)) + (lab[..., 1:] - lab[..., 1:].mean((0, 1))) * 0.45
+    return np.clip(cv2.cvtColor(lab, cv2.COLOR_Lab2BGR), 0, 1)
+
+
 def wall(picture, colour, alpha):
     """The curtain wall: masonry of prompt E4 in the colours of the gate, with the ledges of the gate, under battlements."""
     width = 1536
@@ -292,24 +332,7 @@ def wall(picture, colour, alpha):
     random = np.random.default_rng(1729)
 
     def masonry(height, course, model):
-        """Courses of stones picked at random from the 32 of the picture: 8 rows of 4, every second row half a stone on."""
-        tile = resize(stone, 2048 * course // 256, 2048 * course // 256)
-        long, rows = 2 * course, -(-height // course)
-        result = np.empty((rows * course, width, 3), np.float32)
-        for row in range(rows):
-            for i in range(width // long):
-                source, column = random.choice([r for r in range(8) if r % 2 == row % 2]), random.integers(4)
-                cut = np.roll(tile, -int(column * long + (course if row % 2 == 0 else 0)), 1)
-                piece = cut[source * course:(source + 1) * course, :long]
-                result[row * course:(row + 1) * course, i * long:(i + 1) * long] = piece * random.uniform(0.86, 1.1)
-            if row % 2 == 0:
-                # Around the end, so the wall repeats across.
-                result[row * course:(row + 1) * course] = np.roll(result[row * course:(row + 1) * course], course, 1)
-        cut = like(sharpen(result[:height], 1.2, 0.4), model)
-        lab = cv2.cvtColor(cut, cv2.COLOR_BGR2Lab)
-        # One tint for all. The stones of the gate differ in tone, hardly in colour.
-        lab[..., 1:] = lab[..., 1:].mean((0, 1)) + (lab[..., 1:] - lab[..., 1:].mean((0, 1))) * 0.45
-        return np.clip(cv2.cvtColor(lab, cv2.COLOR_Lab2BGR), 0, 1)
+        return courses(stone, random, width, height, course, model)
 
     # From the foot up: plinth, wall, ledge, parapet. The rows are those of the strip.
     body = masonry(1810 - 1282, 48, picture[1290:1800, 212:296])
@@ -422,6 +445,159 @@ def paving(picture):
     right, up = slopes(cv2.GaussianBlur(height, (0, 0), 2) + relief_of(big, 1.6) * 0.8, 9)
     inner = (slice(pad, -pad), slice(pad, -pad))
     save("FlagstonesRelief", np.dstack([height[inner], up[inner], right[inner]]), size=(1024, 1024))
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# On the way there
+
+def shrine():
+    picture = read("e6-shrine.jpeg")
+    colour, alpha = off_white(picture, holes_above=1200, least_hole=60)
+    # The foot of the picture is a ruled line. The grass of the room covers it.
+    alpha[1876:] = 0
+    rows, columns = np.where(alpha > 0.5)
+    box = (int(columns.min()) - 4, int(rows.min()) - 4, int(columns.max()) + 4, 1876)
+    part = lambda a: a[box[1]:box[3], box[0]:box[2]]
+    save("Shrine", part(colour), part(alpha), (1024, 2048), box, None)
+    save_relief("Shrine", part(relief_of(luma(colour), 1.3)), np.zeros(part(alpha).shape, np.float32), (512, 1024))
+    # The middle of the pillar with the niche, not of the picture with the roof on its right.
+    measures["Shrine"].update(axis=1030, points=flat(CANDLES_SHRINE))
+
+
+def flame():
+    """A candle flame, drawn here: pale at the heart, orange at the rim, blue at the wick. The shader moves it."""
+    height, width = 256, 128
+    y, x = np.mgrid[0:height, 0:width].astype(np.float32)
+    up, side = 1 - (y + 0.5) / height, (x + 0.5) / width * 2 - 1
+    t = np.clip((up - 0.08) / 0.84, 0, 1)
+    # Widest a third of the way up, and drawn out to a tip.
+    half = 0.62 * np.sqrt(np.clip(t * 5, 0, 1)) * (1 - t) ** 0.8 + 1e-4
+    inside = 1 - np.abs(side) / half
+    body = smooth(0.0, 0.55, inside) * (t > 0) * (t < 1)
+    heart = smooth(0.25, 0.9, inside) * (1 - smooth(0.45, 0.95, t))
+    rim, pale, wick = (np.array(c, np.float32) for c in ([0.10, 0.42, 1.0], [0.62, 0.92, 1.0], [0.9, 0.45, 0.25]))
+    colour = rim + (pale - rim) * np.maximum(heart, 0.35 * body)[..., None]
+    low = (1 - smooth(0.02, 0.2, t))[..., None]
+    colour = colour * (1 - low) + wick * low
+    save("CandleFlame", colour.astype(np.float32), (body * (0.35 + 0.65 * smooth(0, 0.22, t))).astype(np.float32))
+
+
+def vista():
+    """The castle of prompt E1 as it is, with its rock running out below."""
+    picture = read("e1-castle.jpeg")
+    colour, alpha = off_white(picture, holes_above=1100)
+    rows, columns = np.where(alpha > 0.5)
+    box = (int(columns.min()) - 4, int(rows.min()) - 4, int(columns.max()) + 4, int(rows.max()) + 1)
+    # The piers end in their cuts. The rock ends in the mist.
+    y, x = np.arange(alpha.shape[0], dtype=np.float32)[:, None], np.arange(alpha.shape[1])[None]
+    alpha = alpha * np.where(x > 860, 1 - smooth(1250, 1385, y), 1)
+    part = lambda a: a[box[1]:box[3], box[0]:box[2]]
+    own = shining(colour, [(x, y) for x in range(1240, 2240, 40) for y in range(480, 1000, 40)], 40, 0.35, 0.6)
+    save("CastleVista", sharpen(part(colour), 1.2, 0.3), part(alpha), (2048, 1024), box, None)
+    save_relief("CastleVista", part(relief_of(luma(colour))) * 0.5, part(own), (1024, 512))
+    # The road on the viaduct, and where it ends.
+    measures["CastleVista"].update(axis=1764, points=[384, 890])
+
+
+def bridge(picture):
+    """The broken bridge: masonry of prompt E4 in the colours of the gate, in the shape of the viaduct of prompt E1."""
+    stone = read("e4-stone.jpeg")
+    random = np.random.default_rng(4711)
+    ink = np.array([0.09, 0.05, 0.07], np.float32)
+    model = picture[1290:1800, 212:296]
+    course, long = BRIDGE_COURSE, 2 * BRIDGE_COURSE
+
+    tile = courses(stone, random, BAY, BAY, course, model)
+    save("Masonry", tile, size=(1024, 1024))
+    measures["Masonry"] = {"name": "Masonry", "left": 0, "top": 0, "right": BAY, "bottom": BAY, "scale": BRIDGE_SCALE, "axis": BAY / 2, "points": []}
+
+    # The ledge of the gate, stretched to a coping.
+    strip = picture[1810:1832, 212:296]
+    coping = resize(tiled(np.concatenate([strip, strip[:, ::-1]], 1), BAY, strip.shape[0]), BAY, 30)
+
+    # One bay. The arch stands in the middle, half a pier on each side.
+    front = courses(stone, random, BAY, BRIDGE_DEPTH, course, model)
+    x = np.arange(BAY, dtype=np.float32)[None] + 0.5 - BAY / 2
+    y = np.arange(BRIDGE_DEPTH, dtype=np.float32)[:, None] + 0.5
+    radius = (BAY - PIER_WIDTH) / 2
+    away, angle = np.hypot(x, y - (CROWN + radius)), np.arctan2(x, (CROWN + radius) - y)
+    # The ring: one stone after the other, each with its long side toward the middle of the arch.
+    ring, count = 68, 33
+    place = (angle / np.pi + 0.5) * count
+    which, across = np.clip(np.floor(place).astype(int), 0, count - 1), place % 1
+    along = (away - radius) / ring
+    voussoirs = np.zeros_like(front)
+    for i in range(count):
+        source, column = random.integers(4) * 2 + 1, random.integers(4)
+        piece = np.rot90(stone[source * 256:(source + 1) * 256, column * 512:(column + 1) * 512])
+        looked = cv2.remap(piece.copy(), (across * 255).astype(np.float32), ((1 - along) * 511).astype(np.float32), cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
+        voussoirs += looked * ((which == i) * random.uniform(0.95, 1.2))[..., None]
+    voussoirs = stone_tint(like(voussoirs, model))
+    in_ring = np.clip(radius + ring - away + 0.5, 0, 1) * (y < CROWN + radius)
+    front = front * (1 - in_ring[..., None]) + voussoirs * in_ring[..., None]
+    # Shade: under the coping, in the corner beside the piers, and toward the foot.
+    dark = 1 - 0.38 * np.exp(-np.maximum(y - 78, 0) / 26) - 0.22 * smooth(150, BRIDGE_DEPTH, y) - 0.18 * np.exp(-(BAY / 2 - np.abs(x) - PIER_WIDTH / 2).clip(0) / 22)
+    front = front * dark[..., None]
+    # Coping, and corbels with the night between them.
+    step, block = BAY // 16, 40
+    corbel = courses(stone, random, BAY, 64, 64, model)[6:52]
+    column = (np.arange(BAY) + step / 2) % step
+    solid = (np.abs(column - step / 2) < block / 2).astype(np.float32)[None, :, None]
+    between = front[78 - 46:78] * 0.32
+    front[32:78] = np.where(solid > 0, corbel * np.linspace(1.12, 0.72, 46, dtype=np.float32)[:, None, None], between)
+    rounded = (np.abs(column - step / 2) < block / 2 - 5)
+    front[72:78] = np.where(rounded[None, :, None], front[72:78], front[78:84] * 0.5)
+    front[:30] = coping * 1.1
+    lines = np.zeros((BRIDGE_DEPTH, BAY), np.float32)
+    lines[:3] = lines[29:32] = 1
+    lines[32:78] = np.maximum(lines[32:78], (np.abs(np.abs(column - step / 2) - block / 2) < 1.6)[None])
+    lines = np.maximum(lines, np.clip(2.6 - np.abs(away - radius - 2), 0, 1) * (y < CROWN + radius))
+    lines = np.maximum(lines, np.clip(2.0 - np.abs(away - radius - ring), 0, 1) * (y < CROWN + radius) * (y > 78))
+    front = front * (1 - lines[..., None]) + ink * lines[..., None]
+    opening = np.clip(radius - away + 0.5, 0, 1) * (y < CROWN + radius) + (np.abs(x) < radius) * (y >= CROWN + radius)
+    alpha = (1 - np.clip(opening, 0, 1)).astype(np.float32)
+    box = (0, 0, BAY, BRIDGE_DEPTH)
+    # Three periods, so the edge of the picture bleeds as it repeats.
+    save_repeating("BridgeArch", front.astype(np.float32), alpha, (2048, 1024), box)
+    save_relief("BridgeArch", relief_of(luma(front)), np.zeros(alpha.shape, np.float32), (1024, 512))
+    measures["BridgeArch"].update(half=radius, foot=CROWN)
+
+    # One pier: a plain shaft from the road down, with a band where the arches spring from it.
+    margin, height = 16, 1408
+    width = PIER_WIDTH + 2 * margin
+    shaft = courses(stone, random, BAY, height, course, model)[:, long // 4:long // 4 + width]
+    spring = CROWN + int(radius)
+    cover = np.zeros((height, width), np.float32)
+    inset = np.full(height, margin, np.float32)
+    inset[:34] = 2
+    inset[spring - 8:spring + 34] = 0
+    side = np.minimum(np.arange(width), np.arange(width)[::-1])[None] + 1
+    cover = np.clip(side - inset[:, None], 0, 1)
+    x = np.linspace(-1, 1, width)[None, :, None]
+    # The light comes from the right, where the sky burns.
+    shaft = shaft * (1.0 + 0.10 * x - 0.16 * smooth(0.55, 1.0, -x))
+    rows = np.arange(height)
+    shaft[34:64] *= np.linspace(0.55, 1, 30)[:, None, None]
+    shaft[spring + 34:spring + 74] *= np.linspace(0.5, 1, 40)[:, None, None]
+    band = resize(coping[:, :width], width, 42) * 1.15
+    shaft[spring - 8:spring + 34] = band
+    shaft[:34] = resize(coping[:, 100:100 + width], width, 34) * 1.15
+    shaft = shaft * (1 - 0.30 * smooth(spring, height, rows))[:, None, None]
+    edge = cover - cv2.erode(cover, np.ones((7, 7), np.uint8), borderValue=1)
+    edge[:3] = edge[31:34] = edge[spring - 8:spring - 5] = edge[spring + 31:spring + 34] = 1
+    edge = np.clip(edge, 0, 1) * (cover > 0)
+    shaft = shaft * (1 - edge[..., None]) + ink * edge[..., None]
+    box = (0, 0, width, height)
+    save("BridgePier", shaft.astype(np.float32), cover.astype(np.float32), (512, 2048), box, BRIDGE_SCALE)
+    save_relief("BridgePier", relief_of(luma(shaft)), np.zeros(cover.shape, np.float32), (256, 1024))
+    measures["BridgePier"].update(half=PIER_WIDTH / 2, foot=spring)
+
+
+def save_repeating(name, picture, alpha, size, source):
+    """A picture with holes that repeats across. Its colours bleed around the end."""
+    third = picture.shape[1]
+    wide = bleed(np.concatenate([picture] * 3, 1), np.concatenate([alpha] * 3, 1))[:, third:2 * third]
+    save(name, np.dstack([wide, alpha]), None, size, source, BRIDGE_SCALE)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -573,19 +749,24 @@ def carpet():
 
 
 def main():
-    sky()
-    picture, colour, alpha = gate()
-    wall(picture, colour, alpha)
-    terrace(picture)
-    towers()
-    paving(picture)
-    hall_wall()
-    hall_pillar()
-    saint()
-    chandelier()
-    hall_floor()
-    carpet()
-    (OUT / "measures.json").write_text(json.dumps({"pictures": list(measures.values())}, indent=1) + "\n", encoding="utf-8", newline="\n")
+    chosen = sys.argv[1:]
+    near_gate = {"paving": paving, "terrace": terrace, "bridge": bridge}
+    alone = {"sky": sky, "towers": towers, "shrine": shrine, "flame": flame, "vista": vista, "hall_wall": hall_wall, "hall_pillar": hall_pillar,
+             "saint": saint, "chandelier": chandelier, "hall_floor": hall_floor, "carpet": carpet}
+    parts = ["sky", "gate", "terrace", "towers", "paving", "shrine", "flame", "vista", "bridge", "hall_wall", "hall_pillar", "saint", "chandelier", "hall_floor", "carpet"]
+    if unknown := set(chosen) - set(parts):
+        raise SystemExit(f"Unknown: {', '.join(sorted(unknown))}. Choose from {', '.join(parts)}.")
+    target = OUT / "measures.json"
+    if chosen:
+        measures.update({m["name"]: m for m in json.loads(target.read_text(encoding="utf-8"))["pictures"]})
+    for part in chosen or parts:
+        if part == "gate":
+            wall(*gate())
+        elif part in near_gate:
+            near_gate[part](read("graded/e3b-great-gate.png"))
+        else:
+            alone[part]()
+    target.write_text(json.dumps({"pictures": list(measures.values())}, indent=1) + "\n", encoding="utf-8", newline="\n")
     print("[castle] wrote measures.json")
 
 

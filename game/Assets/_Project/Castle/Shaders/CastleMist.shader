@@ -5,6 +5,7 @@ Shader "AIGC/Castle Mist"
     {
         _Color ("Colour, alpha is the thickness", Color) = (0.4, 0.25, 0.5, 0.6)
         _Top ("Share of the height where it is gone", Range(0.05, 1)) = 1
+        _Foot ("Share of the height over which it sets in from below", Range(0, 1)) = 0
         _Cells ("Noise cells across and up", Vector) = (6, 2, 0, 0)
         _Drift ("Cells per second", Float) = 0.05
         _Torn ("How much the noise thins it", Range(0, 1)) = 0.6
@@ -31,6 +32,7 @@ Shader "AIGC/Castle Mist"
                 float _Drift;
                 half _Top;
                 half _Torn;
+                half _Foot;
             CBUFFER_END
 
             struct Vertex
@@ -76,6 +78,7 @@ Shader "AIGC/Castle Mist"
                 float2 q = p.uv * _Cells.xy;
                 half noise = Noise(q + float2(drift, 0)) * 0.6 + Noise(q * 2.3 + float2(drift * 1.6, 9)) * 0.4;
                 half high = 1 - smoothstep(0, _Top, p.uv.y + (noise - 0.5) * 0.35);
+                high *= smoothstep(0, 1, saturate(p.uv.y / max(_Foot, 1e-4)));
                 half thick = high * lerp(1, saturate(noise * 1.7 - 0.15), _Torn);
                 return half4(_Color.rgb * p.tint.rgb, saturate(thick * _Color.a * p.tint.a));
             }

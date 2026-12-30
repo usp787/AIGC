@@ -77,6 +77,70 @@
    "points": []
   },
   {
+   "name": "Shrine",
+   "left": 397,
+   "top": 168,
+   "right": 1695,
+   "bottom": 1876,
+   "scale": 0,
+   "axis": 1030,
+   "points": [
+    866,
+    1236,
+    934,
+    1184,
+    1124,
+    1218
+   ]
+  },
+  {
+   "name": "CastleVista",
+   "left": 382,
+   "top": 71,
+   "right": 2316,
+   "bottom": 1417,
+   "scale": 0,
+   "axis": 1764,
+   "points": [
+    384,
+    890
+   ]
+  },
+  {
+   "name": "Masonry",
+   "left": 0,
+   "top": 0,
+   "right": 1024,
+   "bottom": 1024,
+   "scale": 120,
+   "axis": 512.0,
+   "points": []
+  },
+  {
+   "name": "BridgeArch",
+   "left": 0,
+   "top": 0,
+   "right": 1024,
+   "bottom": 576,
+   "scale": 120,
+   "axis": 512.0,
+   "points": [],
+   "half": 416.0,
+   "foot": 132
+  },
+  {
+   "name": "BridgePier",
+   "left": 0,
+   "top": 0,
+   "right": 224,
+   "bottom": 1408,
+   "scale": 120,
+   "axis": 112.0,
+   "points": [],
+   "half": 96.0,
+   "foot": 548
+  },
+  {
    "name": "HallWall",
    "left": -219,
    "top": 0,

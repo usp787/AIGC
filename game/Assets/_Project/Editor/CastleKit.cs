@@ -1,28 +1,22 @@
 using System;
 using System.IO;
 using System.Linq;
-using Unity.Cinemachine;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
-using UnityEngine.SceneManagement;
-using Object = UnityEngine.Object;
+using static AIGC.Editor.RoomKit;
 
 namespace AIGC.Editor
 {
     /// <summary>
     /// What the builders of the castle rooms share: the pictures of tools/pipeline/build_castle_rooms.py and their measures,
-    /// materials, lamps, the player with the camera, and passages. Assets go to Castle/Generated and are saved one by one,
-    /// because AssetDatabase.SaveAssets would also write materials that Unity upgraded in memory.
+    /// materials and lamps. Assets go to Castle/Generated.
     /// </summary>
     static class CastleKit
     {
         public const string Root = "Assets/_Project/Castle";
         public const string Output = Root + "/Generated";
-        public const string Scenes = "Assets/_Project/Scenes/";
-        public const float Body = 0.82f;
         public static readonly Color Amber = new(1f, 0.62f, 0.28f), Candle = new(1f, 0.60f, 0.27f);
 
         // ------------------------------------------------------------------------------------------------------------
@@ -59,8 +53,8 @@ namespace AIGC.Editor
             if (!File.Exists(path))
                 throw new InvalidOperationException($"Missing {path}. Run tools/pipeline/build_castle_rooms.py.");
             measures = JsonUtility.FromJson<Measures>(File.ReadAllText(path)).pictures;
-            string[] repeatsBoth = { "Flagstones", "FlagstonesRelief", "HallFloor", "HallFloorRelief" };
-            string[] repeatsAcross = { "SkyHeat", "CurtainWall", "CurtainWallRelief", "Balustrade", "BalustradeRelief", "Carpet" };
+            string[] repeatsBoth = { "Flagstones", "FlagstonesRelief", "HallFloor", "HallFloorRelief", "Masonry" };
+            string[] repeatsAcross = { "SkyHeat", "CurtainWall", "CurtainWallRelief", "Balustrade", "BalustradeRelief", "Carpet", "BridgeArch", "BridgeArchRelief" };
             foreach (string file in Directory.GetFiles(Root, "*.png"))
             {
                 string name = Path.GetFileNameWithoutExtension(file);
@@ -110,12 +104,6 @@ namespace AIGC.Editor
             return m;
         }
 
-        public static void Keep(Object asset)
-        {
-            EditorUtility.SetDirty(asset);
-            AssetDatabase.SaveAssetIfDirty(asset);
-        }
-
         /// <summary>
         /// A picture that takes light. The pictures are drawn in the given order, back to front, before the paving, which
         /// mirrors them. Orders stay below 50, where render queues stop counting as solid.
@@ -134,6 +122,54 @@ namespace AIGC.Editor
             material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
             material.renderQueue = (int)RenderQueue.AlphaTest + order;
             return material;
+        }
+
+        /// <summary>A thin line of light along the edges of a painted picture that face the burning sky.</summary>
+        public static void Rim(Material material, Vector4 sun, Color color, float width)
+        {
+            material.SetVector("_Sun", sun);
+            material.SetColor("_RimColor", color);
+            material.SetFloat("_RimWidth", width);
+            material.SetVector("_RimReach", new Vector4(26f, 0.45f));
+        }
+
+        /// <summary>The burning sky, with nothing but mist under the clouds.</summary>
+        public static Material Sky(string name, Color mist, Vector2 mistSpan)
+        {
+            var sky = Shaded(name, "AIGC/Thermal Sky");
+            sky.SetTexture("_HeatMap", Picture("SkyHeat"));
+            sky.SetTexture("_Palette", Picture("SkyPalette"));
+            sky.SetColor("_Mist", mist);
+            sky.SetVector("_MistSpan", mistSpan);
+            sky.SetFloat("_Contrast", 1.12f);
+            sky.SetFloat("_Level", -0.04f);
+            sky.SetFloat("_Brightness", 1f);
+            // Red only. More green turns the yellow into lemon.
+            sky.SetColor("_Glow", new Color(0.5f, 0.05f, 0f));
+            return sky;
+        }
+
+        /// <summary>Wet flagstones that mirror what stands at the given depths.</summary>
+        public static Material Paving(string name, Vector2 planes, float fade)
+        {
+            var paving = Shaded(name, "AIGC/Castle Floor");
+            paving.SetTexture("_BaseMap", Picture("Flagstones"));
+            paving.SetTexture("_ReliefMap", Picture("FlagstonesRelief"));
+            paving.SetColor("_BaseColor", new Color(0.74f, 0.78f, 1f));
+            paving.SetFloat("_Relief", 0.8f);
+            paving.SetFloat("_Smoothness", 0.55f);
+            paving.SetFloat("_Contact", 0.75f);
+            paving.SetFloat("_Mirror", 0.85f);
+            paving.SetColor("_MirrorTint", Color.white);
+            paving.SetColor("_MirrorRest", new Color(0.30f, 0.07f, 0.10f));
+            paving.SetVector("_Planes", planes);
+            paving.SetFloat("_Blur", 0.0022f);
+            paving.SetFloat("_Fade", fade);
+            paving.EnableKeyword("_PUDDLES");
+            paving.SetFloat("_Puddles", 1f);
+            paving.SetVector("_Wet", new Vector4(4.2f, 0.44f));
+            Keep(paving);
+            return paving;
         }
 
         /// <summary>One flat colour or picture without light.</summary>
@@ -333,6 +369,36 @@ namespace AIGC.Editor
             fade.color = gradient;
         }
 
+        /// <summary>The light of the burning sky. It is brightest behind the castle, so the shadows fall toward the camera.</summary>
+        public static Light BurningSky(Transform root, Transform player)
+        {
+            Ambient(new Color(0.40f, 0.26f, 0.50f), new Color(0.42f, 0.24f, 0.36f), new Color(0.12f, 0.07f, 0.13f));
+            var glow = Child(root, "Burning sky").gameObject.AddComponent<Light>();
+            glow.type = LightType.Directional;
+            glow.color = new Color(1f, 0.60f, 0.38f);
+            glow.intensity = 1.35f;
+            glow.shadows = LightShadows.Soft;
+            glow.shadowStrength = 0.85f;
+            glow.lightmapBakeType = LightmapBakeType.Realtime;
+            glow.transform.rotation = Quaternion.Euler(34f, 202f, 0f);
+            Tone(root, player, glow, new Color(0.90f, 0.76f, 0.94f), new Color(0.62f, 0.20f, 0.03f));
+            Volume(root, "GateVolume", profile =>
+            {
+                var bloom = Effect<Bloom>(profile);
+                bloom.threshold.Override(0.92f);
+                bloom.intensity.Override(0.65f);
+                bloom.scatter.Override(0.68f);
+                var color = Effect<ColorAdjustments>(profile);
+                color.postExposure.Override(0.1f);
+                color.contrast.Override(10f);
+                color.saturation.Override(2f);
+                var vignette = Effect<Vignette>(profile);
+                vignette.intensity.Override(0.33f);
+                vignette.smoothness.Override(0.5f);
+            });
+            return glow;
+        }
+
         public static void Ambient(Color sky, Color equator, Color ground)
         {
             RenderSettings.ambientMode = AmbientMode.Trilight;
@@ -379,123 +445,6 @@ namespace AIGC.Editor
             stage.Skyline = Array.Empty<float>();
             stage.Lit = stage.Shade = tone;
             stage.Rim = rim;
-        }
-
-        // ------------------------------------------------------------------------------------------------------------
-        // Gameplay
-
-        public static Transform Child(Transform parent, string name)
-        {
-            var t = new GameObject(name).transform;
-            t.SetParent(parent, false);
-            return t;
-        }
-
-        public static BoxCollider2D Block(Transform parent, string name, float left, float right, float top, float bottom)
-        {
-            var box = Child(parent, name).gameObject.AddComponent<BoxCollider2D>();
-            box.transform.position = new Vector3((left + right) / 2f, (top + bottom) / 2f, 0f);
-            box.size = new Vector2(right - left, top - bottom);
-            return box;
-        }
-
-        public static RoomEntry Entry(Transform parent, string id, float x, int facing)
-        {
-            var entry = Child(parent, id).gameObject.AddComponent<RoomEntry>();
-            entry.transform.position = new Vector3(x, Body, 0f);
-            entry.Id = id;
-            entry.Facing = facing;
-            return entry;
-        }
-
-        public static T Exit<T>(Transform parent, string name, float left, float right, string scene, string entry, string label, Vector3 toward) where T : RoomExit
-        {
-            var box = Block(parent, name, left, right, 3f, 0f);
-            box.isTrigger = true;
-            var exit = box.gameObject.AddComponent<T>();
-            exit.Destination = scene;
-            exit.EntryId = entry;
-            exit.Label = label;
-            exit.Toward = toward;
-            return exit;
-        }
-
-        /// <summary>Level ground, walls at both ends, the player, and nothing to fall into.</summary>
-        public static GameObject Course(Transform room, float left, float right, float spawnX)
-        {
-            var course = Child(room, "Course");
-            Block(course, "Ground", left - 12f, right + 12f, 0f, -6f);
-            Block(course, "West wall", left - 1f, left, 16f, -1f);
-            Block(course, "East wall", right, right + 1f, 16f, -1f);
-            // Nothing leads down here. It only catches a body that the physics lost.
-            var fall = Block(course, "Fall zone", left - 20f, right + 20f, -8f, -10f);
-            fall.isTrigger = true;
-            var spawn = Child(course, "Spawn");
-            spawn.position = new Vector3(spawnX, Body, 0f);
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(HeroineForest.PrefabPath)
-                ?? throw new InvalidOperationException($"Missing {HeroineForest.PrefabPath}.");
-            var player = (GameObject)PrefabUtility.InstantiatePrefab(prefab, room);
-            player.transform.position = spawn.position;
-            var motor = player.GetComponent<PlayerMotor>();
-            motor.Spawn = spawn;
-            motor.FallZone = fall;
-            PrefabUtility.RecordPrefabInstancePropertyModifications(motor);
-            return player;
-        }
-
-        public static RevealCamera View(Transform room, Transform player, Color background, Action<RevealCamera> set)
-        {
-            var cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
-            var camera = cameraObject.AddComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = background;
-            camera.fieldOfView = ForestEncounterBuilder.FieldOfView;
-            camera.nearClipPlane = 0.3f;
-            camera.farClipPlane = 220f;
-            cameraObject.AddComponent<AudioListener>();
-            var data = cameraObject.AddComponent<UniversalAdditionalCameraData>();
-            data.renderPostProcessing = true;
-            data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
-            data.antialiasingQuality = AntialiasingQuality.High;
-            // The paving mirrors both.
-            data.requiresColorOption = CameraOverrideOption.On;
-            data.requiresDepthOption = CameraOverrideOption.On;
-            cameraObject.AddComponent<CinemachineBrain>();
-
-            var rig = Child(room, "Side camera").gameObject;
-            var vcam = rig.AddComponent<CinemachineCamera>();
-            vcam.Target.TrackingTarget = player;
-            var lens = LensSettings.Default;
-            lens.FieldOfView = camera.fieldOfView;
-            lens.NearClipPlane = camera.nearClipPlane;
-            lens.FarClipPlane = camera.farClipPlane;
-            lens.ModeOverride = LensSettings.OverrideModes.Perspective;
-            vcam.Lens = lens;
-            var view = rig.AddComponent<RevealCamera>();
-            set(view);
-            var position = new Vector3(player.position.x, view.Usual.Height(lens.FieldOfView), -view.Usual.Distance);
-            var rotation = Quaternion.Euler(view.Usual.Pitch, 0f, 0f);
-            rig.transform.SetPositionAndRotation(position, rotation);
-            cameraObject.transform.SetPositionAndRotation(position, rotation);
-            return view;
-        }
-
-        /// <summary>The room state and HUD of a room without a fight.</summary>
-        public static void State(GameObject room, GameObject player, string hint)
-        {
-            var state = room.AddComponent<CombatRoom>();
-            state.Player = player.GetComponent<PlayerCombat>();
-            state.TrainingHint = hint;
-            room.AddComponent<CombatHud>();
-        }
-
-        public static Scene NewScene() => EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-
-        public static void Save(Scene scene, string path)
-        {
-            if (!EditorSceneManager.SaveScene(scene, path))
-                throw new InvalidOperationException($"Could not save {path}.");
-            Debug.Log($"[Castle] Saved {path}. Other scenes and the build list preserved.");
         }
     }
 }

@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using static AIGC.Editor.CastleKit;
+using static AIGC.Editor.RoomKit;
 
 namespace AIGC.Editor
 {

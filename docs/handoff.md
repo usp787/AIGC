@@ -1,8 +1,44 @@
 # Development handoff
 
-## Great gate and entrance hall, second round (ready for user playtest)
+## Wayside shrine and overlook, second round (ready for user playtest)
 
-**Build: `game/Builds/Phase4C-Castle/AIGC.exe`** (rebuilt on 2026-12-29). Claude Code was the Unity integrator and releases ownership here. This section is not committed. The work on the fallen trees and all castle documents before it are.
+**Build: `game/Builds/Phase4C-Castle/AIGC.exe`** (rebuilt on 2026-12-30). Claude Code was the Unity integrator and releases ownership here. Nothing of this section is committed.
+
+- **What the user asked for** — The two rooms between the fallen trees and the great gate. No new image was needed.
+- **Result** — [WaysideShrine and CastleOverlook](../game/README.md#play-phase4c-castle). The way from the village to the entrance hall is complete, without a key between the rooms on the road.
+- **What the user changed after playing it, 2026-12-30**
+  - The stump of the pier looked hollow. Its sides ended behind the front. It is solid now, and so are the fallen pieces, whose arches are walled up.
+  - The castle is entered only from the hanging bridge. It moved to the right end of the room, and three hanging stones lead to it. The double jump is not needed anywhere for now.
+  - The castle behind the shrine is a keeper, but it slid with the camera when she stopped. The whole distance is one picture now.
+- **Follows from that** — The path under the stones only catches falls. A long fallen piece ends it in the east. The camera stays level on the way over the stones.
+- **Proposal without an answer yet** — The first look at the shrine lights its candles. They are out again on the next visit.
+- **To tune** — [Camera](../game/README.md#castle-camera-and-gate-size). Pieces and stones of the bridge, shrine and distant castle are constants at the top of the two builders.
+- **New files**
+  - Runtime: `CandleRow.cs`.
+  - Editor: `WaysideShrine.cs` and `CastleOverlook.cs`. `RoomKit.cs` and `ForestKit.cs` hold what was inside `CastleKit.cs`, `GreatGateRoom.cs` and `FallenTrees.cs` before.
+  - Tests: `CastleRoadTests`. `CastleTests`, `CastleAssetTests` and `CastleCaptureTests` know the new rooms.
+  - Assets: ten pictures and relief maps in `Assets/_Project/Castle/`, meshes and materials in its `Generated/` folder, and both scenes.
+- **Changed files**
+  - `RevealCamera`: can follow the height of the player, and falls along in a long fall. Off by default.
+  - `ThermalSky.shader` can blend, and `CastleMist.shader` can set in from below. Both defaults draw as before.
+  - `FramePacingProbe`: `-benchmark-shrine` and `-benchmark-overlook`.
+  - `FallenTreesTests`: one test picked any exit of the room, which now has two.
+  - `FallenTrees.unity` and `GreatGate.unity`: only the passages to the new rooms, their entries, and the hint after the fight. Compared object by object.
+- **Verification**
+  - Edit Mode, 141 of 141 (`game/Logs/RoadEdit.xml`). Play Mode, 114 of 114, with the 31 explicit captures skipped (`RoadPlay.xml`). The captures of both rooms ran separately.
+  - The new tests cover the road in both directions without bouncing back, the way over the stones to the gate and back with plain jumps, a fall between any two stones with her in the picture all the time, the dead end of the path and the climb back up, a retry on the path, the camera at the end of the bridge, and the candles, also when she leaves at once.
+  - After a stop, the layers behind the shrine move at most 1.1 px against each other in a full HD picture, while the road moves about 150 px. The camera itself never swings back. It catches up with her, as in the other rooms.
+  - The builders of the fallen trees and the gate give the same objects after the move of their helpers. A second run of the new builders changed no mesh, material or object.
+  - Player, RTX 4060 Laptop, 1080p window, with the shrine and its burning candles or the whole castle in the picture: 60 FPS, max 18.47 and 17.20 ms after the warm-up, no frame over 20 ms (`CastleBenchShrine.txt`, `CastleBenchOverlook.txt`). Uncapped, a frame takes about 2.6 and 2.0 ms (`CastleBench*Uncapped.txt`). Gate and hall were measured in the first round and have not changed.
+  - The built player showed both pictures as in the editor, one each.
+  - Settings re-serialized by batch runs were restored.
+- **Not checked** — Playing by hand or with a real gamepad. Neither room has a [pipeline warmup](../game/README.md#pipeline-warmup) trace.
+- **Known limits** — No sound. Nothing is saved or healed at the shrine. Its niche is empty until the figure is a reward.
+- **Next check** — The user plays the way over the stones and looks at the castle behind the shrine again. The long gallery and the chapel come next.
+
+## Great gate and entrance hall, second round
+
+Built on 2026-12-29 and committed. The results below are from that day. The build has been replaced by the one above.
 
 - **What the user asked for first** — One colossal gate seen from the front, with camera and size easy to change later. Behind it a gold and red hall after the GPT picture, with a damaged saint in the middle. Her raised hand stays empty for now, and she is the woman of the village shrine figure. The gate and the hall come first, the shrine and the overlook later.
 - **What the user changed after playing it**
@@ -11,7 +47,7 @@
   - She arrives at the left of the hall, and going left leads back.
   - F or B in front of the saint lets the camera rise until the statue is in the picture. Dialogue and reactions come later.
   - The gate is closed again on every visit.
-- **Result** — Two new rooms, [GreatGate and GrandHall](../game/README.md#play-phase4c-castle). The far bank of the fallen trees leads to the gate directly until the two rooms between them exist.
+- **Result** — Two new rooms, [GreatGate and GrandHall](../game/README.md#play-phase4c-castle).
 - **To tune** — [Camera and gate size](../game/README.md#castle-camera-and-gate-size).
 - **New files**
   - Runtime: `GreatGate.cs`, `RevealCamera.cs` and `Landmark.cs`.
@@ -33,7 +69,6 @@
   - Settings re-serialized by batch runs were restored.
 - **Not checked** — Playing by hand or with a real gamepad. The opening of the gate and the rising camera were seen only in editor captures, `game/Recordings/Phase4C-Castle/`, so a short stall the first time in the player is possible. Neither room has a [pipeline warmup](../game/README.md#pipeline-warmup) trace.
 - **Known limits** — No sound and no enemies. The stairs, the gallery and the doors of the hall are painted. The hall picture is enlarged and looks slightly soft at 1080p, most of all while the camera is close to the foot of the statue. What lies outside the screen has no reflection in the floors.
-- **Next check** — The user plays both rooms again. Then come the wayside shrine and the overlook with the broken viaduct, which go between the fallen trees and the gate.
 
 ## Forest to castle: plan and earlier work
 

@@ -41,6 +41,14 @@ namespace AIGC
         public Vector2 Limits = new(0f, 60f);
         [Tooltip("Seconds in which the camera follows the player.")]
         [Min(0f)] public float FollowTime = 0.24f;
+        [Tooltip("Also goes up and down with the ground that the player stands on. Off, the ground of the lane is at zero.")]
+        public bool FollowHeight;
+        [Tooltip("Seconds in which it does.")]
+        [Min(0f)] public float HeightTime = 0.38f;
+        [Tooltip("Lowest and highest ground that the picture follows to.")]
+        public Vector2 Heights = new(-100f, 100f);
+        [Tooltip("How far the player may be under the ground in the picture. In a long fall the picture then falls along, and she stays in it.")]
+        [Min(0f)] public float Drop = 1f;
 
         [Header("Showing the thing")]
         public Framing Shown = new(47f, 0.105f, 2f);
@@ -65,12 +73,17 @@ namespace AIGC
         /// <summary>Largest shift of the picture, in metres at the depth of the lane.</summary>
         [NonSerialized] public float Shake;
 
+        /// <summary>Height of the middle of the player over the ground.</summary>
+        private const float StandHeight = 0.82f;
         private Framing now, before;
-        private float share, shareBefore, clock = 1f, x, xSpeed;
+        private float share, shareBefore, clock = 1f, x, xSpeed, ground, level, levelSpeed;
         private bool revealing, settled;
+        private PlayerMotor motor;
 
         /// <summary>How much of the picture belongs to the thing, from 0 to 1.</summary>
         public float Share => share;
+        /// <summary>Height of the ground that the picture stands on. It is on its way while the player climbs or falls.</summary>
+        public float Level => level;
         /// <summary>True when the camera has arrived at the framing it was asked for.</summary>
         public bool Arrived => revealing == Reveal && clock >= 1f;
 
@@ -94,15 +107,40 @@ namespace AIGC
             x = cut ? goal : Mathf.SmoothDamp(x, goal, ref xSpeed, FollowTime, float.PositiveInfinity, deltaTime);
             if (cut)
                 xSpeed = 0f;
+            FollowGround(vcam.Follow, cut, deltaTime);
             settled = true;
 
             var shake = Vector2.zero;
             if (Shake > 0f)
                 shake = new Vector2(Mathf.PerlinNoise(Time.time * 21f, 0.3f) - 0.5f, Mathf.PerlinNoise(Time.time * 24f, 7.1f) - 0.5f) * (2f * Shake);
-            state.RawPosition = new Vector3(x + shake.x, now.Height(state.Lens.FieldOfView) + shake.y, -now.Distance);
+            state.RawPosition = new Vector3(x + shake.x, level + now.Height(state.Lens.FieldOfView) + shake.y, -now.Distance);
             state.RawOrientation = Quaternion.Euler(now.Pitch, 0f, 0f);
             state.PositionCorrection = Vector3.zero;
             state.OrientationCorrection = Quaternion.identity;
+        }
+
+        private void FollowGround(Transform player, bool cut, float deltaTime)
+        {
+            if (!FollowHeight)
+            {
+                ground = level = 0f;
+                return;
+            }
+            if (motor == null || motor.transform != player)
+                player.TryGetComponent(out motor);
+            float feet = player.position.y - StandHeight;
+            // A jump leaves the picture where it is. A fall takes it along at once, so nobody lands in the dark.
+            if (cut || motor == null || motor.Grounded || feet < ground)
+                ground = Mathf.Clamp(feet, Heights.x, Heights.y);
+            float was = level, highest = Mathf.Max(feet, Heights.x) + Drop;
+            level = cut ? ground : Mathf.SmoothDamp(level, ground, ref levelSpeed, HeightTime, float.PositiveInfinity, deltaTime);
+            if (cut)
+                levelSpeed = 0f;
+            else if (level > highest && deltaTime > 0f)
+            {
+                level = highest;
+                levelSpeed = (level - was) / deltaTime;
+            }
         }
 
         private void Move(bool cut, float deltaTime)

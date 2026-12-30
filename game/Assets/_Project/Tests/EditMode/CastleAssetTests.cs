@@ -9,21 +9,23 @@ using UnityEngine.SceneManagement;
 namespace AIGC.Tests
 {
     /// <summary>
-    /// The castle rooms as saved: rooms name each other's entries, arrivals are safe, the gate fits its doorway and turns
-    /// inward, the floors read a picture that is complete, and the assets stay in these two rooms.
+    /// The rooms from the wayside shrine to the entrance hall as saved: rooms name each other's entries, arrivals are safe, the
+    /// stones of the broken bridge lead to the castle, the distance behind the shrine is one picture, the gate fits its doorway and turns inward, the floors
+    /// read a picture that is complete, and the assets stay in these rooms.
     /// </summary>
     public class CastleAssetTests
     {
         const string Root = "Assets/_Project/Castle/";
         const string Scenes = "Assets/_Project/Scenes/";
-        const string Gate = "GreatGate", Hall = "GrandHall", Forest = "FallenTrees";
+        const string Gate = "GreatGate", Hall = "GrandHall", Forest = "FallenTrees", Shrine = "WaysideShrine", Overlook = "CastleOverlook";
+        static readonly string[] Rooms = { Shrine, Overlook, Gate, Hall };
 
         [Test]
         public void EveryPassageLeadsToAnEntryThatExists()
         {
             WithScenes(find =>
             {
-                foreach (var (from, to) in new[] { (Forest, Gate), (Gate, Forest), (Gate, Hall), (Hall, Gate) })
+                foreach (var (from, to) in new[] { (Forest, Shrine), (Shrine, Forest), (Shrine, Overlook), (Overlook, Shrine), (Overlook, Gate), (Gate, Overlook), (Gate, Hall), (Hall, Gate) })
                 {
                     var exit = All<RoomExit>(find(from)).Single(e => e.Destination == to);
                     var entry = All<RoomEntry>(find(to)).Single(e => e.Id == exit.EntryId);
@@ -35,6 +37,8 @@ namespace AIGC.Tests
                         // No key, so there has to be room for a step back.
                         float gap = Mathf.Abs(entry.transform.position.x - back.transform.position.x) - box.size.x / 2f;
                         Assert.Greater(gap, 1.8f, $"Arriving in {to} next to its exit");
+                        Assert.Greater((entry.transform.position.x - back.transform.position.x) * entry.Facing, 0f, "The exit lies behind her");
+                        Assert.AreEqual(box.bounds.min.y + 0.82f, entry.transform.position.y, 0.01f, "Both stand on the same ground");
                     }
                     else
                     {
@@ -42,7 +46,7 @@ namespace AIGC.Tests
                         Assert.Less(Mathf.Abs(entry.transform.position.x - back.transform.position.x), box.size.x / 2f);
                     }
                 }
-                Assert.IsTrue(All<RoomExit>(find(Forest)).All(e => e.Automatic), "No key in the forest");
+                Assert.IsTrue(new[] { Forest, Shrine, Overlook }.SelectMany(r => All<RoomExit>(find(r))).All(e => e.Automatic), "No key on the road");
                 // The hall lies on the right of the gate: in from the left, out to the left.
                 var hall = All<RoomExit>(find(Hall)).Single();
                 Assert.IsTrue(hall.Automatic);
@@ -52,14 +56,110 @@ namespace AIGC.Tests
         }
 
         [Test]
-        public void WhoComesFromTheCastleMeetsNobodyInTheForest()
+        public void WhoComesFromTheShrineMeetsNobodyInTheForest()
         {
             WithScenes(find =>
             {
-                float arrival = All<RoomEntry>(find(Forest)).Single(e => e.Id == "From the castle gate").transform.position.x;
+                float arrival = All<RoomEntry>(find(Forest)).Single(e => e.Id == "From the wayside shrine").transform.position.x;
                 Assert.Greater(arrival - 1.2f, All<Encounter>(find(Forest)).Single().GetComponent<BoxCollider2D>().bounds.max.x);
                 var leash = new SerializedObject(All<Pursuer>(find(Forest)).Single()).FindProperty("leash").vector2Value;
                 Assert.Greater(arrival - 1.5f, leash.y);
+            });
+        }
+
+        [Test]
+        public void TheStonesOfTheBrokenBridgeLeadToTheCastleAndThePathDoesNot()
+        {
+            WithScenes(find =>
+            {
+                var room = find(Overlook);
+                Bounds Solid(string name) => All<BoxCollider2D>(room).Single(b => b.name == name).bounds;
+                Bounds Drawn(string name) => All<MeshRenderer>(room).Single(r => r.name == name).bounds;
+                Bounds road = Solid("Road"), path = Solid("Low path"), fallen = Solid("Fallen piece"), stump = Solid("Stump"), bridge = Solid("Hanging bridge"), barrier = Solid("Barrier");
+                var stones = new[] { "Hanging stone 1", "Hanging stone 2", "Hanging stone 3" };
+                // A jump rises 2.53, and is about 5 long when it ends a unit higher.
+                foreach (var (from, to) in new[] { (path, stump), (stump, fallen), (fallen, road) })
+                    Assert.That(to.max.y - from.max.y, Is.InRange(1f, 1.7f), "A comfortable step");
+                Assert.AreEqual(road.max.x, fallen.min.x, 0.01f, "No pit under the end of the bridge");
+                Assert.That(stump.min.x - fallen.max.x, Is.InRange(1.2f, 2.5f), "Wide enough to fall into and to jump over");
+                var way = new[] { fallen }.Concat(stones.Select(Solid)).Append(bridge).ToArray();
+                for (int i = 1; i < way.Length; i++)
+                {
+                    Assert.That(way[i].min.x - way[i - 1].max.x, Is.InRange(2f, 3.5f), $"Jump {i}");
+                    Assert.Less(Mathf.Abs(way[i].max.y - way[i - 1].max.y), 1.7f, $"Jump {i}");
+                    Assert.Greater(way[i].max.y - path.max.y, 2.53f + 1f, "Not reached from the path");
+                    Assert.Greater(way[i].min.y - path.max.y, 1.64f + 1f, "She walks under it");
+                }
+                Assert.Greater(Solid("Hanging pier").min.y - path.max.y, 1.64f + 1f);
+                Assert.Greater(way[1].min.y - 1.64f, stump.max.y + 0.5f, "Room for the jump onto the stump under the first stone");
+                Assert.Greater(barrier.max.y - path.max.y, 2.53f + 0.3f, "Nobody climbs over the end of the path");
+                // The only way to the castle is on the hanging bridge, which leads out of the picture.
+                var exit = All<RoomExit>(room).Single(e => e.Destination == Gate).GetComponent<BoxCollider2D>().bounds;
+                Assert.AreEqual(bridge.max.y, exit.min.y, 0.01f);
+                Assert.Less(barrier.min.x, exit.min.x - 1f);
+                Assert.Greater(bridge.max.x, exit.max.x + 10f);
+                Assert.Greater(path.max.x, exit.max.x);
+                Assert.Less(path.min.x, fallen.min.x, "Nobody falls out of the room");
+                // What she stands on is what the pictures show. The cut is flat.
+                Assert.AreEqual(road.max.x, Drawn("Bridge front").max.x, 0.01f);
+                foreach (string name in stones.Append("Fallen piece").Append("Barrier").Append("Hanging bridge"))
+                {
+                    Bounds solid = Solid(name), front = Drawn(name + " front");
+                    Assert.AreEqual(solid.min.x, front.min.x, 0.01f, name);
+                    Assert.AreEqual(solid.max.x, front.max.x, 0.01f, name);
+                    Assert.AreEqual(solid.max.y, front.max.y, 0.01f, name);
+                    // No piece is hollow: its sides reach as far back as its top.
+                    Assert.AreEqual(Drawn(name + " paving").max.z, Drawn(name + " stone").max.z, 0.12f, name);
+                }
+                Assert.AreEqual(Drawn("Stump cut").max.z, Drawn("Stump sides").max.z, 0.01f, "Stump");
+                Assert.AreEqual(stump.max.y, Drawn("Stump sides").max.y, 0.01f, "Stump");
+                // Nothing tall on the path covers the castle when the camera draws back.
+                foreach (var tree in All<MeshRenderer>(room).Where(r => r.transform.IsChildOf(All<Transform>(room).Single(t => t.name == "Trees")) && r.bounds.min.x > 30f))
+                    Assert.Less(tree.bounds.max.y, 1f, tree.name);
+                var view = All<RevealCamera>(room).Single();
+                Assert.IsTrue(view.FollowHeight);
+                Assert.LessOrEqual(view.Heights.x, path.max.y);
+                Assert.AreEqual(road.max.y, view.Heights.y, 0.01f, "The picture stays on the way over the stones");
+                foreach (string other in new[] { Shrine, Gate, Hall })
+                    Assert.IsFalse(All<RevealCamera>(find(other)).Single().FollowHeight, $"{other} has one level");
+            });
+        }
+
+        [Test]
+        public void TheDistanceBehindTheShrineIsOnePicture()
+        {
+            WithScenes(find =>
+            {
+                var layers = All<MeshRenderer>(find(Shrine)).Where(r => r.transform.parent.name == "Painted backdrop" || r.name is "Mist mid" or "Mist far").ToArray();
+                Assert.GreaterOrEqual(layers.Length, 12);
+                foreach (string name in new[] { "Distant castle", "Distant fire", "Distant haze", "Far ridges", "Mid pines far", "Mid pines near" })
+                    Assert.IsTrue(layers.Any(r => r.name == name), name);
+                Assert.Less(layers.Max(r => r.bounds.center.z) - layers.Min(r => r.bounds.center.z), 2f, "The castle would move against the trees");
+                // So close together, their order comes from numbers, and it is the order of their depths.
+                var clear = layers.Where(r => r.sharedMaterial.renderQueue > 2500).OrderBy(r => r.sortingOrder).ToArray();
+                for (int i = 1; i < clear.Length; i++)
+                    Assert.LessOrEqual(clear[i].bounds.center.z, clear[i - 1].bounds.center.z + 0.001f, clear[i].name);
+                Assert.IsTrue(clear.All(r => r.sortingOrder < 0), "Behind everything else that is transparent");
+            });
+        }
+
+        [Test]
+        public void TheCandlesOfTheShrineAreOutAndTheNicheIsEmpty()
+        {
+            WithScenes(find =>
+            {
+                var row = All<CandleRow>(find(Shrine)).Single();
+                Assert.AreEqual(All<Landmark>(find(Shrine)).Single(), row.Mark);
+                Assert.AreEqual(3, row.Flames.Length);
+                Assert.IsTrue(row.Flames.All(f => f != null && !f.activeSelf && f.GetComponentInChildren<FireFlicker>(true)));
+                // Over her head, so she does not cover them.
+                Bounds shrine = All<MeshRenderer>(find(Shrine)).Single(r => r.name == "Wayside shrine").bounds;
+                foreach (var flame in row.Flames.Select(f => f.GetComponentInChildren<MeshRenderer>(true).bounds))
+                {
+                    Assert.Greater(flame.min.y, 1.6f);
+                    Assert.That(flame.center.x, Is.InRange(shrine.min.x, shrine.max.x));
+                }
+                Assert.IsEmpty(All<Encounter>(find(Shrine)).Concat(All<Encounter>(find(Overlook))), "Both rooms are safe");
             });
         }
 
@@ -107,7 +207,7 @@ namespace AIGC.Tests
         {
             WithScenes(find =>
             {
-                foreach (string name in new[] { Gate, Hall })
+                foreach (string name in new[] { Overlook, Gate, Hall })
                 {
                     var scene = find(name);
                     var floors = All<Renderer>(scene).Where(r => r.sharedMaterial.shader.name == "AIGC/Castle Floor").ToArray();
@@ -116,6 +216,11 @@ namespace AIGC.Tests
                         Assert.Greater(floor.sharedMaterial.renderQueue, 2500, floor.name);
                     foreach (var picture in All<Renderer>(scene).Where(r => r.sharedMaterial.shader.name == "AIGC/Village Painted Lit"))
                         Assert.LessOrEqual(picture.sharedMaterial.renderQueue, 2500, picture.name);
+                    if (name == Overlook)
+                    {
+                        Assert.AreEqual(All<Renderer>(scene).Single(r => r.name == "Bridge rail east").bounds.center.z, floors[0].sharedMaterial.GetVector("_Planes").x, 0.01f);
+                        continue;
+                    }
                     // The plane of the wall in the material is where the wall stands.
                     var main = floors.Single(f => f.GetComponent<AstraGrounding>());
                     string wall = name == Gate ? "West wing" : "Hall wall";
@@ -129,7 +234,7 @@ namespace AIGC.Tests
         {
             WithScenes(find =>
             {
-                foreach (string name in new[] { Gate, Hall })
+                foreach (string name in Rooms)
                 {
                     var scene = find(name);
                     foreach (var t in All<Transform>(scene))
@@ -173,7 +278,7 @@ namespace AIGC.Tests
         // Opens the rooms beside whatever is open and closes them again, unless they were already open.
         static void WithScenes(Action<Func<string, Scene>> check)
         {
-            var paths = new[] { Gate, Hall, Forest }.Select(n => $"{Scenes}{n}.unity").ToArray();
+            var paths = Rooms.Append(Forest).Select(n => $"{Scenes}{n}.unity").ToArray();
             var opened = paths.Where(p => !SceneManager.GetSceneByPath(p).isLoaded).ToArray();
             foreach (string path in opened)
                 EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);

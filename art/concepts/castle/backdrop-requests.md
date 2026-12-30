@@ -21,8 +21,8 @@ One 21:9 image covers about 28 units at the depth of the village street front, o
 | Room | Screens | New images | Enemies |
 | --- | ---: | --- | --- |
 | 1 · Fallen trees (built) | 2.5 | None. Built from the forest's existing textures and layers. | One goblin at the end |
-| 2 · Wayside shrine | 1.5 | E6, R1. E1 and E2 appear in the distance. | None |
-| 3 · Overlook and broken viaduct | 2 | E1, E2, E4, E5 | None |
+| 2 · Wayside shrine ([built](../../../game/README.md#play-phase4c-castle)) | 1.5 | E6. R1 waits for the figure. E1 and E2 appear in the distance. | None |
+| 3 · Overlook and broken viaduct ([built](../../../game/README.md#play-phase4c-castle)) | 2 | E1, E2, E4, E5 and the balustrade of I6 | None |
 | 4 · Great gate ([built](../../../game/README.md#play-phase4c-castle)) | 2.5 | E3b, with E1 and E2 behind it, E4, E5 and the balustrade of I6 | None |
 | 5 · Entrance hall ([built](../../../game/README.md#play-phase4c-castle)) | 2 | I1b, I7, I9, I4 and the chandelier of I5. I8, M2 and M3 are not used yet. | One gargoyle on the balcony, not made yet |
 | 6 · Long gallery | 3 | I2b twice side by side, I9, M1 | One armour, then armour and gargoyle |

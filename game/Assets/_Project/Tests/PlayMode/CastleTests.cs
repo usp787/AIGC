@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 namespace AIGC.Tests
 {
     /// <summary>
-    /// The great gate and the entrance hall: the way from the forest into the hall and back, the opening of the gate, which
+    /// The great gate and the entrance hall: the way from the overlook into the hall and back, the opening of the gate, which
     /// is closed again on every visit, and the camera, which follows her as usual until the key asks for more.
     /// </summary>
 #if UNITY_EDITOR
@@ -16,7 +16,7 @@ namespace AIGC.Tests
 #endif
     public class CastleTests
     {
-        private const float GateX = 27f, HallAxis = 18f, HallEntry = 2.6f;
+        private const float GateX = 27f, HallAxis = 18f, HallEntry = 2.6f, HangingBridge = 1.9f;
         private readonly VillageRig rig = new();
 
         [TearDown]
@@ -52,10 +52,10 @@ namespace AIGC.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheRoadLeadsFromTheForestThroughTheGateIntoTheHallAndBack()
+        public IEnumerator TheWayLeadsFromTheOverlookThroughTheGateIntoTheHallAndBack()
         {
-            yield return rig.Load(VillageRig.FallenTrees);
-            rig.Motor.Warp(new Vector2(44f, 1.84f));
+            yield return rig.Load(VillageRig.Overlook);
+            rig.Motor.Warp(new Vector2(48f, HangingBridge + 0.84f));
             rig.Motor.Face(1);
             yield return new WaitForSeconds(0.2f);
             yield return rig.WalkOut(1);
@@ -90,7 +90,7 @@ namespace AIGC.Tests
             rig.Send();
             yield return rig.Arrive(VillageRig.Gate);
             Assert.AreEqual(GateX, rig.X, 0.05f);
-            Assert.AreEqual(-1, rig.Motor.Facing, "The forest is on the left");
+            Assert.AreEqual(-1, rig.Motor.Facing, "The way back is on the left");
             Assert.AreEqual(0f, TheGate.Swing, "The gate has closed behind her");
             yield return new WaitForSeconds(0.8f);
             Assert.AreEqual(VillageRig.Gate, rig.Scene);
@@ -99,14 +99,13 @@ namespace AIGC.Tests
             yield return rig.StandAt(1.6f, -1, 0.3f); // Until the label of the gate has faded.
             yield return rig.WalkOut(-1);
             rig.Send();
-            yield return rig.Arrive(VillageRig.FallenTrees);
-            Assert.AreEqual(43f, rig.X, 0.1f);
+            yield return rig.Arrive(VillageRig.Overlook);
+            Assert.AreEqual(46.6f, rig.X, 0.1f);
             yield return new WaitForSeconds(1f);
-            Assert.AreEqual(VillageRig.FallenTrees, rig.Scene, "No bounce back");
-            Assert.IsFalse(rig.Room.Encounters.Any(e => e.Engaged), "Nobody waits for her there");
+            Assert.AreEqual(VillageRig.Overlook, rig.Scene, "No bounce back");
 
-            // Whoever left through the forest also finds it closed.
-            yield return rig.StandAt(44f);
+            // Whoever went away and comes back also finds it closed.
+            yield return rig.StandAt(48f);
             yield return rig.WalkOut(1);
             rig.Send();
             yield return rig.Arrive(VillageRig.Gate);

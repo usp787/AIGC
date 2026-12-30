@@ -17,12 +17,18 @@ Shader "AIGC/Thermal Sky"
         [Header(Lower edge)]
         _Mist ("Mist under the clouds", Color) = (0.2, 0.12, 0.3, 1)
         _MistSpan ("Height where only mist is left, and where it ends", Vector) = (0.25, 0.42, 0, 0)
+        [Header(A patch of it. The vertex alpha is its share)]
+        _SrcBlend ("SrcBlend", Float) = 1
+        _DstBlend ("DstBlend", Float) = 0
+        _ZWrite ("ZWrite", Float) = 1
     }
 
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" "RenderType"="Opaque" }
         Cull Off
+        ZWrite [_ZWrite]
+        Blend [_SrcBlend] [_DstBlend]
 
         Pass
         {
@@ -55,12 +61,14 @@ Shader "AIGC/Thermal Sky"
             {
                 float3 pos : POSITION;
                 float2 uv : TEXCOORD0;
+                half4 tint : COLOR;
             };
 
             struct Pixel
             {
                 float4 clipPos : SV_POSITION;
                 float2 uv : TEXCOORD0;
+                half share : TEXCOORD1;
             };
 
             Pixel Vert(Vertex v)
@@ -68,6 +76,7 @@ Shader "AIGC/Thermal Sky"
                 Pixel o;
                 o.clipPos = TransformObjectToHClip(v.pos);
                 o.uv = TRANSFORM_TEX(v.uv, _HeatMap);
+                o.share = v.tint.a;
                 return o;
             }
 
@@ -102,7 +111,7 @@ Shader "AIGC/Thermal Sky"
                 half3 colour = SAMPLE_TEXTURE2D_LOD(_Palette, sampler_Palette, float2(heat * 0.996 + 0.002, 0.5), 0).rgb;
                 colour = colour * _Brightness + _Glow.rgb * smoothstep(0.72, 1.0, heat);
                 half mist = 1 - smoothstep(_MistSpan.x, _MistSpan.y, p.uv.y);
-                return half4(lerp(colour, _Mist.rgb, mist), 1);
+                return half4(lerp(colour, _Mist.rgb, mist), p.share);
             }
             ENDHLSL
         }

@@ -37,8 +37,11 @@ Material:
     - _Brightness: 1
     - _Contrast: 1.12
     - _Drift: 0.0012
+    - _DstBlend: 0
     - _Level: -0.04
     - _Pulse: 0.12
+    - _SrcBlend: 1
+    - _ZWrite: 1
     m_Colors:
     - _Boil: {r: 0.012, g: 0.016, b: 0, a: 0}
     - _Glow: {r: 0.5, g: 0.05, b: 0, a: 1}

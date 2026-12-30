@@ -253,7 +253,8 @@ namespace AIGC.Tests
         [UnityTest]
         public IEnumerator WayOutToAMissingRoomIsAWall()
         {
-            Object.FindAnyObjectByType<RoomExit>().Destination = "NoSuchRoom";
+            // The room has a second way out, to the east.
+            Object.FindObjectsByType<RoomExit>(FindObjectsInactive.Exclude).Single(e => e.Destination == VillageRig.Forest).Destination = "NoSuchRoom";
             rig.Send(null, -1);
             yield return new WaitForSeconds(1.5f);
             Assert.IsFalse(rig.Motor.Leaving || RoomTravel.Busy);

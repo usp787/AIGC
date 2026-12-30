@@ -9,7 +9,7 @@ using UnityEngine.TestTools;
 namespace AIGC.Tests
 {
     /// <summary>
-    /// Explicit captures of the great gate and the entrance hall for visual review. Writes PNGs to
+    /// Explicit captures of the rooms from the shrine to the entrance hall for visual review. Writes PNGs to
     /// game/Recordings/Phase4C-Castle/. Run via -testFilter AIGC.Tests.CastleCaptureTests. The HUD is a screen overlay and
     /// not in them.
     /// </summary>
@@ -57,9 +57,9 @@ namespace AIGC.Tests
             Object.Destroy(frame);
         }
 
-        private IEnumerator Shot(string name, float x, int facing = 1)
+        private IEnumerator Shot(string name, float x, int facing = 1, float ground = 0f)
         {
-            rig.Motor.Warp(new Vector2(x, 0.84f));
+            rig.Motor.Warp(new Vector2(x, ground + 0.84f));
             rig.Motor.Face(facing);
             yield return new WaitForSeconds(1f);
             Save(name);
@@ -133,6 +133,56 @@ namespace AIGC.Tests
                 shown = at;
                 Save($"2{(int)(at * 10f):00}_saint");
             }
+        }
+
+        [UnityTest]
+        public IEnumerator Capture6Shrine()
+        {
+            yield return Open(VillageRig.Shrine);
+            yield return Shot("40_shrine_west", 3.4f);
+            yield return Shot("41_shrine", 13.2f);
+            yield return Shot("42_shrine_east", 26.6f, -1);
+            yield return Wide("43_shrine_wide", 15f);
+            yield return rig.StandAt(13.4f, 1, 1f);
+            yield return rig.Tap(Key.F);
+            float shown = 0f;
+            foreach (float at in new[] { 0.6f, 1.1f, 1.5f, 3f })
+            {
+                yield return new WaitForSeconds(at - shown);
+                shown = at;
+                Save($"44_shrine_{(int)(at * 10f):00}");
+            }
+            yield return rig.Tap(Key.F);
+            yield return new WaitForSeconds(1.5f);
+            Save("45_shrine_lit");
+        }
+
+        [UnityTest]
+        public IEnumerator Capture7Overlook()
+        {
+            yield return Open(VillageRig.Overlook);
+            yield return Shot("50_overlook_west", 3.4f);
+            yield return Shot("51_overlook_bridge", 14f);
+            yield return Shot("52_overlook_end", 23f);
+            yield return Shot("53_overlook_fallen", 25.5f, 1, -1.5f);
+            yield return Shot("54_overlook_path", 34f, 1, -4.4f);
+            yield return Shot("55_overlook_back", 29.3f, -1, -2.95f);
+            yield return Shot("56_overlook_east", 45f, 1, -4.4f);
+            yield return Shot("61_overlook_stone_1", 31.25f, 1, 0.1f);
+            yield return Shot("62_overlook_stone_2", 35.9f, 1, 1.3f);
+            yield return Shot("63_overlook_stone_3", 40.15f, 1, 0.7f);
+            yield return Shot("64_overlook_gate", 46.6f, -1, 1.9f);
+            yield return Wide("57_overlook_wide", 22f);
+            yield return rig.StandAt(22.8f, 1, 1f);
+            yield return rig.Tap(Key.F);
+            yield return new WaitForSeconds(1.2f);
+            Save("58_overlook_12");
+            yield return new WaitForSeconds(1.8f);
+            Save("59_overlook_shown");
+            rig.Camera.aspect = 21f / 9f;
+            yield return new WaitForSeconds(0.3f);
+            Save("60_overlook_shown_wide", 2520, 1080);
+            rig.Camera.aspect = 16f / 9f;
         }
 
         [UnityTest]
