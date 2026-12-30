@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2", "opencv-python-headless>=4.10"]
 # ///
-"""Cut the castle pictures into the layers of the rooms from the wayside shrine to the entrance hall.
+"""Cut the castle pictures into the layers of the rooms from the wayside shrine to the chapel.
 
 Reads scratch/art-demo/castle/ and writes to game/Assets/_Project/Castle/. Run build_castle_sky.py and grade_castle_art.py
 first, because the sky and the graded pictures come from them.
@@ -31,6 +31,14 @@ Inside:
     Chandelier      in the gold of the hall
     HallFloor       black and dark red marble with gold lines, repeats both ways
     Carpet          the runner, repeats along its length
+    GalleryWall     four bays of the long gallery without the painted floor, repeats across. The panes are open.
+    GalleryLight    where light falls through a bay: its panes, repeats across
+    Armour          a suit of armour with its halberd, and the shade it throws into its niche
+    Candelabrum     stands on the floor, in the gold of the hall
+    ChapelWall      the back wall of the chapel without its painted floor, a little wider than the picture
+    ChapelPillar    its outer pier for the foreground, a little soft
+    RoseWindow      the new window. It stands in front of the painted one.
+    ChapelFloor     black and dark blue marble with gold lines, repeats both ways
 
 Every picture that takes light has a second one named ...Relief: red and green are the slope to the right and up (0.5 is
 flat), read off the brushwork, and blue is light of its own (lanterns, candles) or, for paving, the height of the stone.
@@ -76,6 +84,17 @@ WHOLE_COLUMN = (366, 444)
 HALL_SCALE = 53.5
 CANDLES = [(57, 228), (352, 228), (455, 228), (61, 538), (337, 538), (674, 482), (1243, 482), (1457, 228), (1567, 228), (1576, 538),
            (1855, 538), (1855, 228)]
+
+# The gallery: row where the wall meets the floor. The picture is four bays wide and starts in the middle of a niche.
+GALLERY_FLOOR, GALLERY_SCALE = 1148, 114.85     # So a bay is 6.5 units wide
+
+# The chapel: row where the wall meets the floor, middle and radius of the round window, and how far the added wall reaches.
+# Some feet in the picture stand further in front, so the parts above them get shorter: left, right, first row, foot.
+CHAPEL_FLOOR, ROSE, ROSE_RADIUS, CHAPEL_REACH = 1150, (1493, 489), 354, 330
+CHAPEL_SCALE = 107
+CANDLES_CHAPEL = [(1151, 855), (1177, 830), (1204, 840), (1236, 844), (1262, 847), (1274, 848), (1302, 850), (1327, 855),
+                  (1663, 850), (1690, 844), (1709, 854), (1723, 849), (1752, 839), (1779, 838), (1808, 840), (1836, 853)]
+CHAPEL_FEET = [(143, 380, 620, 1204), (2609, 2846, 620, 1204), (1099, 1889, 925, 1186)]
 
 # The bridge is drawn here, after the viaduct of prompt E1, in the stone of the wall. A bay is eight stones wide.
 BRIDGE_SCALE, BRIDGE_COURSE = 120, 64
@@ -665,40 +684,56 @@ def saint():
     measures["Saint"].update(axis=832)
 
 
-def chandelier():
-    source = read("i5-furnishings.jpeg")[60:800, 370:1010]
-    colour, alpha = off_white(source, holes_above=800, least_hole=30)
+def gilded(colour, alpha):
+    """Iron becomes the gold of the hall: its lightness is stretched, and every lightness gets the tint it has there. Returns
+    the colours and where the wax is."""
     lab = cv2.cvtColor(colour, cv2.COLOR_BGR2Lab)
     hall = cv2.cvtColor(read("i1b-grand-hall.png"), cv2.COLOR_BGR2Lab).reshape(-1, 3)
     gold = hall[(hall[:, 2] > 25) & (hall[:, 1] < 22)]
     steps = np.linspace(2, 98, 40)
-    # The iron becomes the gold of the hall: its lightness is stretched, and every lightness gets the tint it has there.
     wax = smooth(66, 78, lab[..., 0])
     light = np.interp(lab[..., 0], np.percentile(lab[..., 0][(alpha > 0.9) & (wax < 0.1)], steps), np.percentile(gold[:, 0], steps))
     bins = np.digitize(gold[:, 0], np.arange(0, 100, 5))
-    centres = [gold[bins == i].mean(0) for i in range(1, 21) if (bins == i).sum() > 50]
-    centres = np.array(centres)
+    centres = np.array([gold[bins == i].mean(0) for i in range(1, 21) if (bins == i).sum() > 50])
     tint = [np.interp(light, centres[:, 0], centres[:, c]) for c in (1, 2)]
     new = np.dstack([light, tint[0], tint[1]]).astype(np.float32)
     lab = lab * wax[..., None] + new * (1 - wax[..., None])
-    colour = np.clip(cv2.cvtColor(lab.astype(np.float32), cv2.COLOR_Lab2BGR), 0, 1)
+    return np.clip(cv2.cvtColor(lab.astype(np.float32), cv2.COLOR_Lab2BGR), 0, 1), wax
+
+
+def furnishing(name, corner, far, size, tallest=20):
+    """One of the things with candles of prompt I5."""
+    source = read("i5-furnishings.jpeg")[corner[1]:far[1], corner[0]:far[0]]
+    colour, alpha = off_white(source, holes_above=source.shape[0], least_hole=30)
+    colour, wax = gilded(colour, alpha)
     rows, columns = np.where(alpha > 0.5)
     box = (int(columns.min()) - 4, int(rows.min()), int(columns.max()) + 4, int(rows.max()) + 4)
     part = lambda a: a[box[1]:box[3], box[0]:box[2]]
-    save("Chandelier", part(colour), part(alpha), (1024, 1024), box, None)
-    measures["Chandelier"].update(points=flat(flame_places(part(wax * alpha), box)))
+    save(name, part(colour), part(alpha), size, box, None)
+    measures[name].update(points=flat(flame_places(part(wax * alpha), box, tallest)))
 
 
-def flame_places(wax, box):
+def chandelier():
+    furnishing("Chandelier", (370, 60), (1010, 800), (1024, 1024))
+
+
+def candelabrum():
+    furnishing("Candelabrum", (1190, 110), (1500, 820), (512, 1024), 14)
+    # It stands on the front foot.
+    measures["Candelabrum"].update(foot=measures["Candelabrum"]["bottom"] - 6)
+
+
+def flame_places(wax, box, tallest=20):
     """The top of every candle, in pixels of the source."""
     mask = cv2.morphologyEx((wax > 0.5).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
     count, _, stats, _ = cv2.connectedComponentsWithStats(mask)
-    tall = [s for s in stats[1:count] if s[cv2.CC_STAT_HEIGHT] > 20 and s[cv2.CC_STAT_HEIGHT] > s[cv2.CC_STAT_WIDTH]]
+    tall = [s for s in stats[1:count] if s[cv2.CC_STAT_HEIGHT] > tallest and s[cv2.CC_STAT_HEIGHT] > s[cv2.CC_STAT_WIDTH]]
     return [(int(box[0] + s[0] + s[2] // 2), int(box[1] + s[1])) for s in tall]
 
 
-def hall_floor():
-    """The marble of prompt I4 as black and dark red squares with thin gold lines, as the hall is painted."""
+def marble_floor(name, plain, coloured):
+    """The marble of prompt I4 as two kinds of squares with thin gold lines, as the hall is painted. A kind is, for lightness
+    and tint in CIELAB, the middle and the shares of the clouds and of the veins."""
     marble = read("i4-marble.jpeg")
     size = 2048 // 4
     lab = cv2.cvtColor(marble, cv2.COLOR_BGR2Lab)
@@ -711,17 +746,10 @@ def hall_floor():
             light = cell[..., 0]
             veins = np.clip(light - cv2.GaussianBlur(light, (0, 0), 14), -8, 25)
             cloud = cv2.GaussianBlur(light, (0, 0), 14) - light.mean()
-            red = (row + column) % 2 == 1
+            kind = coloured if (row + column) % 2 == 1 else plain
             tone = random.uniform(0.88, 1.12)
-            new = np.empty_like(cell)
-            if red:
-                new[..., 0] = (13.5 + cloud * 0.55 + veins * 0.6) * tone
-                new[..., 1] = 27 + cloud * 0.9 - veins * 0.5
-                new[..., 2] = 14 + cloud * 0.4 + veins * 0.3
-            else:
-                new[..., 0] = (6.0 + cloud * 0.45 + veins * 0.85) * tone
-                new[..., 1] = 1.5 + veins * 0.35
-                new[..., 2] = 2.0 + veins * 0.9
+            new = np.dstack([middle + cloud * soft + veins * sharp for middle, soft, sharp in kind])
+            new[..., 0] *= tone
             colour = cv2.cvtColor(np.clip(new, [0, -60, -60], [100, 80, 80]).astype(np.float32), cv2.COLOR_Lab2BGR)
             colour = resize(np.clip(colour, 0, 1), size, size)
             if random.random() < 0.5:
@@ -737,10 +765,18 @@ def hall_floor():
     metal = ((1 - smooth(3.0, 4.6, near)) * (0.35 + 0.65 * wear))[..., None]
     floor = floor * (1 - 0.7 * groove)
     floor = floor * (1 - metal) + gold * metal
-    save("HallFloor", floor.astype(np.float32), size=(1024, 1024))
+    save(name, floor.astype(np.float32), size=(1024, 1024))
     # Polished stone: hardly any slope, and blue is how well it mirrors.
     polish = 1 - 0.75 * groove[..., 0]
-    save("HallFloorRelief", np.dstack([polish, np.full_like(polish, 0.5), np.full_like(polish, 0.5)]), size=(512, 512))
+    save(f"{name}Relief", np.dstack([polish, np.full_like(polish, 0.5), np.full_like(polish, 0.5)]), size=(512, 512))
+
+
+def hall_floor():
+    marble_floor("HallFloor", [(6.0, 0.45, 0.85), (1.5, 0, 0.35), (2.0, 0, 0.9)], [(13.5, 0.55, 0.6), (27, 0.9, -0.5), (14, 0.4, 0.3)])
+
+
+def chapel_floor():
+    marble_floor("ChapelFloor", [(5.0, 0.4, 0.9), (1.5, 0, 0.1), (-3.0, 0, 0.2)], [(9.5, 0.5, 0.8), (7, 0.2, 0), (-19, -0.3, 0.3)])
 
 
 def carpet():
@@ -748,12 +784,125 @@ def carpet():
     save("Carpet", picture[30:-30], size=(1024, 1024))
 
 
+def gallery():
+    picture = read("graded/i2b-gallery.png")[:GALLERY_FLOOR]
+    # The right edge continues into the left one. What is left of a step between them spreads over both niches.
+    step = cv2.GaussianBlur(picture[:, :4].mean(1) - picture[:, -4:].mean(1), (1, 0), 0, sigmaY=6)[:, None] / 2
+    ramp = np.linspace(1, 0, 70, dtype=np.float32)[None, :, None]
+    picture[:, :70] -= step * ramp
+    picture[:, -70:] += step * ramp[:, ::-1]
+    # Nothing else in here is nearly white, so the smallest corners of the panes count too.
+    picture = np.where((picture.min(-1) > 0.66)[..., None], 1, np.clip(picture, 0, 1)).astype(np.float32)
+    colour, alpha = off_white(picture, holes_above=GALLERY_FLOOR, least_hole=1)
+    height, width = alpha.shape
+    big = resize(np.dstack([bleed(colour, alpha), alpha]), 4096, 2048)
+    save("GalleryWall", np.dstack([sharpen(big[..., :3], 1.8, 0.35), np.clip(big[..., 3], 0, 1)]), source=(0, 0, width, height), scale=GALLERY_SCALE)
+    # The sky shines through the crimson cloth next to the glass, and a little onto everything else around it.
+    lab = cv2.cvtColor(colour.astype(np.float32), cv2.COLOR_BGR2Lab)
+    cloth = smooth(14, 26, lab[..., 1]) * (1 - smooth(1.0, 1.5, lab[..., 2] / np.maximum(lab[..., 1], 1)))
+    away = cv2.distanceTransform((alpha > 0.5).astype(np.uint8), cv2.DIST_L2, 5)
+    own = np.exp(-away / 55) * (0.16 + 0.84 * cv2.GaussianBlur(cloth, (0, 0), 1.5)) * alpha
+    save_relief("GalleryWall", relief_of(luma(colour)), own, (2048, 1024), 18)
+    bay = width // 4
+    panes = np.mean([cv2.GaussianBlur(1 - alpha[:, i * bay:(i + 1) * bay], (0, 0), 1.2) for i in range(4)], 0)
+    save("GalleryLight", np.repeat(panes[..., None], 3, 2), size=(512, 1024))
+    # Middle of the opening of a niche, and the top of the plinth in it.
+    measures["GalleryWall"].update(axis=0, foot=GALLERY_FLOOR, points=[0, 938])
+
+
+def armour():
+    """The front view of prompt M1 with the halberd in its left hand. The paper is grey, so it is found by its flatness."""
+    sheet = read("m1-armour.jpeg")
+    away = np.abs(sheet - np.array([0.827, 0.845, 0.843], np.float32)).max(-1)
+
+    def cut(box):
+        part, far = sheet[box[1]:box[3], box[0]:box[2]], away[box[1]:box[3], box[0]:box[2]]
+        paper = cv2.morphologyEx((far < 0.045).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        count, label, stats, _ = cv2.connectedComponentsWithStats(paper)
+        keep = np.zeros(count, bool)
+        keep[np.unique(np.concatenate([label[0], label[-1], label[:, 0], label[:, -1]]))] = True
+        # Gaps between arm and body. Bright steel is never flat over such an area.
+        keep[1:] |= stats[1:, cv2.CC_STAT_AREA] > 1500
+        keep[0] = False
+        alpha = 1 - cv2.dilate(keep[label].astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32)
+        return part, np.clip(cv2.GaussianBlur(alpha, (0, 0), 1.0) * 1.5 - 0.4, 0, 1)
+
+    body, body_alpha = cut((180, 70, 850, 1470))
+    pole, pole_alpha = cut((2240, 70, 2530, 1450))
+    margin, shift = 60, 0
+    height, width = body.shape[0] + margin * 2, 1000
+    colour, alpha = np.zeros((height, width, 3), np.float32), np.zeros((height, width), np.float32)
+
+    def lay(picture, cover, x, y):
+        where = np.s_[y:y + cover.shape[0], x:x + cover.shape[1]]
+        colour[where] = colour[where] * (1 - cover[..., None]) + picture * cover[..., None]
+        alpha[where] = np.maximum(alpha[where], cover)
+
+    left = 95
+    lay(pole, pole_alpha, left + 463, margin + 14)      # Behind the hand
+    lay(body, body_alpha, left, margin)
+    colour = bleed(colour / np.maximum(alpha, 1e-3)[..., None] * (alpha > 0)[..., None], alpha)
+    # The shade it throws into the niche.
+    shade = np.clip(cv2.GaussianBlur(np.roll(alpha, 10, 1), (0, 0), 26) * 1.3, 0, 1) * 0.72
+    both = alpha + shade * (1 - alpha)
+    colour = colour * (alpha / np.maximum(both, 1e-4))[..., None]
+    rows = np.where(alpha.max(1) > 0.5)[0]
+    foot = int(rows.max()) - 22                         # The points of the shoes reach over the edge of the plinth.
+    data = np.dstack([colour, both]).astype(np.float32)
+    save("Armour", resize(data, 1024, 2048), source=(0, 0, width, height), scale=None)
+    save_relief("Armour", relief_of(luma(colour), 1.2), np.zeros_like(alpha), (512, 1024))
+    measures["Armour"].update(axis=left + 335, foot=foot, half=foot - int(rows.min()))
+
+
+def chapel():
+    picture = read("graded/i3-chapel.png")
+    for left, right, first, foot in CHAPEL_FEET:
+        part = picture[first:foot, left:right]
+        picture[first:CHAPEL_FLOOR, left:right] = resize(part, right - left, CHAPEL_FLOOR - first)
+    picture = picture[:CHAPEL_FLOOR]
+    west, east = picture[:, :CHAPEL_REACH][:, ::-1], picture[:, -CHAPEL_REACH:][:, ::-1]
+    whole = np.concatenate([west, picture, east], 1)
+    width = whole.shape[1]
+    x = np.arange(width, dtype=np.float32)[None, :, None]
+    whole = whole * (0.2 + 0.8 * smooth(60, 430, np.minimum(x, width - 1 - x)))
+    big = resize(whole, 4096, 2048)
+    save("ChapelWall", sharpen(big, 1.8, 0.35), source=(-CHAPEL_REACH, 0, width - CHAPEL_REACH, CHAPEL_FLOOR), scale=CHAPEL_SCALE)
+    own = shining(whole, [(x + CHAPEL_REACH, y) for x, y in CANDLES_CHAPEL], 16, 0.4, 0.8)
+    save_relief("ChapelWall", relief_of(luma(whole)) * (1 - own), own, (2048, 1024), 18)
+    measures["ChapelWall"].update(axis=ROSE[0], foot=CHAPEL_FLOOR, points=flat(CANDLES_CHAPEL))
+
+
+def chapel_pillar():
+    """The outer pier on the right, mirrored, for the foreground. The bell frame hangs on the left one."""
+    picture = read("graded/i3-chapel.png")[:, ::-1]
+    outline = np.array([(152, 56), (362, 56), (369, 76), (356, 112), (345, 130), (345, 1030), (356, 1044), (373, 1086), (377, 1200),
+                        (308, 1206), (146, 1203), (146, 1090), (156, 1044), (172, 1030), (172, 130), (160, 112), (152, 76)], np.float32)
+    box = (140, 50, 384, 1206)
+    size = (512, 2048)
+    grow = np.array(size, np.float32) / (box[2] - box[0], box[3] - box[1])
+    mask = np.zeros(size[::-1], np.float32)
+    cv2.fillPoly(mask, [np.round((outline - box[:2]) * grow).astype(np.int32)], 1.0, cv2.LINE_AA)
+    big = resize(picture[box[1]:box[3], box[0]:box[2]], *size)
+    save("ChapelPillar", cv2.GaussianBlur(bleed(big, mask), (0, 0), 3), np.clip(cv2.GaussianBlur(mask, (0, 0), 3) * 1.6 - 0.6, 0, 1), None, box, CHAPEL_SCALE)
+
+
+def rose():
+    """The window of prompt I3b, cut along its round frame. Its measures are its place in the chapel picture."""
+    picture = read("i3b-rose-window.jpeg")
+    y, x = np.mgrid[0:2048, 0:2048].astype(np.float32) - 1023.5
+    alpha = np.clip(1020 - np.hypot(x, y), 0, 1)
+    (cx, cy), r = ROSE, ROSE_RADIUS
+    save("RoseWindow", picture, alpha, None, (cx - r, cy - r, cx + r, cy + r), CHAPEL_SCALE)
+
+
 def main():
     chosen = sys.argv[1:]
     near_gate = {"paving": paving, "terrace": terrace, "bridge": bridge}
     alone = {"sky": sky, "towers": towers, "shrine": shrine, "flame": flame, "vista": vista, "hall_wall": hall_wall, "hall_pillar": hall_pillar,
-             "saint": saint, "chandelier": chandelier, "hall_floor": hall_floor, "carpet": carpet}
-    parts = ["sky", "gate", "terrace", "towers", "paving", "shrine", "flame", "vista", "bridge", "hall_wall", "hall_pillar", "saint", "chandelier", "hall_floor", "carpet"]
+             "saint": saint, "chandelier": chandelier, "hall_floor": hall_floor, "carpet": carpet, "gallery": gallery, "armour": armour, "candelabrum": candelabrum,
+             "chapel": chapel, "chapel_pillar": chapel_pillar, "rose": rose, "chapel_floor": chapel_floor}
+    parts = ["sky", "gate", "terrace", "towers", "paving", "shrine", "flame", "vista", "bridge", "hall_wall", "hall_pillar", "saint", "chandelier", "hall_floor", "carpet",
+             "gallery", "armour", "candelabrum", "chapel", "chapel_pillar", "rose", "chapel_floor"]
     if unknown := set(chosen) - set(parts):
         raise SystemExit(f"Unknown: {', '.join(sorted(unknown))}. Choose from {', '.join(parts)}.")
     target = OUT / "measures.json"

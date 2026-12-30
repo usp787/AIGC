@@ -26,7 +26,7 @@ namespace AIGC.Tests
         {
             "Assets/_Project/Scenes/VillageStreet.unity", "Assets/_Project/Scenes/ForestHeroine.unity", "Assets/_Project/Scenes/FallenTrees.unity",
             "Assets/_Project/Scenes/WaysideShrine.unity", "Assets/_Project/Scenes/CastleOverlook.unity", "Assets/_Project/Scenes/GreatGate.unity",
-            "Assets/_Project/Scenes/GrandHall.unity"
+            "Assets/_Project/Scenes/GrandHall.unity", "Assets/_Project/Scenes/LongGallery.unity", "Assets/_Project/Scenes/CastleChapel.unity"
         };
         private const string AddedKey = "AIGC.VillageTestScenes.Added";
 
@@ -54,7 +54,8 @@ namespace AIGC.Tests
     public sealed class VillageRig
     {
         public const string Village = "VillageStreet", Forest = "ForestHeroine", FallenTrees = "FallenTrees",
-            Shrine = "WaysideShrine", Overlook = "CastleOverlook", Gate = "GreatGate", Hall = "GrandHall";
+            Shrine = "WaysideShrine", Overlook = "CastleOverlook", Gate = "GreatGate", Hall = "GrandHall",
+            Gallery = "LongGallery", Chapel = "CastleChapel";
 
         public CombatRoom Room;
         public PlayerCombat Player;

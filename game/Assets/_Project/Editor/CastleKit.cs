@@ -53,8 +53,9 @@ namespace AIGC.Editor
             if (!File.Exists(path))
                 throw new InvalidOperationException($"Missing {path}. Run tools/pipeline/build_castle_rooms.py.");
             measures = JsonUtility.FromJson<Measures>(File.ReadAllText(path)).pictures;
-            string[] repeatsBoth = { "Flagstones", "FlagstonesRelief", "HallFloor", "HallFloorRelief", "Masonry" };
-            string[] repeatsAcross = { "SkyHeat", "CurtainWall", "CurtainWallRelief", "Balustrade", "BalustradeRelief", "Carpet", "BridgeArch", "BridgeArchRelief" };
+            string[] repeatsBoth = { "Flagstones", "FlagstonesRelief", "HallFloor", "HallFloorRelief", "ChapelFloor", "ChapelFloorRelief", "Masonry" };
+            string[] repeatsAcross = { "SkyHeat", "CurtainWall", "CurtainWallRelief", "Balustrade", "BalustradeRelief", "Carpet", "BridgeArch", "BridgeArchRelief",
+                "GalleryWall", "GalleryWallRelief", "GalleryLight" };
             foreach (string file in Directory.GetFiles(Root, "*.png"))
             {
                 string name = Path.GetFileNameWithoutExtension(file);
@@ -435,16 +436,19 @@ namespace AIGC.Editor
             return component;
         }
 
-        /// <summary>The characters bring their own light. This tints it for the room and adds a rim.</summary>
-        public static void Tone(Transform parent, Transform player, Light light, Color tone, Color rim)
+        /// <summary>
+        /// The characters bring their own light. This tints it for the room and adds a rim. Without a skyline, the light
+        /// reaches every place.
+        /// </summary>
+        public static SunlitTone Tone(Transform parent, Transform player, Light light, Color tone, Color rim)
         {
             var stage = Child(parent, "Tone of the characters").gameObject.AddComponent<SunlitTone>();
             stage.Subject = player;
             stage.Sun = light;
-            // Without a skyline, the light reaches every place.
             stage.Skyline = Array.Empty<float>();
             stage.Lit = stage.Shade = tone;
             stage.Rim = rim;
+            return stage;
         }
     }
 }

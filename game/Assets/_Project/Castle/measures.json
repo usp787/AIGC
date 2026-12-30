@@ -229,6 +229,118 @@
     127,
     438
    ]
+  },
+  {
+   "name": "GalleryWall",
+   "left": 0,
+   "top": 0,
+   "right": 2986,
+   "bottom": 1148,
+   "scale": 114.85,
+   "axis": 0,
+   "points": [
+    0,
+    938
+   ],
+   "foot": 1148
+  },
+  {
+   "name": "Armour",
+   "left": 0,
+   "top": 0,
+   "right": 1000,
+   "bottom": 1520,
+   "scale": 0,
+   "axis": 430,
+   "points": [],
+   "foot": 1420,
+   "half": 1328
+  },
+  {
+   "name": "Candelabrum",
+   "left": 16,
+   "top": 14,
+   "right": 291,
+   "bottom": 696,
+   "scale": 0,
+   "axis": 153.5,
+   "points": [
+    155,
+    37,
+    208,
+    92,
+    258,
+    95,
+    99,
+    96,
+    50,
+    104
+   ],
+   "foot": 690
+  },
+  {
+   "name": "ChapelWall",
+   "left": -330,
+   "top": 0,
+   "right": 3316,
+   "bottom": 1150,
+   "scale": 107,
+   "axis": 1493,
+   "points": [
+    1151,
+    855,
+    1177,
+    830,
+    1204,
+    840,
+    1236,
+    844,
+    1262,
+    847,
+    1274,
+    848,
+    1302,
+    850,
+    1327,
+    855,
+    1663,
+    850,
+    1690,
+    844,
+    1709,
+    854,
+    1723,
+    849,
+    1752,
+    839,
+    1779,
+    838,
+    1808,
+    840,
+    1836,
+    853
+   ],
+   "foot": 1150
+  },
+  {
+   "name": "ChapelPillar",
+   "left": 140,
+   "top": 50,
+   "right": 384,
+   "bottom": 1206,
+   "scale": 107,
+   "axis": 262.0,
+   "points": []
+  },
+  {
+   "name": "RoseWindow",
+   "left": 1139,
+   "top": 135,
+   "right": 1847,
+   "bottom": 843,
+   "scale": 107,
+   "axis": 1493.0,
+   "points": []
   }
  ]
 }

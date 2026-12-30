@@ -2,7 +2,7 @@
 
 Sixteen prompts for the manual Gemini web workflow, for seven new rooms between the forest road and a castle chapel. The user chose the direction on 2026-12-29. Room 1 needs no image and [is built](../../../game/README.md#play-phase4b-fallentrees).
 
-**Status** — The user generated all sixteen on 2026-12-29 with Gemini Neon on the web. They are in the ignored `scratch/art-demo/castle/` under the names below. After the review, E3, I1 and I2 are replaced by the [second round](backdrop-requests-2.md), which also adds a rose window, a statue with its relic and a carpet. The colours of E2 are changed locally by [build_castle_sky.py](../../../tools/pipeline/build_castle_sky.py), those of I3 by [grade_castle_art.py](../../../tools/pipeline/grade_castle_art.py). [build_castle_rooms.py](../../../tools/pipeline/build_castle_rooms.py) cuts the pictures of the great gate and the entrance hall for Unity. Those of the other rooms are not imported yet.
+**Status** — The user generated all sixteen on 2026-12-29 with Gemini Neon on the web. They are in the ignored `scratch/art-demo/castle/` under the names below. After the review, E3, I1 and I2 are replaced by the [second round](backdrop-requests-2.md), which also adds a rose window, a statue with its relic and a carpet. The colours of E2 are changed locally by [build_castle_sky.py](../../../tools/pipeline/build_castle_sky.py), those of I3 by [grade_castle_art.py](../../../tools/pipeline/grade_castle_art.py). [build_castle_rooms.py](../../../tools/pipeline/build_castle_rooms.py) cuts the pictures for Unity. All seven rooms are built. The pictures of the enemies and rewards (M2, M3, R1 and I8) are not used yet.
 
 ## Decisions
 
@@ -25,8 +25,8 @@ One 21:9 image covers about 28 units at the depth of the village street front, o
 | 3 · Overlook and broken viaduct ([built](../../../game/README.md#play-phase4c-castle)) | 2 | E1, E2, E4, E5 and the balustrade of I6 | None |
 | 4 · Great gate ([built](../../../game/README.md#play-phase4c-castle)) | 2.5 | E3b, with E1 and E2 behind it, E4, E5 and the balustrade of I6 | None |
 | 5 · Entrance hall ([built](../../../game/README.md#play-phase4c-castle)) | 2 | I1b, I7, I9, I4 and the chandelier of I5. I8, M2 and M3 are not used yet. | One gargoyle on the balcony, not made yet |
-| 6 · Long gallery | 3 | I2b twice side by side, I9, M1 | One armour, then armour and gargoyle |
-| 7 · Chapel | 1.5 | I3, I3b | Armour and gargoyle until the boss exists |
+| 6 · Long gallery ([built](../../../game/README.md#play-phase4c-castle)) | 3 | I2b side by side, I9, E1 and E2 outside, the chandelier of I5. M1 stands in the niches as a picture. | One armour, then armour and gargoyle, not made yet |
+| 7 · Chapel ([built](../../../game/README.md#play-phase4c-castle)) | 1.5 | I3, I3b, I4 and the candelabrum of I5 | Armour and gargoyle until the boss exists, not made yet |
 
 ## Use
 

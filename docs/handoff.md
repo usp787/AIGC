@@ -1,8 +1,41 @@
 # Development handoff
 
-## Wayside shrine and overlook, second round (ready for user playtest)
+## Long gallery and chapel (ready for user playtest)
 
 **Build: `game/Builds/Phase4C-Castle/AIGC.exe`** (rebuilt on 2026-12-30). Claude Code was the Unity integrator and releases ownership here. Nothing of this section is committed.
+
+- **What the user asked for** — The two rooms after the entrance hall. No new image was needed. With them, all seven rooms of the plan exist.
+- **Result** — [LongGallery and CastleChapel](../game/README.md#play-phase4c-castle). She walks out at the right end of the hall, through the gallery and into the chapel, and back the same way, without a key.
+- **Decided without asking**
+  - Both rooms are empty of enemies. The suits of armour are pictures. The middle niche of the gallery is empty and waits for the living armour.
+  - The hall is three units longer on the right, so that its last column hides the exit.
+  - The camera shows the chapel window only for the key, like the saint.
+- **To tune** — [Camera and light of the window](../game/README.md#castle-camera-and-gate-size). Bays, niches and the direction of the light are constants at the top of the two builders.
+- **New files**
+  - Runtime: `WindowGlow.cs`.
+  - Editor: `LongGallery.cs`, `CastleChapel.cs` and `CastleInterior.cs`. The last one holds what was inside `GrandHall.cs` before.
+  - Shaders: `StainedGlass`, `CastLight` and the shared `GlassFlow.hlsl`.
+  - Tests: `CastleInteriorTests`. `CastleTests`, `CastleAssetTests` and `CastleCaptureTests` know the new rooms.
+  - Assets: eight pictures and their relief maps in `Assets/_Project/Castle/`, meshes and materials in its `Generated/` folder, `ChapelVolume.asset` and both scenes.
+- **Changed files**
+  - `GrandHall.unity`: only the longer right end, its passage, its entry and the hint. The file also gained the default values of four newer camera fields.
+  - `CastleKit.cs`, `GreatGateRoom.cs` (build list) and `FramePacingProbe` (`-benchmark-gallery`, `-benchmark-chapel`).
+  - [build_castle_rooms.py](../tools/pipeline/build_castle_rooms.py): seven new parts. The chandelier and the hall floor still come out byte for byte the same.
+- **Verification**
+  - Edit Mode, 143 of 143 (`game/Logs/InteriorEdit.xml`). Play Mode, 119 of 119, with the 33 explicit captures skipped (`InteriorPlay.xml`). The captures of the hall and both rooms ran separately.
+  - The new tests cover the way from the hall to the chapel and back without a key or bouncing back, the camera along the whole gallery at 16:9 and 21:9, the look at the window with its swelling light, the window in the usual picture, a retry, and the closed end of the chapel.
+  - A second run of the builders changed no shared picture, material, mesh or other scene. The two new scenes were left out of that comparison.
+  - Player, RTX 4060 Laptop, 1080p window, in the middle of the gallery and under the window: 60 FPS, max 17.23 ms in both after the warm-up, no frame over 20 ms (`CastleBenchGallery.txt`, `CastleBenchChapel.txt`). Uncapped, a frame takes about 3.0 and 3.4 ms (`CastleBench*Uncapped.txt`).
+  - In the gallery run, one frame of 130 ms fell into the warm-up, during the first finisher. It did not show in the uncapped run.
+  - The built player showed both rooms as in the editor, one picture each. The rising camera was seen only in editor captures.
+  - Settings re-serialized by batch runs were restored.
+- **Not checked** — Playing by hand or with a real gamepad. Neither room has a [pipeline warmup](../game/README.md#pipeline-warmup) trace.
+- **Known limits** — No sound, enemies or rewards. The light of the windows casts no shadows. The bell beam in the chapel is painted and empty, which suits the later reward.
+- **Next check** — The user walks from the hall to the chapel and looks at the window. Then the living armour and the gargoyle, whose sheets M1 to M3 exist.
+
+## Wayside shrine and overlook, second round
+
+Built on 2026-12-30 and committed. The user played it and had no further changes. The build has been replaced by the one above.
 
 - **What the user asked for** — The two rooms between the fallen trees and the great gate. No new image was needed.
 - **Result** — [WaysideShrine and CastleOverlook](../game/README.md#play-phase4c-castle). The way from the village to the entrance hall is complete, without a key between the rooms on the road.
@@ -34,7 +67,6 @@
   - Settings re-serialized by batch runs were restored.
 - **Not checked** — Playing by hand or with a real gamepad. Neither room has a [pipeline warmup](../game/README.md#pipeline-warmup) trace.
 - **Known limits** — No sound. Nothing is saved or healed at the shrine. Its niche is empty until the figure is a reward.
-- **Next check** — The user plays the way over the stones and looks at the castle behind the shrine again. The long gallery and the chapel come next.
 
 ## Great gate and entrance hall, second round
 
@@ -68,7 +100,7 @@ Built on 2026-12-29 and committed. The results below are from that day. The buil
   - The built player showed the closed gate and the statue as in the editor, one picture each.
   - Settings re-serialized by batch runs were restored.
 - **Not checked** — Playing by hand or with a real gamepad. The opening of the gate and the rising camera were seen only in editor captures, `game/Recordings/Phase4C-Castle/`, so a short stall the first time in the player is possible. Neither room has a [pipeline warmup](../game/README.md#pipeline-warmup) trace.
-- **Known limits** — No sound and no enemies. The stairs, the gallery and the doors of the hall are painted. The hall picture is enlarged and looks slightly soft at 1080p, most of all while the camera is close to the foot of the statue. What lies outside the screen has no reflection in the floors.
+- **Known limits** — No sound and no enemies. The stairs, the upper gallery and the doors of the hall are painted. The hall picture is enlarged and looks slightly soft at 1080p, most of all while the camera is close to the foot of the statue. What lies outside the screen has no reflection in the floors.
 
 ## Forest to castle: plan and earlier work
 
@@ -77,7 +109,7 @@ Built on 2026-12-29 and committed. The results below are from that day. The buil
 - **Look of the castle** — The user chose the hall by GPT, `i1b-grand-hall.png`, and all castle work follows it. [grade_castle_art.py](../tools/pipeline/grade_castle_art.py) gives the Gemini pictures its gold, red and black, with results in `graded/`. [build_castle_sky.py](../tools/pipeline/build_castle_sky.py) turns the painted sky into heat and a palette.
 - **[Fallen trees](../game/README.md#play-phase4b-fallentrees)** — Played by the user on 2026-12-29, who found the hidden hollow. It stays as it is and is not a resting place. Its purpose comes later.
 - **Exits without a key** — The user asked for no key between forest rooms and from the forest to the village. The village gate keeps the key, because the user did not name it.
-- **Later** — Long gallery, chapel, living armour and gargoyle. After the rooms: the boss, the double jump and saving.
+- **Later** — Living armour and gargoyle. Then the boss, the rewards, the double jump and saving.
 
 ## Village street and the way to the forest (ready for user playtest)
 

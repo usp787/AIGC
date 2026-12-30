@@ -9,7 +9,7 @@ using UnityEngine.TestTools;
 namespace AIGC.Tests
 {
     /// <summary>
-    /// Explicit captures of the rooms from the shrine to the entrance hall for visual review. Writes PNGs to
+    /// Explicit captures of the rooms from the shrine to the chapel for visual review. Writes PNGs to
     /// game/Recordings/Phase4C-Castle/. Run via -testFilter AIGC.Tests.CastleCaptureTests. The HUD is a screen overlay and
     /// not in them.
     /// </summary>
@@ -114,7 +114,8 @@ namespace AIGC.Tests
             yield return Shot("20_hall_middle", 18f);
             yield return Shot("21_hall_west", 4f);
             yield return Shot("22_hall_between", 10f);
-            yield return Shot("23_hall_east", 32f, -1);
+            yield return Shot("23_hall_east", 33.4f, -1);
+            yield return Shot("26_hall_east_end", 35.2f);
             yield return Wide("24_hall_wide", 18f);
             yield return Wide("25_hall_wide_west", 3f);
         }
@@ -183,6 +184,42 @@ namespace AIGC.Tests
             yield return new WaitForSeconds(0.3f);
             Save("60_overlook_shown_wide", 2520, 1080);
             rig.Camera.aspect = 16f / 9f;
+        }
+
+        [UnityTest]
+        public IEnumerator Capture8Gallery()
+        {
+            yield return Open(VillageRig.Gallery);
+            yield return Shot("70_gallery_west", 2.6f);
+            yield return Shot("71_gallery_bay", 10.6f);
+            yield return Shot("72_gallery_niche", 20f);
+            yield return Shot("73_gallery_middle", 26.5f);
+            yield return Shot("74_gallery_light", 37.4f, -1);
+            yield return Shot("75_gallery_east", 50.4f, -1);
+            yield return Wide("76_gallery_wide", 26.5f);
+            yield return Wide("77_gallery_wide_west", 2f);
+            yield return Wide("78_gallery_wide_east", 52f);
+        }
+
+        [UnityTest]
+        public IEnumerator Capture9Chapel()
+        {
+            yield return Open(VillageRig.Chapel);
+            yield return Shot("80_chapel_west", 2.6f);
+            yield return Shot("81_chapel_edge", 9.2f);
+            yield return Shot("82_chapel_middle", 12.4f);
+            yield return Shot("83_chapel_east", 26f, -1);
+            yield return Wide("84_chapel_wide", 13f);
+            yield return Wide("85_chapel_wide_west", 2f);
+            yield return rig.StandAt(12.4f, 1, 1f);
+            yield return rig.Tap(Key.F);
+            float shown = 0f;
+            foreach (float at in new[] { 0.6f, 1.1f, 1.8f, 2.6f, 4.2f, 7.5f })
+            {
+                yield return new WaitForSeconds(at - shown);
+                shown = at;
+                Save($"86_chapel_{(int)(at * 10f):00}");
+            }
         }
 
         [UnityTest]

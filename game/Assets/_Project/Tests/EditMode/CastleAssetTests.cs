@@ -9,23 +9,29 @@ using UnityEngine.SceneManagement;
 namespace AIGC.Tests
 {
     /// <summary>
-    /// The rooms from the wayside shrine to the entrance hall as saved: rooms name each other's entries, arrivals are safe, the
-    /// stones of the broken bridge lead to the castle, the distance behind the shrine is one picture, the gate fits its doorway and turns inward, the floors
-    /// read a picture that is complete, and the assets stay in these rooms.
+    /// The rooms from the wayside shrine to the chapel as saved: rooms name each other's entries, arrivals are safe, the
+    /// stones of the broken bridge lead to the castle, the distance behind the shrine is one picture, the gate fits its
+    /// doorway and turns inward, light falls through the windows that are drawn, the floors read a picture that is complete,
+    /// and the assets stay in these rooms.
     /// </summary>
     public class CastleAssetTests
     {
         const string Root = "Assets/_Project/Castle/";
         const string Scenes = "Assets/_Project/Scenes/";
-        const string Gate = "GreatGate", Hall = "GrandHall", Forest = "FallenTrees", Shrine = "WaysideShrine", Overlook = "CastleOverlook";
-        static readonly string[] Rooms = { Shrine, Overlook, Gate, Hall };
+        const string Gate = "GreatGate", Hall = "GrandHall", Forest = "FallenTrees", Shrine = "WaysideShrine", Overlook = "CastleOverlook",
+            Gallery = "LongGallery", Chapel = "CastleChapel";
+        static readonly string[] Rooms = { Shrine, Overlook, Gate, Hall, Gallery, Chapel };
 
         [Test]
         public void EveryPassageLeadsToAnEntryThatExists()
         {
             WithScenes(find =>
             {
-                foreach (var (from, to) in new[] { (Forest, Shrine), (Shrine, Forest), (Shrine, Overlook), (Overlook, Shrine), (Overlook, Gate), (Gate, Overlook), (Gate, Hall), (Hall, Gate) })
+                foreach (var (from, to) in new[]
+                {
+                    (Forest, Shrine), (Shrine, Forest), (Shrine, Overlook), (Overlook, Shrine), (Overlook, Gate), (Gate, Overlook), (Gate, Hall), (Hall, Gate),
+                    (Hall, Gallery), (Gallery, Hall), (Gallery, Chapel), (Chapel, Gallery)
+                })
                 {
                     var exit = All<RoomExit>(find(from)).Single(e => e.Destination == to);
                     var entry = All<RoomEntry>(find(to)).Single(e => e.Id == exit.EntryId);
@@ -47,11 +53,24 @@ namespace AIGC.Tests
                     }
                 }
                 Assert.IsTrue(new[] { Forest, Shrine, Overlook }.SelectMany(r => All<RoomExit>(find(r))).All(e => e.Automatic), "No key on the road");
-                // The hall lies on the right of the gate: in from the left, out to the left.
-                var hall = All<RoomExit>(find(Hall)).Single();
-                Assert.IsTrue(hall.Automatic);
-                Assert.Less(hall.Toward.x, hall.transform.position.x);
-                Assert.IsTrue(All<RoomEntry>(find(Hall)).All(e => e.transform.position.x < 5f && e.Facing == 1));
+                // Inside, the way in lies on the left and the way on lies on the right, also without a key.
+                foreach (var (room, back, on) in new[] { (Hall, Gate, Gallery), (Gallery, Hall, Chapel), (Chapel, Gallery, null) })
+                {
+                    var exits = All<RoomExit>(find(room));
+                    Assert.AreEqual(on == null ? 1 : 2, exits.Length, room);
+                    Assert.IsTrue(exits.All(e => e.Automatic), room);
+                    var solid = All<BoxCollider2D>(find(room));
+                    foreach (var exit in exits)
+                    {
+                        float side = exit.Destination == back ? -1f : 1f, x = exit.transform.position.x;
+                        Assert.Greater((exit.Toward.x - x) * side, 0f, $"{room} to {exit.Destination}");
+                        // It touches the wall at the end, so nobody passes it.
+                        Bounds end = solid.Single(b => b.name == (side < 0f ? "West wall" : "East wall")).bounds;
+                        Assert.Less(side < 0f ? exit.GetComponent<BoxCollider2D>().bounds.min.x - end.max.x : end.min.x - exit.GetComponent<BoxCollider2D>().bounds.max.x, 0.1f);
+                        // A column in the foreground hides the step out of the room.
+                        Assert.IsTrue(All<MeshRenderer>(find(room)).Any(r => r.name.StartsWith("Frame") && Mathf.Abs(r.bounds.center.x - x) < 5f), room);
+                    }
+                }
             });
         }
 
@@ -120,7 +139,7 @@ namespace AIGC.Tests
                 Assert.IsTrue(view.FollowHeight);
                 Assert.LessOrEqual(view.Heights.x, path.max.y);
                 Assert.AreEqual(road.max.y, view.Heights.y, 0.01f, "The picture stays on the way over the stones");
-                foreach (string other in new[] { Shrine, Gate, Hall })
+                foreach (string other in new[] { Shrine, Gate, Hall, Gallery, Chapel })
                     Assert.IsFalse(All<RevealCamera>(find(other)).Single().FollowHeight, $"{other} has one level");
             });
         }
@@ -207,14 +226,14 @@ namespace AIGC.Tests
         {
             WithScenes(find =>
             {
-                foreach (string name in new[] { Overlook, Gate, Hall })
+                foreach (string name in new[] { Overlook, Gate, Hall, Gallery, Chapel })
                 {
                     var scene = find(name);
                     var floors = All<Renderer>(scene).Where(r => r.sharedMaterial.shader.name == "AIGC/Castle Floor").ToArray();
                     Assert.IsNotEmpty(floors);
                     foreach (var floor in floors)
                         Assert.Greater(floor.sharedMaterial.renderQueue, 2500, floor.name);
-                    foreach (var picture in All<Renderer>(scene).Where(r => r.sharedMaterial.shader.name == "AIGC/Village Painted Lit"))
+                    foreach (var picture in All<Renderer>(scene).Where(r => r.sharedMaterial.shader.name is "AIGC/Village Painted Lit" or "AIGC/Stained Glass" or "AIGC/Thermal Sky"))
                         Assert.LessOrEqual(picture.sharedMaterial.renderQueue, 2500, picture.name);
                     if (name == Overlook)
                     {
@@ -223,10 +242,91 @@ namespace AIGC.Tests
                     }
                     // The plane of the wall in the material is where the wall stands.
                     var main = floors.Single(f => f.GetComponent<AstraGrounding>());
-                    string wall = name == Gate ? "West wing" : "Hall wall";
+                    string wall = name switch { Gate => "West wing", Hall => "Hall wall", Gallery => "Gallery wall", _ => "Chapel wall" };
                     Assert.AreEqual(All<Renderer>(scene).Single(r => r.name == wall).bounds.center.z, main.sharedMaterial.GetVector("_Planes").y, 0.01f);
                 }
             });
+        }
+
+        [Test]
+        public void LightFallsThroughTheWindowsOfTheGalleryAndOntoTheLane()
+        {
+            WithScenes(find =>
+            {
+                var all = All<MeshRenderer>(find(Gallery));
+                Bounds wall = all.Single(r => r.name == "Gallery wall").bounds, sky = all.Single(r => r.name == "Gallery sky").bounds;
+                // Right behind the panes, so it does not slide against them when the camera catches up.
+                Assert.That(sky.center.z - wall.center.z, Is.InRange(0.1f, 0.8f));
+                Assert.That(all.First(r => r.name == "Gallery towers").bounds.center.z, Is.InRange(wall.center.z, sky.center.z));
+                Assert.GreaterOrEqual(sky.min.y, 0f, "It would shine through whatever stands on the floor");
+                var view = All<RevealCamera>(find(Gallery)).Single();
+                Assert.Less(sky.min.x, view.Limits.x - 5f);
+                Assert.Greater(sky.max.x, view.Limits.y + 5f);
+                var lights = all.Where(r => r.sharedMaterial.shader.name == "AIGC/Cast Light").ToArray();
+                Assert.AreEqual(3, lights.Length, "On the floor, over it and in the air");
+                foreach (var material in lights.Select(r => r.sharedMaterial))
+                {
+                    AssertFits(material, wall);
+                    Assert.IsTrue(material.IsKeywordEnabled("_SKY"), "In the colours of the sky");
+                    Vector4 area = material.GetVector("_SkyArea");
+                    Assert.AreEqual(sky.min.x, area.x, 0.01f);
+                    Assert.AreEqual(sky.max.y, area.y + area.w, 0.01f);
+                }
+                // One picture of the panes for every bay of the wall.
+                Vector4 bay = lights[0].sharedMaterial.GetVector("_Window");
+                float bays = (bay.x - bay.z - wall.min.x) / (2f * bay.z);
+                Assert.AreEqual(Mathf.Round(bays), bays, 0.01f);
+
+                // Six suits of armour on their plinths. The niche in the middle is empty.
+                var armour = all.Where(r => r.name.StartsWith("Armour")).Select(r => r.bounds).ToArray();
+                Assert.AreEqual(6, armour.Length);
+                float middle = (view.Limits.x + view.Limits.y) / 2f;
+                Assert.IsTrue(armour.All(a => Mathf.Abs(a.center.x - middle) > 5f && a.min.y > 1.5f && a.center.z < wall.center.z));
+                // Only the columns at both ends stand between her and the camera.
+                foreach (var thing in all.Where(r => r.bounds.max.z < -0.5f && !r.GetComponentInParent<PlayerMotor>()))
+                    Assert.IsTrue(thing.name.StartsWith("Frame"), thing.name);
+            });
+        }
+
+        [Test]
+        public void TheWindowOfTheChapelThrowsItsOwnPicture()
+        {
+            WithScenes(find =>
+            {
+                var all = All<MeshRenderer>(find(Chapel));
+                Bounds window = all.Single(r => r.name == "Rose window").bounds, wall = all.Single(r => r.name == "Chapel wall").bounds;
+                Assert.AreEqual(window.size.x, window.size.y, 0.01f, "Round");
+                Assert.Greater(window.size.x, 1.7f * 3.5f, "Four times as wide as she is tall");
+                Assert.That(wall.center.z - window.center.z, Is.InRange(0.01f, 0.1f), "In front of the painted one");
+                var glass = all.Single(r => r.name == "Rose window").sharedMaterial;
+                var glow = All<WindowGlow>(find(Chapel)).Single();
+                Assert.AreEqual(4, glow.Glass.Length, "The glass, and its light on the floor, over it and in the air");
+                foreach (var material in glow.Glass.Select(r => r.sharedMaterial).Where(m => m != glass))
+                {
+                    AssertFits(material, wall);
+                    Vector4 place = material.GetVector("_Window");
+                    Assert.AreEqual(window.center.x, place.x, 0.01f);
+                    Assert.AreEqual(window.center.y, place.y, 0.01f);
+                    Assert.AreEqual(window.extents.x, place.z, 0.01f);
+                    Assert.AreEqual(glass.GetTexture("_BaseMap"), material.GetTexture("_Picture"));
+                    Assert.AreEqual(glass.GetFloat("_Speed"), material.GetFloat("_Speed"), "The colours on the floor move with the glass");
+                    // The sun in the middle of the glass falls onto the lane or right in front of it.
+                    float z = wall.center.z - place.y / -material.GetVector("_Way").y;
+                    Assert.That(z, Is.InRange(-2.5f, 0.5f));
+                }
+                Assert.IsTrue(glow.Lamps.All(l => l != null && l.intensity > 0f));
+                var view = All<RevealCamera>(find(Chapel)).Single();
+                Assert.AreEqual(view, glow.View);
+                Assert.AreEqual(window.center.x, view.Focus, 0.01f);
+                Assert.IsEmpty(All<Encounter>(find(Chapel)).Concat(All<Encounter>(find(Gallery))), "Both rooms are safe for now");
+            });
+        }
+
+        static void AssertFits(Material light, Bounds wall)
+        {
+            Assert.AreEqual(wall.center.z, light.GetVector("_Way").z, 0.01f, "It starts at the wall");
+            Assert.Less(light.GetVector("_Way").y, -0.5f, "And falls");
+            Assert.Greater(light.renderQueue, 2510, "After the floor");
         }
 
         [Test]

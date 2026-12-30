@@ -1,31 +1,31 @@
+using System;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
+using static AIGC.Editor.CastleInterior;
 using static AIGC.Editor.CastleKit;
 using static AIGC.Editor.RoomKit;
+using Object = UnityEngine.Object;
 
 namespace AIGC.Editor
 {
     /// <summary>
     /// Seeds GrandHall.unity, the entrance hall: the chosen painting as the back wall, the damaged saint on the middle axis
     /// with her raised hand empty, a floor of polished marble that mirrors both, chandeliers, and dark columns that frame
-    /// the picture. The way in and out is at the left end, behind the first column. In front of the saint, the key lets the
-    /// camera rise along her until she is in the picture.
-    /// The stairs, the gallery and the doors are painted. They show where later rooms lead.
+    /// the picture. The way to the gate is at the left end, behind the first column, and the way to the long gallery at the
+    /// right end, behind the last one. In front of the saint, the key lets the camera rise along her until she is in the
+    /// picture. The stairs and the doors are painted.
     /// The saved scene is the editable source. <see cref="Rebuild"/> replaces it, so use that only for a reset.
     /// Outputs stay in GrandHall.unity and Castle/Generated. The shared build list is preserved.
     /// </summary>
     public static class GrandHall
     {
         public const string ScenePath = Scenes + "GrandHall.unity";
-        public const string FromGate = "From the gate";
+        public const string FromGate = "From the gate", FromGallery = "From the gallery";
 
-        const float Axis = 18f, WallZ = 5f, SaintZ = 2.3f, WestEnd = -1.2f, EastEnd = 34.2f, SpawnX = 2.6f;
-        /// <summary>Distance of the columns in the foreground from the middle.</summary>
-        const float ColumnX = 14.7f;
+        const float Axis = 18f, SaintZ = 2.3f, WestEnd = -1.2f, EastEnd = 2f * Axis - WestEnd, SpawnX = 2.6f;
+        static readonly Vector2 Limits = new(-1f, 2f * Axis + 1f);
         /// <summary>Pixels of her picture per unit. At 232 she stands 9.8 units tall with her pedestal.</summary>
         const float SaintScale = 232f;
 
@@ -53,26 +53,58 @@ namespace AIGC.Editor
                 v.Focus = Axis;
                 v.RevealTime = 3.4f;
                 v.ReturnTime = 1.2f;
-                v.Limits = new Vector2(-1f, 2f * Axis + 1f);
+                v.Limits = Limits;
             });
             var scenery = Child(room.transform, "Scenery");
             Wall(Child(scenery, "Back wall"));
             Saint(Child(scenery, "Saint"));
             Floor(Child(scenery, "Floor"), player);
-            Chandeliers(Child(scenery, "Chandeliers"));
-            Frame(Child(scenery, "Frame"));
+            var chandeliers = Child(scenery, "Chandeliers");
+            Chandelier(chandeliers, "West chandelier", Axis - 8.6f);
+            Chandelier(chandeliers, "East chandelier", Axis + 8.6f);
+            Frame(Child(scenery, "Frame"), "HallPillar", 34f, Limits.x + ColumnIn, Limits.y - ColumnIn);
             Lights(Child(room.transform, "Lighting"), player.transform);
 
             var passages = Child(room.transform, "Passages");
             Entry(passages, FromGate, SpawnX, 1);
             // No key: the first column hides the step.
             Exit<RoomExit>(passages, "To the great gate", WestEnd + 0.05f, WestEnd + 0.95f, "GreatGate", GreatGateRoom.FromHall, "Return to the gate", new Vector3(WestEnd - 8f, 0f, 0f)).Automatic = true;
+            EastPassage(passages);
             var near = Block(passages, "Before the saint", Axis - 2.6f, Axis + 2.6f, 3f, 0f);
             near.isTrigger = true;
             var saint = near.gameObject.AddComponent<Landmark>();
             saint.Label = "Look at the saint";
             saint.View = view;
-            State(room, player, $"The entrance hall. The way out is on the left. Press {Interaction.Keys} in front of the saint.");
+            State(room, player, Hint);
+            Save(scene, ScenePath);
+        }
+
+        static readonly string Hint = $"The entrance hall. The way out is on the left, the gallery on the right. Press {Interaction.Keys} in front of the saint.";
+
+        /// <summary>The way to the long gallery and the place where she arrives from there. No key: the last column hides the step.</summary>
+        static void EastPassage(Transform passages)
+        {
+            Entry(passages, FromGallery, 2f * Axis - SpawnX, -1);
+            Exit<RoomExit>(passages, "To the gallery", EastEnd - 0.95f, EastEnd - 0.05f, "LongGallery", LongGallery.FromHall, "Go to the gallery", new Vector3(EastEnd + 8f, 0f, 0f)).Automatic = true;
+        }
+
+        /// <summary>
+        /// Opens the right end of the saved hall toward the gallery: the wall moves behind the last column, and the passage
+        /// and the hint are added. Everything else in the scene stays, and a second run changes nothing.
+        /// </summary>
+        internal static void Connect()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var room = Object.FindAnyObjectByType<CombatRoom>() ?? throw new InvalidOperationException($"{ScenePath} has no CombatRoom.");
+            var passages = room.transform.Find("Passages");
+            if (passages.Find("To the gallery"))
+                return;
+            var wall = room.transform.Find("Course/East wall");
+            wall.position = new Vector3(EastEnd + 0.5f, wall.position.y, 0f);
+            EastPassage(passages);
+            room.TrainingHint = Hint;
+            EditorUtility.SetDirty(room);
+            EditorSceneManager.MarkSceneDirty(scene);
             Save(scene, ScenePath);
         }
 
@@ -144,28 +176,6 @@ namespace AIGC.Editor
                 new Vector2(0.025f, 0.055f), new Vector2(6f, 10f), new Vector3(0.04f, -0.03f, 0f), 0.13f);
         }
 
-        /// <summary>The polished floor. The planes are the depth of the thing in front of the wall, and of the wall.</summary>
-        static Material Marble(string name, Vector2 planes)
-        {
-            var marble = Shaded(name, "AIGC/Castle Floor");
-            marble.SetTexture("_BaseMap", Picture("HallFloor"));
-            marble.SetTexture("_ReliefMap", Picture("HallFloorRelief"));
-            marble.SetColor("_BaseColor", Color.white);
-            marble.SetFloat("_Relief", 0f);
-            marble.SetFloat("_Smoothness", 0.72f);
-            marble.SetFloat("_Contact", 0.8f);
-            marble.SetFloat("_Mirror", 0.62f);
-            marble.SetColor("_MirrorTint", new Color(1f, 0.90f, 0.86f));
-            marble.SetColor("_MirrorRest", new Color(0.05f, 0.022f, 0.02f));
-            marble.SetVector("_Planes", planes);
-            marble.SetFloat("_Blur", 0.0026f);
-            marble.SetFloat("_Fade", 11f);
-            marble.DisableKeyword("_PUDDLES");
-            marble.SetFloat("_Puddles", 0f);
-            Keep(marble);
-            return marble;
-        }
-
         /// <summary>The soft darkness around the foot of the pedestal.</summary>
         static float UnderSaint(float x, float z)
         {
@@ -176,27 +186,16 @@ namespace AIGC.Editor
         static void Floor(Transform root, GameObject player)
         {
             var bodies = new[] { player.GetComponent<Health>() };
-            float[] rows = { WallZ + 0.3f, 4f, 3.1f, 2.7f, 2.3f, 1.8f, 1.2f, 0.6f, 0f, -1f, -2f, -3f, -4.5f, -6f, -8f, -10f };
-            var floor = Ground(root, "Marble floor", Marble("Hall marble", new Vector2(SaintZ, WallZ)), Axis - 24f, Axis + 24f, rows, 1f, new Vector2(6.4f, 6.4f), 0f, (x, z) =>
+            var floor = Ground(root, "Marble floor", Marble("Hall marble", "HallFloor", new Vector2(SaintZ, WallZ)), Axis - 24f, Axis + 24f, Rows, 1f, new Vector2(6.4f, 6.4f), 0f, (x, z) =>
             {
-                // Darker at the wall, toward the camera and at both ends.
-                float lane = z > 1f ? Mathf.Lerp(1f, 0.6f, (z - 1f) / 4f) : Mathf.Lerp(1f, 0.35f, RigMath.Ease(Mathf.InverseLerp(-2f, -9f, z)));
+                // Also darker at both ends.
                 float end = RigMath.Ease(Mathf.InverseLerp(21f, 12f, Mathf.Abs(x - Axis)));
-                float v = 1.5f * lane * Mathf.Lerp(0.4f, 1f, end) * UnderSaint(x, z);
+                float v = 1.5f * Lane(z) * Mathf.Lerp(0.4f, 1f, end) * UnderSaint(x, z);
                 return new Color(v, v, v, Mathf.Lerp(0.4f, 1f, end));
             });
             floor.gameObject.AddComponent<AstraGrounding>().Bodies = bodies;
 
             // From the entrance to her feet. The border lies along both sides.
-            var cloth = Shaded("Hall carpet", "AIGC/Village Street");
-            cloth.SetTexture("_BaseMap", Picture("Carpet"));
-            cloth.SetColor("_BaseColor", new Color(1.5f, 1.25f, 1.2f));
-            cloth.SetFloat("_Relief", 0f);
-            cloth.SetFloat("_Smoothness", 0.05f);
-            cloth.SetFloat("_Earth", 0.05f);
-            cloth.SetFloat("_Contact", 0.75f);
-            cloth.SetFloat("_Wear", 0f);
-            Keep(cloth);
             var runner = new AstraMesh();
             float[] along = { SaintZ - 0.1f, SaintZ - 0.6f, SaintZ - 1.2f, 0f, -1.2f, -2.5f, -4f, -6f, -8f, -11f };
             const float half = 1.7f;
@@ -208,83 +207,21 @@ namespace AIGC.Editor
                 if (i > 0)
                     runner.Quad(k - 2, k - 1, k + 1, k);
             }
-            var carpet = runner.Save(root, "Carpet", cloth, false, Output);
+            var carpet = runner.Save(root, "Carpet", Cloth(), false, Output);
             carpet.gameObject.AddComponent<AstraGrounding>().Bodies = bodies;
-        }
-
-        static void Chandeliers(Transform root)
-        {
-            var gold = Painted("Chandelier", "Chandelier", 30, new Color(0.52f, 0.42f, 0.36f), new Color(0.40f, 0.31f, 0.27f), new Vector2(7f, 12f));
-            gold.SetFloat("_LampShare", 0.25f);
-            gold.SetFloat("_Boost", 0.4f);
-            gold.SetFloat("_BoostStart", 0.75f);
-            Keep(gold);
-            var m = Of("Chandelier");
-            var halo = Halo("Chandelier glow", 0.34f, 2.2f, 31);
-            var flame = Halo("Flame", 2.6f, 1.5f, 32);
-            const float unit = 168f, foot = 7.1f, z = 0.9f;
-            foreach (int side in new[] { -1, 1 })
-            {
-                float x = Axis + side * 8.6f;
-                var hanging = Child(root, side < 0 ? "West chandelier" : "East chandelier");
-                Standing(hanging, "Chandelier", gold, "Chandelier", x, z, unit, foot);
-                var glows = Enumerable.Range(0, m.points.Length / 2).SelectMany(i =>
-                {
-                    var at = new Vector3(x + (m.points[i * 2] - m.axis) / unit, foot + (m.bottom - m.points[i * 2 + 1]) / unit + 0.05f, z - 0.03f);
-                    return new Renderer[]
-                    {
-                        Glow(hanging, "Chandelier glow", halo, at, Vector2.one * 0.95f, Candle),
-                        Glow(hanging, "Flame", flame, at + Vector3.up * 0.04f, new Vector2(0.075f, 0.21f), new Color(1f, 0.72f, 0.34f)),
-                    };
-                }).ToArray();
-                var light = Lamp(hanging, "Chandelier light", new Vector3(x, foot + 1.4f, z - 0.5f), Candle, 26f, 13f);
-                Flicker(light, 0.12f, 3.6f, glows);
-            }
-        }
-
-        /// <summary>Columns close to the camera, like the sides of a stage. They come into the picture at both ends of the walk.</summary>
-        static void Frame(Transform root)
-        {
-            var dark = Painted("Frame columns", "HallPillar", 40, new Color(0.62f, 0.52f, 0.50f), new Color(0.78f, 0.66f, 0.60f), new Vector2(0f, 9f));
-            dark.SetFloat("_LampShare", 0.15f);
-            Keep(dark);
-            // So close that their feet and heads lie outside the picture.
-            foreach (float x in new[] { Axis - ColumnX, Axis + ColumnX })
-                Standing(root, "Frame columns", dark, "HallPillar", x, -8f, 34f);
         }
 
         static void Lights(Transform root, Transform player)
         {
             Ambient(new Color(0.30f, 0.20f, 0.17f), new Color(0.34f, 0.19f, 0.14f), new Color(0.13f, 0.06f, 0.05f));
-            // A weak light from the front keeps the bodies readable between the lamps.
-            var fill = Child(root, "Fill").gameObject.AddComponent<Light>();
-            fill.type = LightType.Directional;
-            fill.color = new Color(1f, 0.74f, 0.50f);
-            fill.intensity = 0.55f;
-            fill.shadows = LightShadows.Soft;
-            fill.shadowStrength = 0.7f;
-            fill.lightmapBakeType = LightmapBakeType.Realtime;
-            fill.transform.rotation = Quaternion.Euler(58f, 160f, 0f);
+            var fill = Fill(root, new Color(1f, 0.74f, 0.50f), 0.55f);
             foreach (float x in new[] { 4.5f, Axis, 2f * Axis - 4.5f })
                 Lamp(root, "Candlelight on the lane", new Vector3(x, 4.2f, -0.8f), Candle, 7f, 9f);
             var beam = Spot(root, "Light on the saint", new Vector3(Axis - 5f, 14.5f, -6f), new Vector3(Axis, 6.2f, SaintZ), new Color(1f, 0.83f, 0.60f), 300f, 34f, 26f);
             beam.shadows = LightShadows.Soft;
             beam.shadowStrength = 0.8f;
             Tone(root, player, fill, new Color(1.02f, 0.88f, 0.76f), new Color(0.34f, 0.17f, 0.05f));
-            Volume(root, "HallVolume", profile =>
-            {
-                var bloom = Effect<Bloom>(profile);
-                bloom.threshold.Override(0.9f);
-                bloom.intensity.Override(0.7f);
-                bloom.scatter.Override(0.7f);
-                var color = Effect<ColorAdjustments>(profile);
-                color.postExposure.Override(0.12f);
-                color.contrast.Override(12f);
-                color.saturation.Override(6f);
-                var vignette = Effect<Vignette>(profile);
-                vignette.intensity.Override(0.36f);
-                vignette.smoothness.Override(0.5f);
-            });
+            HallAir(root);
         }
     }
 }

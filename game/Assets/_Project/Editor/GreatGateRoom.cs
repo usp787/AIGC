@@ -11,7 +11,7 @@ namespace AIGC.Editor
     /// <summary>
     /// Seeds GreatGate.unity, the terrace in front of the castle: one gate of 21 units, seen from the front, under a sky as
     /// a thermal camera sees it. The camera follows the player as in other rooms and draws back when the gate opens. Also
-    /// builds the player with every room from the village to the entrance hall.
+    /// builds the player with every room from the village to the castle chapel.
     /// The saved scene is the editable source. <see cref="Rebuild"/> replaces it, so use that only for a reset.
     /// Outputs stay in GreatGate.unity and Castle/Generated. The shared build list is preserved.
     /// </summary>
@@ -47,7 +47,8 @@ namespace AIGC.Editor
         public static void Build()
         {
             ProjectChecks.Run();
-            string[] path = { VillageStreet.ScenePath, HeroineForest.ScenePath, FallenTrees.ScenePath, WaysideShrine.ScenePath, CastleOverlook.ScenePath, ScenePath, GrandHall.ScenePath };
+            string[] path = { VillageStreet.ScenePath, HeroineForest.ScenePath, FallenTrees.ScenePath, WaysideShrine.ScenePath, CastleOverlook.ScenePath, ScenePath, GrandHall.ScenePath,
+                LongGallery.ScenePath, CastleChapel.ScenePath };
             foreach (string scene in path)
             {
                 if (!AssetDatabase.LoadAssetAtPath<SceneAsset>(scene))

@@ -283,9 +283,9 @@ namespace AIGC.Tests
         }
 
         [UnityTest]
-        public IEnumerator BothRoomsEndAtTheirWalls()
+        public IEnumerator TheGateAndTheChapelEndAtTheirWalls()
         {
-            foreach (var (scene, east) in new[] { (VillageRig.Gate, 47f), (VillageRig.Hall, 34.2f) })
+            foreach (var (scene, east) in new[] { (VillageRig.Gate, 47f), (VillageRig.Chapel, 27.2f) })
             {
                 yield return rig.Load(scene);
                 yield return rig.StandAt(east - 2f);
@@ -295,7 +295,7 @@ namespace AIGC.Tests
                 Assert.IsTrue(rig.Motor.Grounded);
                 rig.Unload();
             }
-            yield return rig.Load(VillageRig.Hall);
+            yield return rig.Load(VillageRig.Gate);
         }
     }
 }
