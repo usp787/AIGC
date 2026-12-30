@@ -108,7 +108,7 @@ namespace AIGC.Editor
                 .Where(l => l.name == "Canopy opening").OrderBy(l => l.transform.position.x).ToArray();
             var shafts = Child(root, "Moon shafts");
             foreach (var pool in pools)
-                Shaft(shafts, pool, beam, random);
+                Shaft(shafts, pool, beam, random, Ground(pool.transform.position.x + 1.6f), Output);
             added.Add(shafts.gameObject);
             added.Add(Campfire(root, random));
 
@@ -324,11 +324,10 @@ namespace AIGC.Editor
 
         // Two camera-facing shafts per pool, slanted along the light, plus slow dust inside the nearer one. Both stand
         // behind the action plane, so the fighters read against the light instead of under a haze.
-        static void Shaft(Transform parent, Light pool, Material beam, System.Random random)
+        internal static void Shaft(Transform parent, Light pool, Material beam, System.Random random, float ground, string folder)
         {
             Vector3 dir = pool.transform.forward;
             Vector3 origin = pool.transform.position;
-            float ground = Ground(origin.x + 1.6f);
             float s = (origin.y - ground) / -dir.y;
             Vector3 foot = origin + dir * s;
             float slope = dir.x / -dir.y;
@@ -352,7 +351,7 @@ namespace AIGC.Editor
             }
             Card(0.6f, 0.7f, 2.3f, 1f, 0f);
             Card(2.3f, 1.1f, 3.4f, 0.55f, 0.35f);
-            var shaft = mesh.Save(parent, $"Moon shaft {foot.x:00.0}", beam, false, Output);
+            var shaft = mesh.Save(parent, $"Moon shaft {foot.x:00.0}", beam, false, folder);
             shaft.receiveShadows = false;
 
             var dust = new GameObject("Dust", typeof(ParticleSystem)).GetComponent<ParticleSystem>();
@@ -514,7 +513,7 @@ namespace AIGC.Editor
             }
         }
 
-        static void Particles(ParticleSystem system, int maxParticles, uint seed)
+        internal static void Particles(ParticleSystem system, int maxParticles, uint seed)
         {
             system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = system.main;
@@ -532,7 +531,7 @@ namespace AIGC.Editor
             renderer.receiveShadows = false;
         }
 
-        static void Fade(ParticleSystem system, float fadeIn, float fadeOut, Color start, Color end)
+        internal static void Fade(ParticleSystem system, float fadeIn, float fadeOut, Color start, Color end)
         {
             var colors = system.colorOverLifetime;
             colors.enabled = true;
@@ -555,20 +554,20 @@ namespace AIGC.Editor
         // ------------------------------------------------------------------------------------------------------------
         // Edge grass
 
-        sealed class Tufts
+        internal sealed class Tufts
         {
             // The atlas holds 4 x 2 cells of 512 px. Each clump fills 496 x 448 px from 8 px inside its cell.
             const float Aspect = 448f / 496f;
             // Low clumps end in a dome at this share of their height, so a card cut there shows no cut blades.
             const float LowTop = 0.74f;
-            static readonly int[] Any = { 0, 1, 2, 3, 0, 2, 4, 5, 6, 7 }, Tall = { 0, 1, 2, 3 }, Low = { 4, 5, 6, 7 },
+            internal static readonly int[] Any = { 0, 1, 2, 3, 0, 2, 4, 5, 6, 7 }, Tall = { 0, 1, 2, 3 }, Low = { 4, 5, 6, 7 },
                 Hanging = { 4, 5, 6, 7, 6, 1 }, Ivy = { 6, 7, 4, 6, 5 };
             readonly System.Random random;
 
             public Tufts(int seed) => random = new System.Random(seed);
             float R(float min, float max) => Mathf.Lerp(min, max, (float)random.NextDouble());
 
-            struct Layer
+            internal struct Layer
             {
                 public float Start, End;          // the clumps stay between these X values
                 public Func<float, float> Depth;  // Z for a clump centred at X
@@ -621,7 +620,7 @@ namespace AIGC.Editor
                 rear.Save(root, "Rear tufts", material, false, Output);
             }
 
-            void Lay(AstraMesh mesh, in Layer layer)
+            internal void Lay(AstraMesh mesh, in Layer layer)
             {
                 // The first clump sits at the start, so a row never opens with a gap.
                 float x = layer.Start;

@@ -92,7 +92,8 @@ namespace AIGC
             foreach (var enemy in last.Enemies)
                 enemy.Immortal = true;
             var bounds = last.GetComponent<Collider2D>().bounds;
-            Player.Motor.Warp(new Vector2(bounds.min.x + 2f, Player.transform.position.y));
+            // The arena may lie higher than the spawn.
+            Player.Motor.Warp(new Vector2(bounds.min.x + 2f, Mathf.Max(Player.transform.position.y, bounds.min.y + 1f)));
             last.Engage(Player.transform);
         }
     }

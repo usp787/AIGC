@@ -62,7 +62,7 @@ namespace AIGC
             float least = float.PositiveInfinity;
             foreach (var item in near)
             {
-                if (!item.Ready)
+                if (!item.NeedsKey || !item.Ready)
                     continue;
                 float distance = Mathf.Abs(item.transform.position.x - item.Visitor.transform.position.x);
                 if (distance >= least)

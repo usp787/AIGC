@@ -152,9 +152,8 @@ namespace AIGC.Editor
                 Object.DestroyImmediate(previous.gameObject);
             var passage = Child(room.transform, PassageName);
             Entry(passage, FromVillage, new Vector2(ForestEncounterBuilder.SpawnX, Body), 1);
-            // Reaches out from behind the big trunk at the left end of the road, so the hunter is in sight while she waits
-            // for the key, and leaves behind the trunk.
-            Exit(passage, "To the village", 0.05f, 2.05f, "VillageStreet", FromForest, "Return to the village", new Vector3(-8f, 0f, 0f));
+            // Behind the big trunk at the left end of the road. No key: one step back from the arrival must not lead away again.
+            Exit(passage, "To the village", 0.05f, 0.95f, "VillageStreet", FromForest, "Return to the village", new Vector3(-8f, 0f, 0f), true);
             if (!EditorSceneManager.SaveScene(scene))
                 throw new InvalidOperationException($"Could not save {ForestScene}.");
             Debug.Log("[Village] ForestHeroine leads back to the village. Its other objects are preserved.");
@@ -240,12 +239,13 @@ namespace AIGC.Editor
             return box;
         }
 
-        static void Exit(Transform parent, string name, float left, float right, string scene, string entry, string label, Vector3 toward)
+        static void Exit(Transform parent, string name, float left, float right, string scene, string entry, string label, Vector3 toward, bool automatic = false)
         {
             var box = Trigger(parent, name, left, right);
             var exit = box.gameObject.AddComponent<RoomExit>();
             exit.Destination = scene;
             exit.EntryId = entry;
+            exit.Automatic = automatic;
             exit.Label = label;
             exit.Toward = toward;
         }

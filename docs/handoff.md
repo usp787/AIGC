@@ -1,8 +1,34 @@
 # Development handoff
 
+## Next levels: forest to castle (first room played, all images ready)
+
+**Build: `game/Builds/Phase4B-FallenTrees/AIGC.exe`** (rebuilt on 2026-12-29). Claude Code was the Unity integrator and releases ownership here. Nothing of this section is committed.
+
+- **Plan** — Seven rooms from the forest road to a castle chapel. The user chose the direction on 2026-12-29 and confirmed the first two rewards: the shrine figure at the end of the gallery and the church bell after the chapel boss. The decisions and the room list are in the [castle image requests](../art/concepts/castle/backdrop-requests.md).
+- **Images** — All sixteen of the first round exist, in the ignored `scratch/art-demo/castle/`. The [second round](../art/concepts/castle/backdrop-requests-2.md) exists too: a colossal gate, a gold and red hall and gallery, a damaged saint, what she holds, a rose window and a carpet. `names.md` in that folder lists every file.
+- **Look of the castle** — The user chose the hall by GPT, `i1b-grand-hall.png`, over the one by Gemini, and all castle work follows it. The other pictures need no second generation. [grade_castle_art.py](../tools/pipeline/grade_castle_art.py) gives them its gold, red and black. Results and `compare.png` are in `scratch/art-demo/castle/graded/`. The hall has 1911 pixels for about two screens, so it is enlarged about 1.6 times in the game. A sharpened test crop looked fine beside the gallery.
+- **I1b candidate** — Codex generated `scratch/art-demo/castle/i1b-grand-hall.png` from the chapel reference and verified the 1911 × 819 PNG. The runners and gold rails extend into the dark lower band. Check heroine contrast there before using this candidate in Unity.
+- **Sky** — The user wants the contrast of the thermal sky in the GPT concept. No new image is needed: [build_castle_sky.py](../tools/pipeline/build_castle_sky.py) recolours E2. The result waits for the user's verdict in `e2-sky-compare.png`. No room uses it yet.
+- **Built** — [Fallen trees](../game/README.md#play-phase4b-fallentrees), from existing textures and layers only. The user played it on 2026-12-29 and found the hidden hollow.
+- **Second change, 2026-12-29** — The user asked for no key between forest rooms and from the forest to the village. The three forest exits now work [by walking out](../game/README.md#play-phase4b-fallentrees), 0.9 units wide at the edge of the room. The village gate keeps the key, because the user did not name it.
+  - `RoomExit.Automatic`, `Interactable.NeedsKey` and `Interaction` are the new code. `VillageStreet.ConnectForest` and `FallenTrees.Install` placed the exits. A comparison with the previous scenes shows only the three exits changed.
+- **New files** — `Editor/FallenTrees.cs`, `Runtime/OldLantern.cs`, `Runtime/Presentation/HiddenRoom.cs`, `Forest/FallenTrees/`, `Scenes/FallenTrees.unity`, `FallenTreesTests`, `FallenTreesAssetTests`, `FallenTreesCaptureTests`, `tools/pipeline/build_castle_sky.py` and `tools/pipeline/grade_castle_art.py`.
+- **Changed files**
+  - `ForestHeroine.unity`: the passage east, both exits, a new hint after the fight, and a fight trigger that ends at x 35 instead of 40.
+  - `ForestStage.cs` and `ForestEncounterBuilder.cs`: helpers opened to the new builder, same behaviour.
+  - `CombatRoom.cs` and `FramePacingProbe.cs`: `-benchmark-fallen`. The village tests know the new room and the exits.
+- **Verification**
+  - With the new exits: Edit Mode, 132 of 132 (`game/Logs/AutoExitEdit.xml`). Play Mode, 98 of 98, with the 24 explicit captures skipped (`AutoExitPlayAll.xml`). New tests: she leaves without a label or a key, a step back after arriving stays in the room, a jump into the exit waits for the landing, and an exit without its room is a wall.
+  - The rebuilt player started and ran the benchmark at 60.0 FPS, max 17.47 ms (`AutoExitBench.txt`).
+  - The first build of the room: a second rebuild changed none of the 125 generated files. 1080p window: 60.0 FPS, max 17.51 ms (`FallenBench.txt`, `FallenBenchAgain.txt`). Its very first start had one frame of 73 ms, and later runs had none. This room has no [pipeline warmup](../game/README.md#pipeline-warmup) trace.
+  - Settings re-serialized by batch runs were restored.
+- **Not checked** — The new exits in the built player by hand or with a gamepad. The captures were not repeated after the exits changed.
+- **Open** — What the hollow gives. The user decided against a resting place and wants to choose later. What the saint holds, with three candidates in the second round. Whether she is the woman of the shrine figure.
+- **Next check** — The user looks at `graded/compare.png` and `e2-sky-compare.png` and settles the open points. Then build the rooms, starting with the great gate and the entrance hall. No further image is needed for any of the rooms.
+
 ## Village street and the way to the forest (ready for user playtest)
 
-**Build: `game/Builds/Phase4A-Village/AIGC.exe`** (rebuilt on 2026-12-25). Claude Code was the Unity integrator and releases ownership here. The first four rounds are committed, the worn street is not.
+**Build: `game/Builds/Phase4A-Village/AIGC.exe`** (rebuilt on 2026-12-25). Claude Code was the Unity integrator and releases ownership here. All six rounds are committed.
 
 - **What the user asked for** — One long dusk street as the village hub: tavern, road to the fields, blacksmith, church and gate, from left to right. The first try is one painted backdrop and a 3D ground. If that looks wrong, the important buildings get their own images in a later round. Villagers may be missing or be the earlier hunters.
 - **What changed** — The new room [VillageStreet](../game/README.md#play-phase4a-village), a two-way passage between it and ForestHeroine, and a general [exit and entry system](../game/README.md#play-phase4a-village) for rooms.

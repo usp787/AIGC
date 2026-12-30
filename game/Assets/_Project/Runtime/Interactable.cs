@@ -11,6 +11,8 @@ namespace AIGC
     {
         /// <summary>What the key does here, in a few words.</summary>
         public abstract string Prompt { get; }
+        /// <summary>False for something that happens by itself as soon as it is <see cref="Ready"/>. It shows no prompt.</summary>
+        public virtual bool NeedsKey => true;
         /// <summary>The player in the trigger, or null.</summary>
         public PlayerMotor Visitor { get; private set; }
 

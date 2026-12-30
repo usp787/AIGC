@@ -727,7 +727,7 @@ namespace AIGC.Editor
                 throw new InvalidOperationException($"Could not save {ScenePath}.");
         }
 
-        private static void ConfigureLighting()
+        internal static void ConfigureLighting()
         {
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.36f, 0.42f, 0.5f);
@@ -788,7 +788,7 @@ namespace AIGC.Editor
             return profile;
         }
 
-        private static void BuildCamera(Transform room, Transform target, Collider2D bounds)
+        internal static void BuildCamera(Transform room, Transform target, Collider2D bounds)
         {
             var cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
             var camera = cameraObject.AddComponent<Camera>();

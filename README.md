@@ -2,7 +2,9 @@
 
 An original side-scrolling action game for Windows. The player explores connected rooms, defeats a boss, earns a movement ability and returns to reach a place they saw earlier. Characters and environments are 3D. Movement and combat stay on a 2D plane.
 
-**[Phase4A-Village playtest](game/README.md#play-phase4a-village)** — Run `game/Builds/Phase4A-Village/AIGC.exe` for the newest build. It starts in the village, a dusk street from the tavern to the gate. The gate leads to the forest room of Phase3E-Stage and back.
+**[Phase4B-FallenTrees playtest](game/README.md#play-phase4b-fallentrees)** — Run `game/Builds/Phase4B-FallenTrees/AIGC.exe` for the newest build. It starts in the village and leads through the forest road to a new room, a gully crossed on fallen trunks.
+
+**[Phase4A-Village playtest](game/README.md#play-phase4a-village)** — Run `game/Builds/Phase4A-Village/AIGC.exe` for the village and the forest room without the new one. The village is a dusk street from the tavern to the gate. The gate leads to the forest room of Phase3E-Stage and back.
 
 **[Phase3D-Heroine playtest](game/README.md#play-phase3d-heroine)** — Run `game/Builds/Phase3D-Heroine/AIGC.exe` to play the UV-textured female protagonist (after Plate C) directly in the Astra forest with custom mantle/ponytail physics and court-fencing lunge.
 
@@ -57,6 +59,14 @@ Defer additional weapons, procedural maps and full voice acting until the return
 - **Blender** — Keep editable source files under `art/`. Export runtime assets to `game/Assets/_Project/`. Check scale, pivot, animation clips and materials in Unity before replacing a placeholder.
 - **Timeline, VideoPlayer and Veo** — Use real-time sequences for interactive beats. For pre-rendered shots, start with an approved storyboard and reference renders. Record the source, prompt and selected take in the [asset manifest](docs/asset-manifest.md). Keep final game media in one tracked location.
 - **Performance** — Target 1080p at 60 fps on a laptop RTX 4060 with 8 GB VRAM and 16 GB system RAM. Profile a Windows player build in a representative room. Record frame time and peak memory before changing the graphics budget. No cluster access is required.
+
+### Image generation: Gemini comes out grey
+
+Gemini (Nano Banana) pictures tend to be greyish, at least with default settings: dull colours, lifted blacks and little contrast. It showed in the castle sky, hall and gallery of December 2026, even with hex colours in the prompt. For the same [hall prompt](art/concepts/castle/backdrop-requests-2.md#i1b--grand-hall), the gold by GPT had twice the saturation (56 against 27 in CIELAB) and was lighter (50 against 34), and its black was darker (6 against 12). That is one comparison, not a benchmark.
+
+- **In the prompt** — Ask for saturated colours, strong contrast and deep black, and give shares of the picture and hex values. Avoid words such as *matte*, *muted*, *soft* and *plain* unless grey is wanted.
+- **Afterwards** — When the drawing is good, correct the colours locally before asking for a new picture. [grade_castle_art.py](tools/pipeline/grade_castle_art.py) gives Gemini pictures the gold, red and black of a chosen one. [build_castle_sky.py](tools/pipeline/build_castle_sky.py) recolours a sky.
+- **Choosing the tool** — GPT gave the stronger colours, Gemini the larger files: 2986 against 1911 pixels for a 21:9 picture.
 
 ### Optional Blender renders on Google Colab
 

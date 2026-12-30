@@ -74,6 +74,26 @@ Only run a deliberate reset after preserving affected work and coordinating with
 & 'game\Builds\Phase2\AIGC.exe' -screen-fullscreen 1 -screen-width 1920 -screen-height 1080 -benchmark -benchmark-out "$PWD\game\Logs\FramePacing.txt"
 ```
 
+## Play Phase4B-FallenTrees
+
+Run `Builds/Phase4B-FallenTrees/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in the [village](#play-phase4a-village). Go through the gate, along the [forest road](#play-phase3e-stage) and past the lantern at its east end, which leads on to [FallenTrees](Assets/_Project/Scenes/FallenTrees.unity). Tab also reaches the room directly. The [controls](#play-combatroom) are the usual ones.
+
+- **Ways out** — In the forest the heroine leaves a room by walking out at its edge, without a key. That also goes for the way back to the village. Only the village gate still asks for F, or B on a gamepad. She does not leave in mid-air or during a dodge, only after it.
+- **The course** — A gully about 46 units wide, crossed on two fallen trunks. The gaps are 3, 4.5 and 7.5 units. A jump clears the first two. The last one needs a jump with a dodge in mid-air (K, or B on a gamepad).
+- **Falling** — Costs time, not health. The low path runs under everything, and a rock on each side of the second trunk leads back up.
+- **Secret** — There is something on the low path, under the road the heroine arrives on. It gives nothing yet, and what it will be is open.
+- **Fight** — One cleaver goblin waits on the far bank and never leaves it. The lantern behind it lights when it is down.
+- **End of the road** — The wayside shrine is the next room and does not exist yet, so the only way out is back west.
+
+**How it is built** — [FallenTrees.cs](Assets/_Project/Editor/FallenTrees.cs) builds the room from textures and backdrop layers that the forest already had. There are no new images. Its meshes and two materials are in [FallenTrees/Generated](Assets/_Project/Forest/FallenTrees/Generated). The size of every gap, trunk and rock is a constant at the top of the file, and the colliders under `Course` in the scene are separate from the scenery.
+
+- **Hidden places** — [HiddenRoom](Assets/_Project/Runtime/Presentation/HiddenRoom.cs) fades the rock in front of a hollow while the player is inside, with [FadingRock.shader](Assets/_Project/Forest/FallenTrees/FadingRock.shader). [OldLantern](Assets/_Project/Runtime/OldLantern.cs) is a lantern to light with the interact key. It burns until the room is loaded again.
+- **Changes on the forest road** — ForestHeroine gained the object `Fallen trees passage` and a new hint after the fight. The exit in `Village passage` works without the key. The trigger of its fight ends at x 35 instead of 40, so that nobody shoots at a player who arrives from the east.
+
+**Edit the saved scene directly.** **Tools > AIGC > Fallen trees > Rebuild scene** (`-executeMethod AIGC.Editor.FallenTrees.Rebuild`) replaces FallenTrees and every edit made in it. `ConnectForest` replaces only the passage, the hint and the trigger in ForestHeroine, and `Install` does both. **Build Windows player** in the same menu builds this edition and leaves the shared build list as it is.
+
+`-testFilter AIGC.Tests.FallenTreesCaptureTests` writes views of the room to `Recordings/Phase4B-FallenTrees/`. To measure frame pacing, use the [benchmark command](#frame-rate) with `-benchmark-fallen`. The benchmark player starts on the far bank and soon runs down into the gully, so the run covers both of these, little of the fight and none of the hollow.
+
 ## Play Phase4A-Village
 
 Run `Builds/Phase4A-Village/AIGC.exe` on Windows, keeping its data folder and DLLs beside it. It starts in [VillageStreet](Assets/_Project/Scenes/VillageStreet.unity), a dusk street about 80 units long. From left to right it has the tavern, the road to the fields, the blacksmith, the church and the gate. The [controls](#play-combatroom) are the usual ones, plus the interact key: F, or B on a gamepad. There is nothing to fight here yet, no room behind the doors and nobody to talk to.
@@ -81,7 +101,7 @@ Run `Builds/Phase4A-Village/AIGC.exe` on Windows, keeping its data folder and DL
 - **Interact key** — A label over the heroine's head says what the key does, and nothing happens without a press. B is also the dodge: it interacts while the label shows and dodges everywhere else. K always dodges.
 - **Doors** — The key opens and closes the tavern door and the church door, and light falls onto the street. She cannot go inside, because there are no interiors yet.
 - **Gate to the forest** — Press the key in the gate arch. The heroine walks into the picture, the screen fades and she arrives at the left end of [ForestHeroine](#play-phase3e-stage).
-- **Back to the village** — Press the key at the left end of the forest road.
+- **Back to the village** — Press the key at the left end of the forest road. Since [Phase4B-FallenTrees](#play-phase4b-fallentrees) she just walks out there.
 - **Retry** — R starts the current room again at the entry she last came in by. Tab switches rooms and starts at the next room's own spawn. Health and enemies are not carried between rooms.
 - **Lighting** — A low sun behind the houses, warm windows and lanterns, and cool shade on the fronts. **Esc > Lighting** switches between this [lighting pass](#village-lighting) and the plain paintings and keeps the menu open.
 - **Placeholders** — the traveller at the notice board and the gate watch are the two Phase 3B hunters without their sabers.
@@ -103,7 +123,7 @@ uv run tools/pipeline/build_village_backdrop.py
 
 **Things to use** — Derive from [Interactable](Assets/_Project/Runtime/Interactable.cs), give it a trigger collider, a `Prompt` and a `Use()`. [Interaction](Assets/_Project/Runtime/Interaction.cs) on the session object picks the nearest one, reads the key and keeps that press from the dodge. [InteractionPrompt](Assets/_Project/Runtime/InteractionPrompt.cs) shows the label. The key does nothing during a jump, dodge, strike or stagger, and such a press is not kept for later.
 
-**Rooms and exits** — A [RoomExit](Assets/_Project/Runtime/RoomExit.cs) is such a thing. It names a scene and a [RoomEntry](Assets/_Project/Runtime/RoomEntry.cs) in it. [RoomTravel](Assets/_Project/Runtime/RoomTravel.cs) fades, loads and places the player. An exit shows no label and does nothing if the other scene is not in the build, so the older forest builds keep a closed left end. In the editor, Play works from either room without changing the build list.
+**Rooms and exits** — A [RoomExit](Assets/_Project/Runtime/RoomExit.cs) is such a thing. It names a scene and a [RoomEntry](Assets/_Project/Runtime/RoomEntry.cs) in it. [RoomTravel](Assets/_Project/Runtime/RoomTravel.cs) fades, loads and places the player. With `Automatic` on, the exit works as soon as she walks in and shows no label. Keep such an exit about one unit wide at the edge of the room and at least two units from the entry, so that a step back does not lead away again. An exit shows no label and does nothing if the other scene is not in the build, so the older forest builds keep a closed left end. In the editor, Play works from either room without changing the build list.
 
 **Edit the saved scene directly.** **Tools > AIGC > Village > Rebuild village scene** (`-executeMethod AIGC.Editor.VillageStreet.Rebuild`) replaces VillageStreet and every edit made in it, and leaves it without the lighting pass, so install that again afterwards. `ConnectForest` replaces only the `Village passage` object of ForestHeroine. **Build Windows player** in the same menu builds this edition and leaves the shared build list as it is.
 

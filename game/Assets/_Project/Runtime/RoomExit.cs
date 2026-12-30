@@ -3,8 +3,8 @@ using UnityEngine;
 namespace AIGC
 {
     /// <summary>
-    /// Leads to a named entry in another room when the player presses the interact key in it. Without the other room in
-    /// the build, the exit shows no prompt and does nothing.
+    /// Leads to a named entry in another room, when the player presses the interact key in it or as soon as the player
+    /// walks in. Without the other room in the build, the exit shows no prompt and does nothing.
     /// </summary>
     public sealed class RoomExit : Interactable
     {
@@ -12,6 +12,8 @@ namespace AIGC
         public string Destination;
         [Tooltip("The RoomEntry in that scene where the player arrives.")]
         public string EntryId;
+        [Tooltip("Leaves as soon as the player stands or walks in it, without the key and without a prompt.")]
+        public bool Automatic;
         [Tooltip("What the key does here, e.g. Enter the forest.")]
         public string Label = "Leave";
         [Tooltip("The point the player walks toward while the picture fades: along the lane, or into the picture through a gate.")]
@@ -21,6 +23,7 @@ namespace AIGC
         private bool open;
 
         public override string Prompt => Label;
+        public override bool NeedsKey => !Automatic;
 
         protected override bool Usable
         {
@@ -33,6 +36,12 @@ namespace AIGC
                 }
                 return open;
             }
+        }
+
+        private void Update()
+        {
+            if (Automatic && Ready)
+                Use();
         }
 
         public override void Use()

@@ -211,7 +211,8 @@ namespace AIGC.Tests
             rig.Send();
             yield return StaysIn(VillageRig.Forest, FromVillageX);
 
-            yield return WalksToTheExitAndUsesIt(-1, "Return to the village");
+            // The gate asks for the key, the way back does not.
+            yield return rig.WalkOut(-1);
             yield return rig.Arrive(VillageRig.Village);
             Assert.AreEqual(-1, rig.Motor.Facing);
             Assert.Less(rig.X, FromForestX + 0.1f, "She keeps walking away from the gate");

@@ -17,13 +17,13 @@ namespace AIGC.Tests
 {
 #if UNITY_EDITOR
     /// <summary>
-    /// Registers the village and the forest in the build list for one test run, because a retry needs a build index. The
-    /// saved list stays as it is.
+    /// Registers the village and the two forest rooms in the build list for one test run, because a retry needs a build
+    /// index. The saved list stays as it is.
     /// </summary>
     public sealed class VillageTestScenes : IPrebuildSetup, IPostBuildCleanup
     {
         private static readonly string[] Paths =
-            { "Assets/_Project/Scenes/VillageStreet.unity", "Assets/_Project/Scenes/ForestHeroine.unity" };
+            { "Assets/_Project/Scenes/VillageStreet.unity", "Assets/_Project/Scenes/ForestHeroine.unity", "Assets/_Project/Scenes/FallenTrees.unity" };
         private const string AddedKey = "AIGC.VillageTestScenes.Added";
 
         public void Setup()
@@ -49,7 +49,7 @@ namespace AIGC.Tests
     /// gamepad after <see cref="AddPad"/>.</summary>
     public sealed class VillageRig
     {
-        public const string Village = "VillageStreet", Forest = "ForestHeroine";
+        public const string Village = "VillageStreet", Forest = "ForestHeroine", FallenTrees = "FallenTrees";
 
         public CombatRoom Room;
         public PlayerCombat Player;
@@ -131,6 +131,21 @@ namespace AIGC.Tests
             Camera = Camera.main;
             if (settle > 0f)
                 yield return new WaitForSeconds(settle);
+        }
+
+        /// <summary>Runs to an exit without a key. The direction stays down, as a player would hold it.</summary>
+        public IEnumerator WalkOut(int direction)
+        {
+            string scene = Scene;
+            Send(null, direction);
+            for (float left = 3f; left > 0f && !Motor.Leaving; left -= Time.deltaTime)
+            {
+                Assert.IsNull(Interaction.Current, "The way out asks for the key");
+                Assert.IsEmpty(InteractionPrompt.Instance.Shown);
+                yield return null;
+            }
+            Assert.IsTrue(Motor.Leaving && RoomTravel.Busy, $"No way out of {scene} at {X}");
+            Assert.AreEqual(scene, Scene);
         }
 
         public void Send(Key? press = null, int direction = 0)

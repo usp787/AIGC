@@ -118,11 +118,12 @@ namespace AIGC.Tests
             {
                 foreach (var (from, to, name) in new[] { (village, forest, Forest), (forest, village, Village) })
                 {
-                    var exit = All<RoomExit>(from).Single();
-                    Assert.AreEqual(name, exit.Destination);
+                    // The forest road also leads on to the fallen trees.
+                    var exit = All<RoomExit>(from).Single(e => e.Destination == name);
                     Assert.IsTrue(exit.GetComponent<Collider2D>().isTrigger);
+                    Assert.AreEqual(from.name == Forest, exit.Automatic, "Only the gate asks for the key");
                     var entry = All<RoomEntry>(to).Single(e => e.Id == exit.EntryId);
-                    var back = All<RoomExit>(to).Single();
+                    var back = All<RoomExit>(to).Single(e => e.Destination == from.name);
                     var box = back.GetComponent<BoxCollider2D>();
                     float gap = Mathf.Abs(entry.transform.position.x - box.transform.position.x) - box.size.x / 2f;
                     // More than half a body, so no label greets the player.
