@@ -24,6 +24,10 @@ namespace AIGC.Tests
         private const string IllustratedLook = "Illustrated (AI)";
         private const string IllustratedPrefix = "Assets/_Project/Forest/Heroine/Illustrated/";
         private const string IllustratedModel = IllustratedPrefix + "HeroineIllustrated.fbx";
+        private const string DrawnFaceLook = "Drawn face (AI)";
+        private const string DrawnFacePrefix = "Assets/_Project/Forest/Heroine/DrawnFace/";
+        private const string DrawnFaceModel = DrawnFacePrefix + "HeroineDrawnFace.fbx";
+        private const string DrawnFaceBody = "HeroineDrawnFaceBody";
 
         private static Dictionary<string, Transform> LoadHeroine()
         {
@@ -187,8 +191,8 @@ namespace AIGC.Tests
 
             var look = prefab.GetComponentInChildren<HunterLook>(true);
             Assert.IsNotNull(look);
-            // Heroine looks only, so legacy PlayerPrefs cannot restore Knight/Duelist. The illustrated look is the default.
-            CollectionAssert.AreEqual(new[] { IllustratedLook, SculptLook, OriginalLook }, look.Looks.Select(l => l.Name));
+            // Heroine looks only, so legacy PlayerPrefs cannot restore Knight/Duelist. The drawn face is the default.
+            CollectionAssert.AreEqual(new[] { DrawnFaceLook, IllustratedLook, SculptLook, OriginalLook }, look.Looks.Select(l => l.Name));
             foreach (var l in look.Looks)
             {
                 Assert.IsNotNull(l.Trail, l.Name);
@@ -318,17 +322,23 @@ namespace AIGC.Tests
         }
 
         [Test]
-        public void HeroineIllustratedLookDrawsItsBodyAndItsMantleWithTheirOwnMaterials()
+        public void HeroineIllustratedLookDrawsItsBodyAndItsMantleWithTheirOwnMaterials(
+            [Values(IllustratedLook, DrawnFaceLook)] string lookName)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             var looks = prefab.GetComponentInChildren<HunterLook>(true).Looks;
-            var model = looks.First(l => l.Name == IllustratedLook).Model;
+            var model = looks.First(l => l.Name == lookName).Model;
             var skins = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            CollectionAssert.AreEquivalent(new[] { "HeroineIllustratedBody", "HeroineTrailing" }, skins.Select(s => s.sharedMesh.name));
+            bool drawn = lookName == DrawnFaceLook;
+            string body = drawn ? DrawnFaceBody : "HeroineIllustratedBody";
+            CollectionAssert.AreEquivalent(new[] { body, "HeroineTrailing" }, skins.Select(s => s.sharedMesh.name));
             foreach (var skin in skins)
             {
                 string name = skin.sharedMesh.name;
-                Assert.AreEqual(IllustratedModel, AssetDatabase.GetAssetPath(skin.sharedMesh), name);
+                // Both looks wear the same mantle and ponytail.
+                bool own = drawn && name == body;
+                string prefix = own ? DrawnFacePrefix : IllustratedPrefix;
+                Assert.AreEqual(own ? DrawnFaceModel : IllustratedModel, AssetDatabase.GetAssetPath(skin.sharedMesh), name);
                 Assert.AreEqual(1, skin.sharedMesh.subMeshCount, $"{name}: a second material draws only the last submesh");
                 var bindposes = skin.sharedMesh.bindposes;
                 for (int i = 0; i < skin.bones.Length; i++)
@@ -342,14 +352,16 @@ namespace AIGC.Tests
 
                 // The paint first, then the ink line as a second draw of the same mesh.
                 CollectionAssert.AreEqual(new[] { "AIGC/Heroine Illustrated", "AIGC/Heroine Ink" }, skin.sharedMaterials.Select(m => m.shader.name));
-                string maps = name == "HeroineTrailing" ? "HeroineTrailing" : "HeroineIllustrated";
+                string maps = own ? "HeroineDrawnFace" : name == "HeroineTrailing" ? "HeroineTrailing" : "HeroineIllustrated";
                 foreach (var (property, file) in new[] { ("_BaseMap", $"{maps}_Lit.png"), ("_ShadeMap", $"{maps}_Shade.png") })
                 {
                     string path = AssetDatabase.GetAssetPath(skin.sharedMaterials[0].GetTexture(property));
-                    Assert.AreEqual(IllustratedPrefix + file, path);
+                    Assert.AreEqual(prefix + file, path);
                     Assert.IsTrue(((TextureImporter)AssetImporter.GetAtPath(path)).sRGBTexture, $"{file} holds colours");
                 }
-                Assert.AreEqual(IllustratedPrefix + $"{maps}_Shade.png", AssetDatabase.GetAssetPath(skin.sharedMaterials[1].GetTexture("_BaseMap")), "Ink colour");
+                Assert.AreEqual(own, skin.sharedMaterials[0].IsKeywordEnabled("_FACE_CARD"), $"{name}: only the flat face gets a drawing");
+                Assert.AreEqual(own, skin.sharedMaterials[1].GetFloat("_FaceSoftness") > 0f, $"{name}: only the drawn face has a softer line");
+                Assert.AreEqual(prefix + $"{maps}_Shade.png", AssetDatabase.GetAssetPath(skin.sharedMaterials[1].GetTexture("_BaseMap")), "Ink colour");
             }
 
             // The saber and scabbard are drawn the same way, and nothing else of the original model shows.
@@ -404,10 +416,10 @@ namespace AIGC.Tests
         /// the ponytail.
         /// </summary>
         [Test]
-        public void TheRimLightLeavesTheMantleOut()
+        public void TheRimLightLeavesTheMantleOut([Values(IllustratedLook, DrawnFaceLook)] string lookName)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-            var model = prefab.GetComponentInChildren<HunterLook>(true).Looks.First(l => l.Name == IllustratedLook).Model;
+            var model = prefab.GetComponentInChildren<HunterLook>(true).Looks.First(l => l.Name == lookName).Model;
             foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 string path = AssetDatabase.GetAssetPath(skin.sharedMaterials[0].GetTexture("_BaseMap"));
@@ -447,11 +459,12 @@ namespace AIGC.Tests
         }
 
         [Test]
-        public void TheIllustratedMantleAndPonytailHangOnTheirOwnChains()
+        public void TheIllustratedMantleAndPonytailHangOnTheirOwnChains([Values(IllustratedLook, DrawnFaceLook)] string lookName)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             var looks = prefab.GetComponentInChildren<HunterLook>(true).Looks;
-            var model = looks.First(l => l.Name == IllustratedLook).Model;
+            var model = looks.First(l => l.Name == lookName).Model;
+            string body = lookName == DrawnFaceLook ? DrawnFaceBody : "HeroineIllustratedBody";
             var joints = RigMath.Index(model);
             foreach (var (chain, parent) in new[] { ("Mantle", "Spine"), ("Hair", "Head") })
             {
@@ -467,8 +480,8 @@ namespace AIGC.Tests
                 }
                 Assert.IsFalse(joints.ContainsKey($"{chain}.6"), "Five links");
             }
-            // No other look has them, so HunterPoser keeps its older springs there.
-            foreach (var other in looks.Where(l => l.Name != IllustratedLook))
+            // The older looks do not have them, so HunterPoser keeps its older springs there.
+            foreach (var other in looks.Where(l => l.Name is SculptLook or OriginalLook))
                 Assert.IsFalse(RigMath.Index(other.Model).ContainsKey("Mantle.1"), other.Name);
 
             // The new pieces swing on every link. The body does not follow them or the old swing joints.
@@ -482,10 +495,10 @@ namespace AIGC.Tests
             foreach (var link in new[] { "Mantle", "Hair" }.SelectMany(c => Enumerable.Range(1, 5).Select(i => $"{c}.{i}")))
             {
                 Assert.Greater(Most("HeroineTrailing", link), 0.4f, $"{link} moves the cloth or the hair");
-                Assert.Less(Most("HeroineIllustratedBody", link), 0.01f, $"{link} must not pull the body");
+                Assert.Less(Most(body, link), 0.01f, $"{link} must not pull the body");
             }
             foreach (var old in new[] { "Ponytail", "Ponytail.Tip", "Mantle.Back" })
-                Assert.Less(Most("HeroineIllustratedBody", old), 0.01f, $"{old} belongs to the fused look");
+                Assert.Less(Most(body, old), 0.01f, $"{old} belongs to the fused look");
 
             // The mantle covers the back from the shoulders to the thighs, and the ponytail starts at the crown.
             var trailing = skins.First(s => s.sharedMesh.name == "HeroineTrailing");
@@ -497,6 +510,7 @@ namespace AIGC.Tests
 
         [TestCase(SculptPath, null)]
         [TestCase(IllustratedModel, "HeroineIllustratedBody")]
+        [TestCase(DrawnFaceModel, DrawnFaceBody)]
         public void SculptedBodiesCarrySmoothedNormals(string model, string part)
         {
             var mesh = AssetDatabase.LoadAssetAtPath<GameObject>(model).GetComponentsInChildren<SkinnedMeshRenderer>(true)
@@ -528,12 +542,134 @@ namespace AIGC.Tests
                 if (first.TryGetValue(vertices[i], out var other))
                 {
                     seams++;
-                    Assert.Less(Vector3.Angle(other, InMeshSpace(i)), 1f, $"Vertex {i} breaks the shading at a seam");
+                    Assert.Less(Vector3.Angle(other, InMeshSpace(i)), 1f, $"Vertex {i} at {vertices[i]} breaks the shading at a seam");
                 }
                 else
                     first[vertices[i]] = InMeshSpace(i);
             }
             Assert.Greater(seams, 1000, "The sculpt has UV seams to check");
+        }
+
+        /// <summary>Points of a body in the space of its model file: forward, up, side.</summary>
+        private static Vector3[] InModel(GameObject model, SkinnedMeshRenderer skin) =>
+            skin.sharedMesh.vertices.Select(p => model.transform.InverseTransformPoint(skin.transform.TransformPoint(p))).ToArray();
+
+        /// <summary>
+        /// The drawing of her face has its own frame around the head, shows only on the front of the head, and both eyes land
+        /// where the mesh has a face. The skin under it is flat.
+        /// </summary>
+        [Test]
+        public void TheFaceCardLiesOnFlatSkinInsideTheHairline()
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(DrawnFaceModel);
+            var skin = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single();
+            Assert.AreEqual(DrawnFaceBody, skin.sharedMesh.name);
+            var material = AssetDatabase.LoadAssetAtPath<Material>(DrawnFacePrefix + "HeroineDrawnFace.mat");
+            Assert.AreEqual(DrawnFacePrefix + "HeroineFaceCard.png", AssetDatabase.GetAssetPath(material.GetTexture("_FaceMap")));
+            var importer = (TextureImporter)AssetImporter.GetAtPath(DrawnFacePrefix + "HeroineFaceCard.png");
+            Assert.IsTrue(importer.sRGBTexture, "The card holds colours");
+            Assert.IsTrue(importer.alphaIsTransparency, "Its empty parts carry the colours beside them");
+            Assert.AreEqual(TextureWrapMode.Clamp, importer.wrapMode, "One face, not a row of them");
+
+            var points = InModel(model, skin);
+            var uv = skin.sharedMesh.uv;
+            var card = skin.sharedMesh.uv2;
+            Assert.AreEqual(points.Length, card.Length, "A place on the card for every point");
+            Texture2D lit = new(2, 2), shade = new(2, 2), drawing = new(2, 2);
+            try
+            {
+                foreach (var (texture, file) in new[] { (lit, "HeroineDrawnFace_Lit.png"), (shade, "HeroineDrawnFace_Shade.png"), (drawing, "HeroineFaceCard.png") })
+                    Assert.IsTrue(texture.LoadImage(System.IO.File.ReadAllBytes(DrawnFacePrefix + file)), file);
+                int onFace = 0, inked = 0, skinned = 0;
+                float darkest = 1f, brightest = 0f;
+                for (int i = 0; i < points.Length; i++)
+                {
+                    var p = points[i];
+                    // Her left is +Z here, and the card grows toward it.
+                    var expected = new Vector2(0.5f + Mathf.Atan2(p.z, p.x - 0.09f) / (150f * Mathf.Deg2Rad), (p.y - 1.49f) / 0.20f);
+                    if (Mathf.Abs(expected.x - 0.5f) < 0.45f && Mathf.Abs(expected.y - 0.5f) < 0.5f && p.x > 0.09f)
+                        Assert.Less((expected - card[i]).magnitude, 2e-3f, $"Vertex {i} sits elsewhere on the card");
+                    if (shade.GetPixelBilinear(uv[i].x, uv[i].y).a < 0.99f)
+                        continue;
+                    onFace++;
+                    Assert.Greater(p.x, 0.05f, "No drawing on her ears or the back of her head");
+                    Assert.That(p.y, Is.InRange(1.48f, 1.70f), "No drawing on her clothes");
+                    if (card[i].x is > 0f and < 1f && card[i].y is > 0f and < 1f && drawing.GetPixelBilinear(card[i].x, card[i].y).a > 0.5f)
+                        inked++;
+                    // Between her cheeks, from the chin to the brows, all is skin.
+                    if (Mathf.Abs(p.z) > 0.06f || p.y is < 1.50f or > 1.60f)
+                        continue;
+                    skinned++;
+                    float light = lit.GetPixelBilinear(uv[i].x, uv[i].y).grayscale;
+                    darkest = Mathf.Min(darkest, light);
+                    brightest = Mathf.Max(brightest, light);
+                }
+                Assert.Greater(onFace, 400, "She has a face");
+                Assert.Greater(inked, 100, "And the drawing lands on it");
+                Assert.Greater(skinned, 100, "Points between her cheeks");
+                Assert.Less(brightest - darkest, 0.05f, "No paint is left under the drawing");
+
+                // The middle of each iris, on the skin beside her nose.
+                foreach (int side in new[] { 1, -1 })
+                {
+                    var eye = new Vector2(0.5f + side * 40f / (150f * Mathf.Deg2Rad * 83f), (1.581f - 1.49f) / 0.20f);
+                    Assert.Greater(drawing.GetPixelBilinear(eye.x, eye.y).a, 0.95f, "An eye is drawn there");
+                    int near = Enumerable.Range(0, points.Length).Where(i => points[i].x > 0.1f).OrderBy(i => (card[i] - eye).sqrMagnitude).First();
+                    Assert.Less((card[near] - eye).magnitude, 0.06f, "The mesh has a point at the eye");
+                    Assert.Greater(shade.GetPixelBilinear(uv[near].x, uv[near].y).a, 0.99f, "The eye is on her face and not under her hair");
+                }
+            }
+            finally
+            {
+                foreach (var texture in new[] { lit, shade, drawing })
+                    Object.DestroyImmediate(texture);
+            }
+        }
+
+        /// <summary>
+        /// The second body differs from the illustrated one only on the front of the head. There the shading follows a ball,
+        /// so the edge of the shadow does not wander over the bumps of the sculpt.
+        /// </summary>
+        [Test]
+        public void TheDrawnFaceChangesOnlyTheFrontOfTheHead()
+        {
+            var before = AssetDatabase.LoadAssetAtPath<GameObject>(IllustratedModel);
+            var after = AssetDatabase.LoadAssetAtPath<GameObject>(DrawnFaceModel);
+            var old = InModel(before, before.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(s => s.sharedMesh.name == "HeroineIllustratedBody"));
+            var skin = after.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single();
+            var points = InModel(after, skin);
+            static Vector3Int Key(Vector3 p) => Vector3Int.RoundToInt(p * 5000f);
+            var known = new HashSet<Vector3Int>(old.Select(Key));
+            bool Known(Vector3 p) => Enumerable.Range(0, 27).Any(n => known.Contains(Key(p) + new Vector3Int(n % 3 - 1, n / 3 % 3 - 1, n / 9 - 1)));
+            int moved = 0;
+            foreach (var p in points.Where(p => !Known(p)))
+            {
+                moved++;
+                Assert.That(p.y, Is.InRange(1.49f, 1.64f), "Only between her chin and her hairline");
+                Assert.Greater(p.x, 0.1f, "Only on the front");
+                Assert.Less(Mathf.Abs(p.z), 0.09f, "Only on the front");
+            }
+            Assert.That(moved, Is.InRange(100, 1000), "The nose, the mouth, the chin and the tips of two locks");
+
+            var tip = points.Where(p => Mathf.Abs(p.z) < 0.01f && p.y is > 1.54f and < 1.58f).Max(p => p.x);
+            var cheek = points.Where(p => Mathf.Abs(p.z) is > 0.02f and < 0.03f && p.y is > 1.55f and < 1.57f).Max(p => p.x);
+            Assert.That(tip - cheek, Is.InRange(0.008f, 0.022f), "A small nose, but a nose");
+
+            var smooth = new List<Vector3>();
+            skin.sharedMesh.GetUVs(3, smooth);
+            var normals = skin.sharedMesh.normals;
+            var tangents = skin.sharedMesh.tangents;
+            var toModel = after.transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+            for (int i = 0; i < points.Length; i++)
+            {
+                var p = points[i];
+                if (p.x < 0.12f || p.y is < 1.53f or > 1.61f)
+                    continue;
+                var t = Vector3.ProjectOnPlane(tangents[i], normals[i]).normalized;
+                var n = t * smooth[i].x + Vector3.Cross(normals[i], t) * (tangents[i].w * smooth[i].y) + normals[i] * smooth[i].z;
+                var ball = new Vector3(p.x - 0.06f, (p.y - 1.57f) * 0.6f, p.z);
+                Assert.Less(Vector3.Angle(toModel.MultiplyVector(n), ball), 25f, $"The light on her face is calm at {p}");
+            }
         }
 
         [Test]

@@ -18,6 +18,10 @@ Shader "AIGC/Heroine Illustrated"
         [HDR] _RimColor ("Colour", Color) = (0.16,0.24,0.33,1)
         _RimDirection ("Toward it: forward, up, to the camera", Vector) = (-0.8,0.6,-0.15,0)
         _RimStart ("Where it starts, 1 is the silhouette", Range(0,1)) = 0.42
+        [Header(Face card)]
+        [Toggle(_FACE_CARD)] _FaceCard ("Lay a drawn face over the skin", Float) = 0
+        [NoScaleOffset] _FaceMap ("Forelocks, brows, eyes and mouth (sRGB), alpha is their cover", 2D) = "black" {}
+        _FaceShade ("Face card in shadow", Color) = (0.77,0.68,0.74,1)
         [Header(Room)]
         _RoomLight ("Share of the room's lamps", Range(0,1)) = 0.35
     }
@@ -34,6 +38,8 @@ Shader "AIGC/Heroine Illustrated"
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
         TEXTURE2D(_ShadeMap);
+        TEXTURE2D(_FaceMap);
+        SAMPLER(sampler_FaceMap);
 
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
@@ -42,6 +48,7 @@ Shader "AIGC/Heroine Illustrated"
             half4 _RimColor;
             half4 _KeyDirection;
             half4 _RimDirection;
+            half4 _FaceShade;
             half _Brightness;
             half _KeyEdge;
             half _KeySoftness;
@@ -61,6 +68,9 @@ Shader "AIGC/Heroine Illustrated"
             float3 normalWS : TEXCOORD1;
             float2 uv : TEXCOORD2;
             half fog : TEXCOORD3;
+            #if defined(_FACE_CARD)
+            float2 card : TEXCOORD4;
+            #endif
         };
 
         Pixel Vert(Vertex v)
@@ -71,6 +81,9 @@ Shader "AIGC/Heroine Illustrated"
             o.clipPos = TransformWorldToHClip(o.world);
             o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
             o.fog = ComputeFogFactor(o.clipPos.z);
+            #if defined(_FACE_CARD)
+            o.card = v.card;
+            #endif
             return o;
         }
 
@@ -93,6 +106,7 @@ Shader "AIGC/Heroine Illustrated"
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
+            #pragma shader_feature_local _FACE_CARD
 
             // A direction given as (forward, up, toward the camera), turned to the side she faces. The camera looks along +Z.
             half3 HeroDirection(half4 d)
@@ -124,8 +138,17 @@ Shader "AIGC/Heroine Illustrated"
                 half3 view = GetWorldSpaceNormalizeViewDir(p.world);
                 half3 tint = FeedbackTint(_BaseColor.rgb) * _Brightness;
                 half4 paint = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.uv);
+                half4 under = SAMPLE_TEXTURE2D(_ShadeMap, sampler_BaseMap, p.uv);
+                #if defined(_FACE_CARD)
+                // Her features are a picture of their own, so an expression only needs another picture. The alpha of the
+                // shadow map keeps it on the front of her head.
+                half4 card = SAMPLE_TEXTURE2D(_FaceMap, sampler_FaceMap, p.card);
+                half cover = card.a * under.a;
+                paint.rgb = lerp(paint.rgb, card.rgb, cover);
+                under.rgb = lerp(under.rgb, card.rgb * _FaceShade.rgb, cover);
+                #endif
                 half3 lit = paint.rgb * tint;
-                half3 shade = SAMPLE_TEXTURE2D(_ShadeMap, sampler_BaseMap, p.uv).rgb * _ShadeTint.rgb * tint;
+                half3 shade = under.rgb * _ShadeTint.rgb * tint;
                 // An attack warning on a dark weapon must show in its own colour. Multiplied with iron it would vanish.
                 // The resting tint of 0.96 arrives here in linear space.
                 half3 change = abs(_BaseColor.rgb - 0.912h);

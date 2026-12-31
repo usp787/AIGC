@@ -749,6 +749,93 @@ namespace AIGC.Tests
             }
         }
 
+        /// <summary>
+        /// The painted face and the drawn one at the size of the game and close up, from the side and from the front quarter,
+        /// in both directions, then the drawn one in the campfire's light, in a run, in three strikes, in a hit flash and in a
+        /// dodge. Writes to game/Recordings/Phase4D-DrawnFace/.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Capture6PaintedAndDrawnFace()
+        {
+            folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Recordings", "Phase4D-DrawnFace"));
+            Directory.CreateDirectory(folder);
+            blade.Health.TryDamage(new HitInfo(blade.Health.Max, Vector2.zero));
+            archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
+            player.Health.Immortal = true;
+            yield return new WaitForSeconds(0.6f);
+
+            foreach (var (look, tag) in new[] { ("Illustrated (AI)", "painted"), ("Drawn face (AI)", "drawn") })
+            {
+                Assert.IsTrue(HunterLook.Instance.Select(look, false), look);
+                foreach (int facing in new[] { 1, -1 })
+                {
+                    string side = facing > 0 ? "right" : "left";
+                    yield return Stand(13.5f, facing);
+                    Save(Grab(), $"01_game_{side}_{tag}");
+                    SaveClose($"02_close_{side}_{tag}", facing);
+                    SaveFace($"03_face_{side}_{tag}", facing, 0f);
+                    SaveFace($"04_quarter_{side}_{tag}", facing, 42f);
+                }
+                yield return Stand(6.9f, 1);
+                Save(Grab(), $"05_campfire_{tag}");
+                SaveFace($"06_campfire_face_{tag}", 1, 0f);
+            }
+
+            yield return Stand(11f, 1);
+            var moves = new Sheet(4, 3, 480, 400);
+            Send(null, 1);
+            for (int i = 0; i < 48; i++)
+            {
+                yield return null;
+                if (i >= 24 && i % 6 == 0)
+                    moves.Add(Grab(), HeroineCenter());
+            }
+            Send(null);
+            yield return Stand(14.5f, 1);
+            for (int strike = 0; strike < 3; strike++)
+            {
+                yield return Tap(Press.Attack);
+                int index = strike;
+                yield return ForestRig.Until(() => player.Chain.Index == index, 0.5f, $"Strike {strike} stalled");
+                yield return ForestRig.Until(() => player.Chain.Idle || player.Chain.Elapsed >= player.Chain.Current.Startup, 1f, "Strike stalled");
+                moves.Add(Grab(), HeroineCenter());
+            }
+            yield return ForestRig.Until(() => player.Chain.Idle, 1f, "Finisher stalled");
+            yield return Stand(14.5f, 1);
+            player.Health.Immortal = false;
+            player.Health.TryDamage(new HitInfo(1, Vector2.zero));
+            player.Health.Immortal = true;
+            var skin = poser.Model.GetComponentInChildren<SkinnedMeshRenderer>();
+            yield return null;
+            yield return ForestRig.Until(() => skin.enabled, 0.2f, "She stays hidden");
+            moves.Add(Grab(), HeroineCenter());
+            yield return new WaitForSeconds(1.2f);
+            yield return Tap(Press.Dodge, 1);
+            for (int i = 0; i < 4; i++)
+            {
+                yield return new WaitForSeconds(0.08f);
+                moves.Add(Grab(), HeroineCenter());
+            }
+            Send(null);
+            Save(moves.Finish(), "07_moves_drawn");
+        }
+
+        /// <summary>Her head, large. around turns the camera from the view of the game toward her front, in degrees.</summary>
+        private void SaveFace(string name, int facing, float around)
+        {
+            var head = poser.Model.GetComponentsInChildren<Transform>().First(t => t.name == "Head").position + Vector3.up * 0.07f;
+            var close = new GameObject("HeroineFaceCam").AddComponent<Camera>();
+            close.CopyFrom(cam);
+            close.fieldOfView = 9f;
+            float turn = around * Mathf.Deg2Rad;
+            close.transform.position = head + new Vector3(Mathf.Sin(turn) * facing, 0.03f, -Mathf.Cos(turn)) * 3.2f;
+            close.transform.LookAt(head);
+            Attach(close, target, Width, Height);
+            Save(Grab(close), name);
+            Object.Destroy(close.gameObject);
+            Attach(cam, target, Width, Height);
+        }
+
         private IEnumerator Stand(float x, int facing)
         {
             motor.Warp(new Vector2(x, body.position.y));

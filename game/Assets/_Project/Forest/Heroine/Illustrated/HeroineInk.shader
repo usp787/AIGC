@@ -8,6 +8,7 @@ Shader "AIGC/Heroine Ink"
         _BaseMap ("Shadow colours (sRGB)", 2D) = "white" {}
         _BaseColor ("Tint", Color) = (0.96,0.96,0.96,1)
         _InkTint ("Ink over the shadow colours", Color) = (0.42,0.38,0.50,1)
+        _FaceSoftness ("Softer line on a drawn face, by the alpha of the map", Range(0,1)) = 0
         _Width ("Width in pixels at 1080p", Range(0,6)) = 1.2
         _Inset ("Pushed back, in metres", Range(0,0.1)) = 0.02
     }
@@ -29,6 +30,7 @@ Shader "AIGC/Heroine Ink"
             half4 _InkTint;
             half _Width;
             half _Inset;
+            half _FaceSoftness;
         CBUFFER_END
 
         struct Pixel
@@ -75,7 +77,9 @@ Shader "AIGC/Heroine Ink"
 
             half4 Ink(Pixel p) : SV_Target
             {
-                half3 ink = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.uv).rgb * _InkTint.rgb * FeedbackTint(_BaseColor.rgb);
+                half4 under = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.uv);
+                // Her nose is a pixel or two wide in the game. A dark line around it would be a black dot in her face.
+                half3 ink = under.rgb * lerp(_InkTint.rgb, half3(1, 1, 1), under.a * _FaceSoftness) * FeedbackTint(_BaseColor.rgb);
                 ink = lerp(ink, half3(1.15h, 1.15h, 1.15h), IsFlash(_BaseColor.rgb) * 0.78h);
                 return half4(MixFog(ink, p.fog), 1);
             }

@@ -33,7 +33,8 @@ namespace AIGC.Editor
         /// <summary>
         /// Every heroine look in the order of the pause menu's Hunter option. The first one installed is the default.
         /// </summary>
-        public static readonly string[] LookOrder = { HeroineIllustrated.LookName, HeroineSculpt.LookName, LookName };
+        public static readonly string[] LookOrder =
+            { HeroineDrawnFace.LookName, HeroineIllustrated.LookName, HeroineSculpt.LookName, LookName };
 
         private struct MatSpec
         {
@@ -250,6 +251,12 @@ namespace AIGC.Editor
                     HeroineIllustrated.ConfigureImports();
                     HeroineIllustrated.BuildMaterials();
                     HeroineIllustrated.AddLook(visual);
+                    if (HeroineDrawnFace.Available)
+                    {
+                        HeroineDrawnFace.ConfigureImports();
+                        HeroineDrawnFace.BuildMaterials();
+                        HeroineDrawnFace.AddLook(visual);
+                    }
                 }
             }
 

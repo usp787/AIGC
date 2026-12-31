@@ -237,7 +237,7 @@ Run `Builds/Phase3E-Stage/AIGC.exe` on Windows, keeping its data folder and DLLs
 All of this is presentation in [HunterPoser](Assets/_Project/Runtime/Presentation/HunterPoser.cs). Speeds, distances, hit windows and invulnerability are the same as before. The constants named here are at the top of that file.
 
 - **Run** — The speed is still 7.2 units/s. She now takes about 3.5 steps a second and covers about 2 units with each. `RunCadence` and `WalkCadence` count strides, which are two steps.
-- **Cape fling** — When she stops after at least 0.7 s of running, with the saber sheathed, her right hand gathers the mantle and throws it back. It takes 0.85 s (`FlingSeconds`) and never holds her up: any move or attack takes over at once. Only the illustrated look has it.
+- **Cape fling** — When she stops after at least 0.7 s of running, with the saber sheathed, her right hand gathers the mantle and throws it back. It takes 0.85 s (`FlingSeconds`) and never holds her up: any move or attack takes over at once. Only the illustrated and drawn-face looks have it.
 - **Dodge** — One long step forward. The right knee drives ahead and the left foot pushes off behind. The right foot lands as the dash ends, stays planted while her weight moves over it, and a small second step brings it back into her guard. If she keeps running, the planted foot is the first of the next stride. `DodgeStep` is how far ahead of her hips the foot lands.
 - **Strikes** — Each has a wind-up, a contact, an overshoot and a settle. The blade crosses in the two or three frames around the start of the hit window (`StrikeSpec.Snap` in [ComboChain](Assets/_Project/Runtime/Combat/ComboChain.cs)), so the hit stop holds the strongest pose. The other hunters use the same strikes.
 - **What a hit shows** — A crescent smear behind the blade, a spark at the point of contact ([ImpactBurst](Assets/_Project/Runtime/Presentation/ImpactBurst.cs)), and a target that shakes and is knocked back out of its pose. The shake is `RattleWidth` in [CombatFeedback](Assets/_Project/Runtime/Combat/CombatFeedback.cs).
@@ -246,11 +246,11 @@ All of this is presentation in [HunterPoser](Assets/_Project/Runtime/Presentatio
 
 ### Heroine sculpt look
 
-**Heroine sculpt (AI)** is the second of the heroine's three looks: a skinned, painted mesh generated from her H01 turnaround with Hunyuan3D-2mv and Hunyuan3D-2 on Colab. The [sculpt README](../art/characters/heroine/ai-sculpt/README.md) covers its pipeline, limits and licence. Her moves, collider and saber are the same, because the mesh is skinned to the joints of the original model. **Esc > Hunter** cycles from the [illustrated look](#illustrated-look), the default, to this one and the original **Princess (Phase 3D)**. The game remembers the choice. `HeroineForest.LookOrder` sets the order, and the first look is the default.
+**Heroine sculpt (AI)** is the third of the heroine's four looks: a skinned, painted mesh generated from her H01 turnaround with Hunyuan3D-2mv and Hunyuan3D-2 on Colab. The [sculpt README](../art/characters/heroine/ai-sculpt/README.md) covers its pipeline, limits and licence. Her moves, collider and saber are the same, because the mesh is skinned to the joints of the original model. **Esc > Hunter** cycles from the [drawn face](#drawn-face-look), the default, to the [illustrated look](#illustrated-look), this one and the original **Princess (Phase 3D)**. The game remembers the choice. `HeroineForest.LookOrder` sets the order, and the first look is the default.
 
 - Her ponytail and the back of her capelet are skinned to the `Ponytail`, `Ponytail.Tip` and `Mantle.Back` joints, so HunterPoser's hair and mantle springs swing them as she runs, lunges and dodges.
 - A normal map baked from the full-density shape gives the cloth its folds (`_BumpScale` 0.85).
-- She stops from a run without a flourish. The arm eases from the run swing straight into idle or guard. Only the illustrated look, with its long mantle, has the [cape fling](#heroine-moves).
+- She stops from a run without a flourish. The arm eases from the run swing straight into idle or guard. Only the illustrated and drawn-face looks, with their long mantle, have the [cape fling](#heroine-moves).
 - Her head is repainted from four Gemini views, projected back by 3D position: crisp eyes, brows, nose and lips, and hair-coloured forelocks and side locks instead of the pale patches. The [head repaint README](../art/characters/heroine/ai-sculpt/face/README.md) has the views, prompts, landmarks, projection step and run record.
 
 [HeroineSculpt](Assets/_Project/Editor/HeroineSculpt.cs) installs the look:
@@ -261,7 +261,7 @@ All of this is presentation in [HunterPoser](Assets/_Project/Runtime/Presentatio
 
 ### Illustrated look
 
-The heroine starts in **Illustrated (AI)**: the sculpt's body drawn after [plate C](../art/concepts/royal-incognito/c-first-rustle.png) instead of lit like a real material, with a long mantle and a high ponytail of its own. Her rig, moves and collider are unchanged. To start in a given look without changing the saved choice, launch the player with `-hunter-look "Illustrated (AI)"`.
+**Illustrated (AI)** is the sculpt's body drawn after [plate C](../art/concepts/royal-incognito/c-first-rustle.png) instead of lit like a real material, with a long mantle and a high ponytail of its own. It was the default until the [drawn face](#drawn-face-look), which shares everything but the head. Her rig, moves and collider are unchanged. To start in a given look without changing the saved choice, launch the player with `-hunter-look "Illustrated (AI)"`.
 
 - **Colours** — [HeroineIllustrated.shader](Assets/_Project/Forest/Heroine/Illustrated/HeroineIllustrated.shader) chooses between two painted maps, one for light and one for shadow. The key and rim light belong to her and turn with her. The room's lamps add a share on top (`_RoomLight`).
 - **Clean shadow edges** — The import of the body stores the normals of a smoothed copy in a spare UV channel. The shader uses those, so small bumps in the generated mesh do not break up the shadows.
@@ -278,6 +278,24 @@ The heroine starts in **Illustrated (AI)**: the sculpt's body drawn after [plate
 - After replacing the sculpt, run both scripts, then the installer.
 
 **Tools > AIGC > Heroine > Install Illustrated Look** (`-executeMethod AIGC.Editor.HeroineIllustrated.Install`) writes only `Forest/Heroine/Illustrated/` and this look in `Heroine.prefab`. A second run changes nothing. `-testFilter AIGC.Tests.HeroineCaptureTests.Capture3SculptAndIllustratedLooks` writes both looks at the same moments to `Recordings/Phase3F-Illustrated/`. `Capture4MantlePonytailAndGoblins` adds the cloth in motion and both goblins.
+
+### Drawn face look
+
+The heroine starts in **Drawn face (AI)**: the illustrated look with another head. The painted face of the sculpt is half realistic and does not match her flat clothes. Here her skin is one flat colour, and her forelocks, brows, eyes and mouth are one small picture on top. It is the default since 2026-12-30. A choice saved earlier with **Esc > Hunter** still wins. The [character face study](../docs/character-face-study.md) explains the choice.
+
+- **Face card** — `HeroineFaceCard.png` wraps around the front of her head: 150 degrees across, 1.49 to 1.69 m up. The keyword `_FACE_CARD` in HeroineIllustrated.shader lays it over the lit and the shadow colour. In shadow it is multiplied with `_FaceShade`. The second UV set of the body says where it lies. The alpha of the shadow map keeps it on the front of her head.
+- **Head** — [face_heroine.py](../tools/blender/face_heroine.py) flattens the skin in both maps, moves the hairline under the drawn forelocks, makes the nose smaller, and pushes back the tips of two locks that hung over her brows. The rest of the body is the illustrated one.
+- **Light on the face** — The import turns the smoothed normals of the face toward a ball (`HeroineDrawnFace.RoundFace`), so the shadow has one calm edge.
+- **Ink line on the face** — `_FaceSoftness` on `HeroineDrawnFaceInk.mat` makes it softer than on the clothes. At the size of the game, a dark line around the nose was a black dot.
+- **Shared parts** — The mantle, ponytail, saber and their materials are those of the illustrated look.
+
+**To change it**
+
+- Another face or expression: put any picture with the same frame on `_FaceMap`, or edit the shapes in [draw_face_card.py](../tools/pipeline/draw_face_card.py) and run it. `--expression angry`, `startled` or `soft` with `--out <file>` draws the test expressions. Nothing in the game switches them yet.
+- Hairline: `LOCKS` in `draw_face_card.py` and `HAIRLINE` in `face_heroine.py` belong together.
+- Skin, nose: edit the constants at the top of `face_heroine.py`, run it, then run the installer. After a new `HeroineIllustrated.fbx`, run it again too.
+
+**Tools > AIGC > Heroine > Install Drawn Face Look** (`-executeMethod AIGC.Editor.HeroineDrawnFace.Install`) writes only `Forest/Heroine/DrawnFace/` and this look in `Heroine.prefab`. A second run changes nothing. `-testFilter AIGC.Tests.HeroineCaptureTests.Capture6PaintedAndDrawnFace` writes both faces side by side to `Recordings/Phase4D-DrawnFace/`.
 
 ### Illustrated goblins
 

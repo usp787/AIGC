@@ -2,7 +2,7 @@
 
 An original side-scrolling action game for Windows. The player explores connected rooms, defeats a boss, earns a movement ability and returns to reach a place they saw earlier. Characters and environments are 3D. Movement and combat stay on a 2D plane.
 
-**[Phase4C-Castle playtest](game/README.md#play-phase4c-castle)** — Run `game/Builds/Phase4C-Castle/AIGC.exe` for the newest build. It starts in the village and leads through the forest, past a wayside shrine and over the hanging stones of a broken bridge, to the castle: a colossal gate under a burning sky, the entrance hall behind it, a long gallery and a chapel with a glowing rose window.
+**[Phase4C-Castle playtest](game/README.md#play-phase4c-castle)** — Run `game/Builds/Phase4C-Castle/AIGC.exe` for the newest build. It starts in the village and leads through the forest, past a wayside shrine and over the hanging stones of a broken bridge, to the castle: a colossal gate under a burning sky, the entrance hall behind it, a long gallery and a chapel with a glowing rose window. The heroine starts with her new [drawn face](game/README.md#drawn-face-look). **Esc > Hunter** switches to her earlier looks.
 
 **[Phase4B-FallenTrees playtest](game/README.md#play-phase4b-fallentrees)** — Run `game/Builds/Phase4B-FallenTrees/AIGC.exe` for the same way without the castle. It ends at a gully crossed on fallen trunks.
 

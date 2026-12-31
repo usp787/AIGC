@@ -186,7 +186,7 @@ namespace AIGC.Tests
 
             Assert.AreEqual("ForestHeroine", SceneManager.GetActiveScene().name);
             Assert.IsTrue(poser.IsHeroine, "Heroine remains active despite legacy PlayerPrefs");
-            Assert.AreEqual("Illustrated (AI)", HunterLook.Instance.Current, "The illustrated look is the default heroine look");
+            Assert.AreEqual("Drawn face (AI)", HunterLook.Instance.Current, "The drawn face is the default heroine look");
             Assert.AreEqual("Duelist (Opus)", PlayerPrefs.GetString(HunterLook.PrefsKey), "Legacy PlayerPrefs must not be erased");
 
             // Both skins follow the joints the poser drives.
@@ -213,12 +213,14 @@ namespace AIGC.Tests
                     Assert.IsNotNull(mat.GetTexture("_BaseMap"), $"{r.name} _BaseMap");
             }
 
-            // The other looks have no chains, and the poser copes with the change in both directions.
-            foreach (var look in new[] { "Heroine sculpt (AI)", "Illustrated (AI)" })
+            // The older looks have no chains, and the poser copes with the change in both directions.
+            foreach (var look in new[] { "Heroine sculpt (AI)", "Illustrated (AI)", "Princess (Phase 3D)", "Drawn face (AI)" })
             {
                 Assert.IsTrue(HunterLook.Instance.Select(look, false));
                 yield return new WaitForSeconds(0.1f);
-                Assert.AreEqual(look == "Illustrated (AI)", poser.MantleChain != null, look);
+                bool illustrated = look is "Illustrated (AI)" or "Drawn face (AI)";
+                Assert.AreEqual(illustrated, poser.MantleChain != null, look);
+                Assert.AreEqual(illustrated, poser.HairChain != null, look);
             }
         }
 
@@ -231,7 +233,7 @@ namespace AIGC.Tests
         {
             blade.Health.TryDamage(new HitInfo(blade.Health.Max, Vector2.zero));
             archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
-            HunterLook.Instance.Select("Illustrated (AI)", false);
+            HunterLook.Instance.Select("Drawn face (AI)", false);
             yield return StandAt(facing > 0 ? 11f : 19f, facing, 1.2f);
             var mantle = poser.MantleChain;
             var hair = poser.HairChain;
@@ -563,7 +565,7 @@ namespace AIGC.Tests
         {
             blade.Health.TryDamage(new HitInfo(blade.Health.Max, Vector2.zero));
             archer.Health.TryDamage(new HitInfo(archer.Health.Max, Vector2.zero));
-            HunterLook.Instance.Select("Illustrated (AI)", false);
+            HunterLook.Instance.Select("Drawn face (AI)", false);
             IEnumerator RunAndStop(float seconds)
             {
                 yield return StandAt(facing > 0 ? 9f : 21f, facing, 0.3f);

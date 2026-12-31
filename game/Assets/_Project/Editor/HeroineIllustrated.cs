@@ -11,7 +11,8 @@ namespace AIGC.Editor
     /// and a cool rim and an ink line separate her from the forest. See docs/character-quality-study.md, route 1.
     /// HeroineIllustrated.fbx comes from tools/blender/dress_heroine.py. It holds the sculpt without its fused ponytail,
     /// and a separate mantle and ponytail on two chains of joints that HunterPoser swings through SwingChain. The body's
-    /// colour maps come from tools/blender/paint_heroine_regions.py. It is the default look.
+    /// colour maps come from tools/blender/paint_heroine_regions.py.
+    /// HeroineDrawnFace puts another body on the same model.
     /// Writes only Forest/Heroine/Illustrated/ and the illustrated look in Heroine.prefab.
     /// </summary>
     public static class HeroineIllustrated
@@ -138,12 +139,20 @@ namespace AIGC.Editor
         /// Adds the illustrated look, or updates the one already there in place. The Visual must already hold the
         /// original look.
         /// </summary>
-        public static void AddLook(Transform visual)
+        public static void AddLook(Transform visual) =>
+            AddLook(visual, LookName, ModelName, ModelPath, BodyMesh, BodyPath, InkPath);
+
+        /// <summary>
+        /// Adds or updates an illustrated look with the given body. The mantle, the ponytail, the saber and the scabbard are
+        /// the same in all of them.
+        /// </summary>
+        internal static void AddLook(Transform visual, string lookName, string modelName, string bodyModel, string bodyMesh,
+            string bodyMaterial, string inkMaterial)
         {
-            var illustrated = HeroineSculpt.BuildModel(visual, LookName, ModelName);
+            var illustrated = HeroineSculpt.BuildModel(visual, lookName, modelName);
             AddChains(illustrated.Model);
-            HeroineSculpt.AddSkin(illustrated.Model, HeroineSculpt.SkinName, ModelPath, BodyMesh, "Hips",
-                Load<Material>(BodyPath), Load<Material>(InkPath));
+            HeroineSculpt.AddSkin(illustrated.Model, HeroineSculpt.SkinName, bodyModel, bodyMesh, "Hips",
+                Load<Material>(bodyMaterial), Load<Material>(inkMaterial));
             HeroineSculpt.AddSkin(illustrated.Model, TrailingSkinName, ModelPath, TrailingMesh, "Spine",
                 Load<Material>(TrailingPath), Load<Material>(TrailingInkPath));
             var original = Load<GameObject>(HeroineForest.ModelPath).GetComponentsInChildren<MeshRenderer>(true)

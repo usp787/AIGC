@@ -13,6 +13,10 @@ struct Vertex
     float3 normal : NORMAL;
     float4 tangent : TANGENT;
     float2 uv : TEXCOORD0;
+    #if defined(_FACE_CARD)
+    // Where the point lies on the card of a drawn face, from tools/blender/face_heroine.py.
+    float2 card : TEXCOORD1;
+    #endif
     // Normal of a smoothed copy of the sculpt in this vertex's tangent space, written by SkinnedLookImport.
     // Zero on meshes without it, such as the saber.
     float3 smoothNormal : TEXCOORD3;

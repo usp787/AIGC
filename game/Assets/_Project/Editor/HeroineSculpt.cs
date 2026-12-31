@@ -269,7 +269,7 @@ namespace AIGC.Editor
     internal sealed class SkinnedLookImport : AssetPostprocessor
     {
         // Raise to reimport the skinned looks after changing this postprocessor.
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
 
         /// <summary>
         /// Rounds of smoothing for the normals of each file's skins. The sculpted surface is bumpy. The goblins were
@@ -279,6 +279,7 @@ namespace AIGC.Editor
         {
             { HeroineSculpt.ModelPath, 30 },
             { HeroineIllustrated.ModelPath, 30 },
+            { HeroineDrawnFace.ModelPath, 30 },
             { GoblinIllustrated.SkinPath("GoblinBlade"), 6 },
             { GoblinIllustrated.SkinPath("GoblinArcher"), 6 },
         };
@@ -299,17 +300,27 @@ namespace AIGC.Editor
                 var mesh = skin.sharedMesh;
                 mesh.bindposes = skin.bones.Select(b => b.worldToLocalMatrix * skin.transform.localToWorldMatrix).ToArray();
                 // Thin locks of hair and the edge of the mantle would shrink away in a smoothed copy.
-                if (skin.name != HeroineIllustrated.TrailingMesh)
-                    mesh.SetUVs(HeroineIllustrated.SmoothNormalChannel, SmoothNormals(mesh, rounds));
+                if (skin.name == HeroineIllustrated.TrailingMesh)
+                    continue;
+                Func<Vector3, Vector3, Vector3> bend = null;
+                if (string.Equals(assetPath, HeroineDrawnFace.ModelPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    var toModel = root.transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+                    var toMesh = toModel.inverse;
+                    bend = (point, normal) => toMesh.MultiplyVector(HeroineDrawnFace.RoundFace(
+                        toModel.MultiplyPoint3x4(point), toModel.MultiplyVector(normal).normalized)).normalized;
+                }
+                mesh.SetUVs(HeroineIllustrated.SmoothNormalChannel, SmoothNormals(mesh, rounds, bend));
             }
         }
 
         /// <summary>
         /// Normals of a smoothed copy of the mesh, in each vertex's tangent space so that they follow the skinning.
         /// The generated surface is full of small bumps, and a hard shadow edge drawn from its own normals turns
-        /// into spots. The smoothed copy keeps only the large forms.
+        /// into spots. The smoothed copy keeps only the large forms. bend may turn a normal further. It gets the point
+        /// and its smoothed normal in the space of the mesh.
         /// </summary>
-        private static List<Vector3> SmoothNormals(Mesh mesh, int rounds)
+        private static List<Vector3> SmoothNormals(Mesh mesh, int rounds, Func<Vector3, Vector3, Vector3> bend)
         {
             const float step = 0.3f;
             var vertices = mesh.vertices;
@@ -320,6 +331,7 @@ namespace AIGC.Editor
             // UV seams split vertices. Weld them by position, so the copy has no seams.
             var points = new List<Vector3>();
             var index = new Dictionary<Vector3, int>();
+            var own = new List<Vector3>();
             var welded = new int[vertices.Length];
             for (int i = 0; i < vertices.Length; i++)
             {
@@ -327,6 +339,7 @@ namespace AIGC.Editor
                 {
                     welded[i] = index[vertices[i]] = points.Count;
                     points.Add(vertices[i]);
+                    own.Add(normals[i]);
                 }
             }
             var neighbours = new HashSet<int>[points.Count];
@@ -376,7 +389,10 @@ namespace AIGC.Editor
                 var b = Vector3.Cross(n, t) * tangents[i].w;
                 // The areas are tiny, so normalize by hand: Vector3.normalized returns zero for short vectors.
                 float length = smooth[welded[i]].magnitude;
-                var s = length > 0f ? smooth[welded[i]] / length : n;
+                // At the edge of a flap without thickness both sides cancel out. Its points then share one normal of the file.
+                var s = length > 0f ? smooth[welded[i]] / length : own[welded[i]];
+                if (bend != null)
+                    s = bend(vertices[i], s);
                 result.Add(new Vector3(Vector3.Dot(s, t), Vector3.Dot(s, b), Vector3.Dot(s, n)));
             }
             return result;

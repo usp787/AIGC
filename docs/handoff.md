@@ -1,5 +1,41 @@
 # Development handoff
 
+## Heroine dialogue portraits (Gemini set chosen)
+
+- The same [prompts](../art/concepts/heroine-portraits/README.md) ran in GPT and in Gemini. After the comparison the user chose **Gemini**. This replaces the earlier note that only GPT is used.
+- Gemini changed nothing outside the face, so its six pictures can be swapped as they are. They are in `art/concepts/heroine-portraits/`. GPT has the stronger expressions and stays as the reserve.
+- The GPT set is local in `scratch/art-demo/heroine-portraits/`: two neutral takes and five expressions from the built-in GPT image tool, all from the first take. Its `aligned/` copies use P0 with only the brow, eye and mouth regions blended in, with zero differences outside those two regions.
+- NovelAI was checked as an option and not adopted: [study](character-face-study.md#novelai-and-other-anime-models). Nothing was installed.
+- **Next check** — A dialogue screen, with the background cut out of the portraits. No Unity file uses them yet.
+
+## Heroine's drawn face (default look)
+
+**Build: `game/Builds/Phase4C-Castle/AIGC.exe`** (rebuilt on 2026-12-30). Claude Code was the Unity integrator and releases ownership here. Nothing of this section is committed.
+
+- **What the user asked for** — Version E of the [face study](character-face-study.md) in the game. After seeing it, the user made it the default look.
+- **Result** — She starts in [Drawn face (AI)](../game/README.md#drawn-face-look). **Esc > Hunter** goes on to Illustrated (AI), the sculpt and the original. A choice saved earlier still wins.
+- **Decided without asking**
+  - The first captures in the game showed too much forehead and a stepped hairline. The card now also draws the forelocks, and the tips of two sculpted locks are pushed back. The approved mock-up had neither.
+  - The eyes are larger and darker than in the mock-up, so they still read at the size of the game.
+- **New files** — `HeroineDrawnFace.cs`, `Forest/Heroine/DrawnFace/`, [face_heroine.py](../tools/blender/face_heroine.py), [draw_face_card.py](../tools/pipeline/draw_face_card.py), `art/concepts/heroine-portraits/`, and the study with its two scripts, which use the same code.
+- **Changed files**
+  - `HeroineIllustrated.shader` and `.hlsl`: the keyword `_FACE_CARD`. Without it, nothing in the output changes. The goblins share this shader.
+  - `HeroineInk.shader`: `_FaceSoftness`, 0 for everyone else. A dark line around the nose was a black dot at the size of the game.
+  - `HeroineSculpt.cs`: the import bends the normals of the drawn face. At flaps without thickness, points in one place now share a normal, for every skinned look. The importer version is 5.
+  - `HeroineIllustrated.cs` and `HeroineForest.cs`: another body can use the illustrated model, and the look order has four entries.
+  - `Heroine.prefab`: gained the new look, which is now first and active.
+- **Verification**
+  - With the new default: Edit Mode, 149 of 149 (`game/Logs/DrawnDefault-Edit.xml`). Play Mode, 119 of 119, with the 34 explicit captures skipped (`DrawnDefault-Play.xml`). The build ran again.
+  - New tests cover the place of the card, its cover, the flat skin, the eyes on the face, the unchanged body, the calm light, the reused mantle and ponytail, and the switch between all looks.
+  - Repeated installer runs changed no file. The two generators write the same pixels and geometry on a second run.
+  - Captures of both faces at the same moments, both directions, by the campfire, in a run, strikes, a hit flash and a dodge: `game/Recordings/Phase4D-DrawnFace/`.
+  - The built player shows the drawn face in the village and the gallery. RTX 4060 Laptop, 1080p window: 60 FPS, at most 17.84 ms after the warm-up in three runs, no frame over 20 ms. Uncapped in the gallery, 330 FPS with either face (`DrawnFaceBench*.txt`).
+  - Settings re-serialized by batch runs were restored.
+- **Cold start** — Copied to a new path, so with an empty Direct3D 12 cache, long frames came only within 3 s of the launch, while the room loads. The longest after the load itself was 0.64 s in the village (0.49 s with the old face, one run each) and 0.36 s in the forest with either face. In the 9 s measured after that, no frame was over 20 ms (`DrawnDefaultCold*.txt`). So the [pipeline warmup](../game/README.md#pipeline-warmup) trace was not made again.
+- **Not checked** — Playing by hand with the new default.
+- **Known limits** — The card is a placeholder drawn by a script. Expressions exist as pictures only, nothing in the game switches them. The jaw is flat underneath, and the ears are blotchy. There is no dialogue screen for the portraits.
+- **Next check** — Redraw the card in the style of the Gemini portrait.
+
 ## Long gallery and chapel (ready for user playtest)
 
 **Build: `game/Builds/Phase4C-Castle/AIGC.exe`** (rebuilt on 2026-12-30). Claude Code was the Unity integrator and releases ownership here. Nothing of this section is committed.
